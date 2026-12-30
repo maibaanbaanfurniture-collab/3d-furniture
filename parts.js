@@ -17,29 +17,29 @@ const side='fblr',fxTypes={
  drawer:{name:'ลิ้นชัก',icon:'M3 5h18v14H3zM3 12h18M10 8.500h4M10 15.500h4',zone:1,w:[25,150,60],h:[8,45,18],n:['ร่องมือจับ','ปุ่มทองเหลือง','มือจับดำ'],price:a=>600+a.w*8+a.h*17},
  door:{name:'บานเปิด',icon:'M5 21V3h14v18M3 21h18M15 12h.010',zone:1,w:[20,90,40],h:[20,200,50],n:['บานพับซ้าย','บานพับขวา'],price:a=>500+a.w*a.h*.42},
  led:{name:'ไฟ LED',icon:'M3 9h18v5H3zM6 17v2M12 17v3M18 17v2',on:side+'tu',w:[20,300,80],turn:1,light:1,n:['แสงวอร์ม','แสงนวล','แสงขาว'],price:a=>250+a.w*3.4},
- plug:{name:'ปลั๊กไฟ',icon:'M4 5h16v14H4zM9.500 10v2M14.500 10v2M12 15.500v.010',on:side+'t',n:['1 เต้ารับ','2 เต้ารับ','2 เต้ารับ + USB'],price:a=>[350,490,790][a.n]},
- wheel:{name:'ล้อ',icon:'M8 3h8M9 3v7M15 3v7M12 21a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 16v.010',on:'u',n:['ล้อธรรมดา','ล้อมีเบรก'],price:a=>[120,180][a.n]},
+ plug:{name:'ปลั๊กไฟ',icon:'M4 5h16v14H4zM9.500 10v2M14.500 10v2M12 15.500v.010',on:side+'t',n:['1 เต้ารับ','2 เต้ารับ','2 เต้ารับ + USB'],price:a=>[350,490,790][a.n]??350},
+ wheel:{name:'ล้อ',icon:'M8 3h8M9 3v7M15 3v7M12 21a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 16v.010',on:'u',n:['ล้อธรรมดา','ล้อมีเบรก'],price:a=>[120,180][a.n]??120},
  shelf:{name:'ชั้นเสริม',icon:'M3 11h18v3H3zM6 14v5M18 14v5M7 11V6h4v5',on:side,w:[15,200,60],d:[8,45,20],price:a=>150+a.w*a.d*.16},
  rail:{name:'ราวแขวน',icon:'M3 6v3h18V6M8 9v9a2 2 0 0 0 4 0V9M12 9h4v6',on:side,w:[20,200,60],price:a=>180+a.w*3},
- hook:{name:'ตะขอ',icon:'M12 3v4M8 7h8M12 7v7a3 3 0 1 1-6 0',on:side,n:['ตะขอเดี่ยว','แผง 4 ตัว'],price:a=>[90,290][a.n]},
- grip:{name:'มือจับ',icon:'M7 5v14M7 7h5a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7',on:side,turn:1,n:['ปุ่มทองเหลือง','มือจับดำ','มือจับไม้'],price:a=>[120,150,180][a.n]},
+ hook:{name:'ตะขอ',icon:'M12 3v4M8 7h8M12 7v7a3 3 0 1 1-6 0',on:side,n:['ตะขอเดี่ยว','แผง 4 ตัว'],price:a=>[90,290][a.n]??90},
+ grip:{name:'มือจับ',icon:'M7 5v14M7 7h5a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7',on:side,turn:1,n:['ปุ่มทองเหลือง','มือจับดำ','มือจับไม้'],price:a=>[120,150,180][a.n]??130},
  mirror:{name:'กระจก',icon:'M6 3h12v18H6zM9 9l4-4M9 14l6-6',on:side,w:[15,120,40],h:[20,200,60],price:a=>300+a.w*a.h*.18},
  lamp:{name:'โคมอ่านหนังสือ',icon:'M7 21h8M11 21v-6L6 9M4 11l5-6 5 3-5 6z',on:side+'t',light:1,price:()=>690},
  charger:{name:'แท่นชาร์จไร้สาย',icon:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM13 7l-3 5h4l-3 5',on:'t',price:()=>890},
  grommet:{name:'ช่องร้อยสาย',icon:'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',on:'t',price:()=>120},
  lock:{name:'กุญแจล็อก',icon:'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 15v2',on:side,price:()=>250}
 }
-const fxPrice=a=>Math.round(fxTypes[a.t].price(a)/10)*10,extraCost=v=>(v.add||[]).reduce((n,a)=>n+fxPrice(a),0)+(isBed(v)?heads[v.head??9][2]+(v.box?boxPrice:0):0)
-const fxName=a=>{let k=fxTypes[a.t],n=k.n?.[a.n||0];if(n?.startsWith(k.name))return n;return k.name+(k.w?' '+a.w+(k.h?'×'+a.h:k.d?'×'+a.d:'')+' ซม.':'')+(n?' ('+n+')':'')}
+const fxPrice=a=>Math.round((fxTypes[a.t].price(a)+fxExtra(a))/10)*10,extraCost=v=>(v.fr?frontCost(v):0)+(v.add||[]).reduce((n,a)=>n+fxPrice(a),0)+(isBed(v)?heads[v.head??9][2]+(v.box?boxPrice:0):0)
+const fxName=a=>{let k=fxTypes[a.t],n=fxAt(a)?fxWords(a.t,a.n):k.n?.[a.n||0];if(n?.startsWith(k.name))return n;return k.name+(k.w?' '+a.w+(k.h?'×'+a.h:k.d?'×'+a.d:'')+' ซม.':'')+(n?' ('+n+')':'')}
 // half the width that counts when measuring from the left edge
 const fxHalf=a=>a.w&&!a.r?a.w/200:0
 // one line for the cart, the quote and the drawing
 function modSpec(v){
- let out=[];if(isBed(v))out.push('หัวเตียง '+heads[v.head][0],v.box?'ฐานทึบเก็บของ':'ฐานขาไม้',v.foam===0?'ไม่รับฟูก':'แถมฟูกที่นอน')
+ let out=cadWords(v),parts=[frontWords(v),partWords(v),pieceWords(v)].filter(Boolean).join(' · ');if(parts)out.push(parts);if(isBed(v))out.push('หัวเตียง '+heads[v.head][0],v.box?'ฐานทึบเก็บของ':'ฐานขาไม้',v.foam===0?'ไม่รับฟูก':'แถมฟูกที่นอน')
  let n=new Map();for(let a of v.add||[]){let h=hostOf(v,a),k=fxName(a)+(h?' ติดบน'+fxTypes[h.t].name:'');n.set(k,(n.get(k)||0)+1)}
  for(let [k,c] of n)out.push(k+(c>1?' ×'+c:''));return out.join(' · ')
 }
-const specKey=v=>[v.id,v.w,v.d,v.h,v.mat,v.finish,v.surface,v.color,v.panel||'',JSON.stringify(v.tint||{}),v.opt||0,v.head??'',v.box??'',v.foam??'',JSON.stringify(v.add||[])].join('|')
+const specKey=v=>[v.id,v.w,v.d,v.h,v.mat,v.finish,v.surface,v.color,v.panel||'',JSON.stringify(v.tint||{}),v.opt||0,JSON.stringify([v.sl||0,v.mk||0,v.sg||0,v.lf||0,...(v.sw||v.pc||v.fr?[v.sw||0,v.pc||0,v.fr||0]:[])]),v.head??'',v.box??'',v.foam??'',JSON.stringify(v.add||[]),...(v.cad?[JSON.stringify(v.cad)]:[])].join('|')
 // ---- where a drawer or a door may go. Lengths are metres of the original size: a along the face, y up, at = distance of the face from the middle
 const zoneRows={
  0:[['f',-.92,.92,.012,.112,.37,'under',.6]],1:[['f',-.36,.36,.012,.123,.27,'under',.5]],
@@ -52,13 +52,13 @@ const zoneRows={
  14:[['f',-.48,.48,.23,.403,.2,'under',.36],['b',-.48,.48,.23,.403,.2,'under',.36]],
  15:[[.196,.468],[.496,.768],[.796,1.048],[1.076,1.27]].map(([a,b])=>['f',-.405,.405,a,b,.165,'bay',.30])
 }
-const turnOf={f:0,r:Math.PI/2,b:Math.PI,l:-Math.PI/2},sizeOf=v=>{let b=products[v.id];if(b.like!=null&&isBed(v))b=products[b.like];return [v.w/b.w,isBed(v)?1:v.h/b.h,v.d/b.d]},tallOf=(v,a)=>isBed(v)&&a?.on!=='head'?1:v.h/100
+const turnOf={f:0,r:Math.PI/2,b:Math.PI,l:-Math.PI/2},sizeOf=v=>{let b=products[v.id];if(isCad(v))return [1,1,1];if(b.like!=null&&isBed(v))b=products[b.like];else if(b.make)b=builtOf(v);return [v.w/b.w,isBed(v)?1:v.h/b.h,v.d/b.d]},tallOf=(v,a)=>isBed(v)&&a?.on!=='head'?1:v.h/100
 // face coordinate (to the right when facing it) <-> place in the piece
 const faceAt=(f,u,y,at)=>({f:[u,y,at],b:[-u,y,-at],r:[at,y,-u],l:[-at,y,u]})[f],faceU=(f,p)=>({f:p.x,b:-p.x,r:-p.z,l:p.z})[f]
 function zonesOf(v){
  if(isBed(v)){let w=v.w/200,d=v.d/200,t=bedOf[v.id].top;return [['l',d,w],['r',d,w],['f',w,d]].map(([f,half,at])=>({f,a:[-half+.05,half-.045],y:[.06,t-.018],at,kind:'bed',depth:Math.min(.6,f==='f'?.6:w-.04)}))}
- let [sx,sy,sz]=sizeOf(v),b=zoneRows[v.id]||craftRows(v.id)
- return b.map(([f,a0,a1,y0,y1,at,kind,depth])=>{let long=f==='f'||f==='b'?sx:sz,deep=long===sx&&(f==='f'||f==='b')?sz:sx;return {f,a:[a0*long,a1*long],y:[y0*sy,y1*sy],at:at*deep,kind,depth:depth*deep}})
+ let [sx,sy,sz]=sizeOf(v),warp=warpOf(v),b=isCad(v)?cadZones(v):zoneRows[v.id]||craftRows(v)
+ return b.map(([f,a0,a1,y0,y1,at,kind,depth])=>{let long=f==='f'||f==='b'?sx:sz,deep=long===sx&&(f==='f'||f==='b')?sz:sx;let A=[a0*long,a1*long],Y=[y0*sy,y1*sy];if(warp?.x&&(f==='f'||f==='b')){let s=f==='f'?1:-1,W=v.w/100;A=A.map(u=>s*(warp.x(s*u/W+.5)-.5)*W).sort((a,b)=>a-b)}if(warp?.y)Y=Y.map(y=>warp.y(y/(v.h/100))*v.h/100);return {f,a:A,y:Y,at:at*deep,kind,depth:depth*deep}}).filter(z=>z.a[1]-z.a[0]>.05&&z.y[1]-z.y[0]>.03)
 }
 const hostAt=a=>{let m=/^add:(\d+)$/.exec(a?.on||'');return m?+m[1]:-1},hostOf=(v,a)=>v.add?.[hostAt(a)]||null
 // which faces a function offers to others, and what may go there
@@ -80,7 +80,6 @@ function fxMatrix(v,a,n=0){
 // the side of the piece it looks to, whatever it is fixed on
 function faceOf(v,a){if(!hostOf(v,a))return a.f;let e=fxMatrix(v,a).elements,x=e[8],y=e[9],z=e[10];return y>.7?'t':y<-.7?'u':Math.abs(x)>Math.abs(z)?x>0?'r':'l':z>0?'f':'b'}
 // place along its face: u to the right, y up; in the frame of the host when it has one
-const seatOf=(v,a)=>{if(hostOf(v,a))return {u:a.x,y:a.y};let p=placeOf(v,a);return {u:faceU(a.f,p),y:p.y}}
 // keep it on the one that carries it
 function fitOn(h,a){
  let q={...a},r=x=>Math.round(x*1e4)/1e4,W=h.w/200,k=fxTypes[a.t],cl=(x,m)=>Math.max(-m,Math.min(m,x))
@@ -112,12 +111,12 @@ function zoneFor(v,a){
  return best
 }
 // ---- shapes
-const ledTone=['#ffd49a','#fff0d6','#e6f1ff'],ledMats={}
+const ledTone=['#ffd49a','#fff0d6','#e6f1ff','#ffb65c','#c9a4ff'],ledMats={}
 function ledMat(n,on){let k=n+(on?'on':'');return ledMats[k]??=new T.MeshStandardMaterial(on?{color:ledTone[n],emissive:ledTone[n],emissiveIntensity:1.1,roughness:.6}:{color:'#f3f0ea',roughness:.45})}
 // light spilling along a strip: even in the middle, soft at the ends
 const haloTone=[];function ledHalo(n){
  if(haloTone[n])return haloTone[n]
- let c=document.createElement('canvas');c.width=128;c.height=64;let x=c.getContext('2d'),d=x.createImageData(128,64),rgb=[[255,178,92],[255,214,158],[214,230,255]][n],e=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+ let c=document.createElement('canvas');c.width=128;c.height=64;let x=c.getContext('2d'),d=x.createImageData(128,64),rgb=[[255,178,92],[255,214,158],[214,230,255],[255,150,48],[178,120,255]][n],e=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
  for(let j=0;j<64;j++)for(let i=0;i<128;i++){let u=Math.min(i,127-i)/26,v=Math.abs(j-31.5)/31.5,k=e(u)*(Math.pow(1-e(v),2.2)*.75+.35*Math.exp(-v*v*60)),q=(j*128+i)*4;d.data[q]=rgb[0];d.data[q+1]=rgb[1];d.data[q+2]=rgb[2];d.data[q+3]=Math.min(255,k*215)}
  x.putImageData(d,0,0);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;let m=new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,blending:T.AdditiveBlending});m.userData.noSun=true;return haloTone[n]=m
 }
@@ -125,31 +124,35 @@ const lathe=(id,pts,n=22)=>cached('fx-turn'+id,()=>{let g=new T.LatheGeometry(pt
 const roundBar=(l,r)=>cached('fx-bar'+l.toFixed(3)+r,()=>{let g=new T.CylinderGeometry(r,r,l,16);g.rotateZ(Math.PI/2);return g})
 // the look of an added function: its own colour, else that of the piece's drawers or doors, else the frame
 const fxLook=(v,a)=>a.c||(a.t==='drawer'||a.t==='door'?lookFor(v,a.t):lookFor(v,'frame'))
-const fxPaintable=a=>['drawer','door','shelf','rail','hook','grip','mirror'].includes(a.t),fxMetal=a=>a.t==='rail'||a.t==='grip'&&a.n!==2||a.t==='hook'&&!a.n
+const fxPaintable=a=>['drawer','door','shelf','rail','hook','grip','mirror'].includes(a.t),fxMetal=a=>a.t==='rail'||a.t==='grip'&&a.n!==2||a.t==='hook'&&!a.n||a.t==='hook'&&!!fxAt(a)&&![6,7].includes(fxAt(a).s)
 // local frame: x right, y up, z out of the surface. lit = whether lights are on. Returns {g,set?,name}
 function fxUnit(a,v,lit=true){
- let g=new T.Group(),W=(a.w||0)/100,H=(a.h||0)/100,Q=(a.d||0)/100,n=a.n||0,unit={g,a},metalOne=/^(rail|grip)$/.test(a.t)&&!(a.t==='grip'&&n===2)||a.t==='hook'&&!n,wood=skinMat(fxLook(v,a)),knob=metalOne?a.c:a.t==='drawer'||a.t==='door'?lookFor(v,'handle'):null,handMat=knob&&skinMat(knob,1,true)
- let brass=handMat||partMat('#b08d57','metal',0),black=handMat||partMat('#26231f','metal',0),dark=partMat('#231a14','plain',0),white=partMat('#f4f2ec','plain',0),inner=partMat('#c7a47c','plainwood',0)
- let add=(p,geo,m,x=0,y=0,z=0,cast=true)=>{let s=m==='wood'?wood:m,q=new T.Mesh(s.panel?ppMesh(geo):geo,s);if(!metalOne&&(m===brass||m===black)&&(a.t==='drawer'||a.t==='door'))q.userData.look='handle';q.position.set(x,y,z);q.castShadow=cast;q.receiveShadow=cast;q.userData.product=v.id;p.add(q);return q}
+ let g=new T.Group(),W=(a.w||0)/100,H=(a.h||0)/100,Q=(a.d||0)/100,n=a.n||0,unit={g,a},kind=fxAt(a),metalOne=fxMetal(a),wood=skinMat(fxLook(v,a)),knob=metalOne?a.c:a.t==='drawer'||a.t==='door'?kind?null:lookFor(v,'handle'):null,handMat=knob&&skinMat(knob,1,true)
+ let brass=handMat||partMat('#b08d57','metal',0),black=handMat||partMat('#26231f','metal',0),dark=partMat('#231a14','plain',0),white=partMat('#f4f2ec','plain',0),trayLook=a.t==='drawer'&&lookFor(v,'tray'),inner=trayLook?skinMat(trayLook):partMat('#c7a47c','plainwood',0)
+ let add=(p,geo,m,x=0,y=0,z=0,cast=true)=>{let s=m==='wood'?wood:m,q=new T.Mesh(s.panel?ppMesh(geo):geo,s);if(!metalOne&&(m===brass||m===black)&&(a.t==='drawer'||a.t==='door')&&!kind)q.userData.look='handle';q.position.set(x,y,z);q.castShadow=cast;q.receiveShadow=cast;q.userData.product=v.id;p.add(q);return q}
  let put=(p,id,m,list)=>add(p,cached('fx'+[a.t,a.w,a.h,a.d,n,id].join(),()=>bars(list())),m)
  let hand=(p,n,x,y,z,tall)=>{ // 0 slot, 1 brass knob, 2 black bar
   if(n===1)return add(p,lathe('knob',[[0,0],[.006,0],[.006,.012],[.014,.016],[.014,.026],[0,.028]]),brass,x,y,z)
   let l=tall?.16:Math.min(.16,W*.4);if(n===2){let b=cached('fx-pull'+l.toFixed(3)+tall,()=>bars(tall?[[0,0,.026,.012,l,.010,.003],[0,l/2-.012,.012,.010,.010,.024,.002],[0,-l/2+.012,.012,.010,.010,.024,.002]]:[[0,0,.026,l,.012,.010,.003],[l/2-.012,0,.012,.010,.010,.024,.002],[-l/2+.012,0,.012,.010,.010,.024,.002]]));return add(p,b,black,x,y,z)}
   add(p,cached('fx-slot'+l.toFixed(3)+tall,()=>bars([tall?[0,0,0,.022,l,.002,.0005]:[0,0,0,l,.022,.002,.0005]])),dark,x,y,z+.0008,false)
  }
+ if(kind&&a.t!=='drawer'&&a.t!=='door')return fxDraw(a,v,unit,{g,add,wood,W,H,Q,lit,own:metalOne&&a.c?handMat:null})
+ let K=kind&&fxTools(add,a.t+[a.w,a.h,kind.s].join()+'.')
  if(a.t==='drawer'){
   let z=zoneFor(v,a),kind=z?.kind||'face',D=Math.max(.15,Math.min(z?.depth||.4,(a.d||55)/100)),L=D-.035,m=new T.Group(),f0=kind==='bed'?-.017:.002,tf=.018,t=.012;g.add(m)
   if(kind==='face')put(g,'hole',dark,()=>[[0,H/2,.001,W-.014,H-.014,.002,0]])
   else{let c=kind==='bed'?dark:'wood',back=kind==='bed'?f0-.001:0;add(g,cached('fx-case'+[a.w,a.h,D.toFixed(3),kind],()=>bars([[-W/2+t/2,H/2,back-D/2,t,H,D,.001],[W/2-t/2,H/2,back-D/2,t,H,D,.001],[0,t/2,back-D/2,W-2*t,t,D,.001],[0,H-t/2,back-D/2,W-2*t,t,D,.001],[0,H/2,back-D+t/2,W-2*t,H-2*t,t,.001]])),c)}
-  put(m,'front'+kind,'wood',()=>[[0,H/2,f0+tf/2,W-(kind==='bed'?.006:0),H-(kind==='bed'?.006:0),tf,.004]])
-  add(m,cached('fx-tray'+[a.w,a.h,L.toFixed(3)],()=>bars([[-W/2+.024,H*.44,f0-L/2,t,H*.68,L,.001],[W/2-.024,H*.44,f0-L/2,t,H*.68,L,.001],[0,H*.44,f0-L+t/2,W-.06,H*.68,t,.001],[0,H*.10+.006,f0-L/2,W-.06,.008,L,0]])),inner)
-  hand(m,n,0,n?H/2:H-.022,f0+tf);unit.set=k=>{m.position.z=k*L*.82};unit.carry=m;unit.reach=L*.82;unit.box=[W,H,D]
+  if(K){let [front,pull]=drawerLook[fxAt(a).s],q=new T.Group(),e=kind==='bed'?.006:0;q.position.y=e/2;m.add(q);fxFront(q,front,W-e,H-e,f0,'wood',add,K,tf);K.pull(q,pull,fxMetalOf(fxAt(a).f),0,pull==='edge'?H-e-.013:pull==='ring'?H/2+.012:pull==='half'?H/2-.02:H/2,f0+tf,false,W)}
+  else put(m,'front'+kind,'wood',()=>[[0,H/2,f0+tf/2,W-(kind==='bed'?.006:0),H-(kind==='bed'?.006:0),tf,.004]])
+  add(m,cached('fx-tray'+[a.w,a.h,L.toFixed(3)],()=>bars([[-W/2+.024,H*.44,f0-L/2,t,H*.68,L,.001],[W/2-.024,H*.44,f0-L/2,t,H*.68,L,.001],[0,H*.44,f0-L+t/2,W-.06,H*.68,t,.001],[0,H*.10+.006,f0-L/2,W-.06,.008,L,0]])),inner).userData.look='tray'
+  if(!K)hand(m,n,0,n?H/2:H-.022,f0+tf);unit.set=k=>{m.position.z=k*L*.82};unit.carry=m;unit.reach=L*.82;unit.box=[W,H,D]
  }
  if(a.t==='door'){
-  let s=n?1:-1,m=new T.Group(),kind=zoneFor(v,a)?.kind||'face',t=.018,r=Math.min(.055,W*.2);m.position.set(s*W/2,0,.002);g.add(m)
+  let s=fxSwing(a)?1:-1,m=new T.Group(),kind=zoneFor(v,a)?.kind||'face',t=.018,r=Math.min(.055,W*.2);m.position.set(s*W/2,0,.002);g.add(m)
   if(kind==='face')put(g,'hole',dark,()=>[[0,H/2,.001,W-.014,H-.014,.002,0]])
-  put(m,'leaf','wood',()=>[[-s*W/2,H/2,t*.4,W-.02,H-.02,t*.6,0],[-s*r/2,H/2,t/2,r,H,t,.003],[-s*(W-r/2),H/2,t/2,r,H,t,.003],[-s*W/2,r/2,t/2,W-2*r,r,t,.003],[-s*W/2,H-r/2,t/2,W-2*r,r,t,.003]])
-  hand(m,1,-s*(W-.03),H/2,t,true);unit.set=k=>{m.rotation.y=s*1.75*k};unit.carry=m;unit.reach=W;unit.box=[W,H,.4]
+  if(K){let q=new T.Group(),[front,pull]=doorLook[fxAt(a).s];q.position.x=-s*W/2;m.add(q);fxFront(q,front,W,H,0,'wood',add,K,t);let r2=/frame|glass|reed|cane|louvre/.test(front)?Math.min(.055,W*.18,H*.26)/2:.03;K.pull(q,pull,fxMetalOf(fxAt(a).f),-s*(W/2-Math.max(.018,r2)),H/2,t,pull!=='knob'&&pull!=='ring',Math.min(.4,H*.8))}
+  else put(m,'leaf','wood',()=>[[-s*W/2,H/2,t*.4,W-.02,H-.02,t*.6,0],[-s*r/2,H/2,t/2,r,H,t,.003],[-s*(W-r/2),H/2,t/2,r,H,t,.003],[-s*W/2,r/2,t/2,W-2*r,r,t,.003],[-s*W/2,H-r/2,t/2,W-2*r,r,t,.003]])
+  if(!K)hand(m,1,-s*(W-.03),H/2,t,true);unit.set=k=>{m.rotation.y=s*1.75*k};unit.carry=m;unit.reach=W;unit.box=[W,H,.4]
  }
  if(a.t==='led'){
   let q=new T.Group();if(a.r)q.rotation.z=Math.PI/2;g.add(q);put(q,'rail',partMat('#c9c7c2','metal',0),()=>[[0,0,.004,W,.017,.008,.002]])

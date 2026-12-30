@@ -1,7 +1,7 @@
 // The garden outside the windows and doors: a real 3D place round the two walls that carry them, seen through the opening
 // with the camera of the room. Trees, bushes, flowers and rocks come from ez-tree (MIT, Daniel Greenheck), packed by tools/garden.
 // Coordinates: the outer corner of the house is 0,0,0; the house fills x>0,z>0; the floor of the room is y=0.
-let gardenFrame=()=>{},gardenPane
+let gardenFrame=()=>{},surround=()=>false,gardenPane
 ;(()=>{
 const lite=matchMedia('(max-width:760px),(pointer:coarse)').matches,sunAt=new T.Vector3(-.72,.62,-.40).normalize(),near=10
 const U={sunAt:{value:sunAt},sunMat:{value:new T.Matrix4()},sunTex:{value:null},sunOn:{value:0},eye:{value:new T.Vector3()},look:{value:new T.Vector3()},flat:{value:0},atlas:{value:null},bark:{value:null},grass:{value:null},soil:{value:null},plank:{value:null},tint:{value:new T.Color(1,1,1)}}
@@ -118,6 +118,10 @@ function stones(){
   let g=new T.ExtrudeGeometry(new T.Shape(pts),{depth:.05,bevelEnabled:true,bevelSize:.018,bevelThickness:.016,bevelSegments:3,curveSegments:1});g.rotateX(-Math.PI/2);let c=g.attributes.position.count,t=rnd(),X=[];for(let i=0;i<c;i++)X.push(1,0,t,0);g.setAttribute('aux',new T.Float32BufferAttribute(X,4));add(g,stony(),x,land(x,z)-.035,z,{r:rnd()*6})}
  return list
 }
+function skyDome(at){
+ let sky=new T.Mesh(new T.SphereGeometry(620,32,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{sunAt:{value:at}},vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 sunAt;varying vec3 vD;${noise}${tone}
+void main(){vec3 d=normalize(vD);float h=max(d.y,0.),s=max(dot(d,sunAt),0.);vec3 c=mix(vec3(.74,.88,1.02)*1.22,vec3(.10,.34,.92)*1.1,pow(h,.46));vec2 p=d.xz/(h+.16)*1.25;float a=fbm(p+fbm(p*1.7)*.55),b=fbm(p*2.6+9.),k=smoothstep(.47,.76,a*.82+b*.24)*smoothstep(.015,.16,h);c=mix(c,mix(vec3(.66,.72,.80),vec3(1.25,1.20,1.12),smoothstep(.42,.72,a)),k*.88);c+=vec3(1.,.82,.55)*(.34*pow(s,9.)+1.2*pow(s,120.));gl_FragColor=vec4(shown(c),1.);}`}));sky.renderOrder=-1;sky.frustumCulled=false;return sky
+}
 function build(){
  ground();terrace();let path=stones(),free=(x,z,r)=>path.concat(r>.04?benches:[]).every(p=>Math.hypot(p[0]-x,p[1]-z)>p[2]+r)
  // small trees between house and lawn, larger ones along the fence and beyond it
@@ -137,8 +141,7 @@ function build(){
  let blades=(n,h,r)=>{let P=[],N=[],UV=[],X=[],I=[];for(let i=0;i<n;i++){let a=rnd()*6.283,q=Math.sqrt(rnd())*r,x=Math.cos(a)*q,z=Math.sin(a)*q,f=rnd()*6.283,w=R(.0028,.0046),H=h*R(.6,1.15),b=H*R(.12,.55),c=Math.cos(f),s=Math.sin(f),k=P.length/3,v=rnd();for(let [t,ww] of [[0,1],[.55,.8],[1,0]]){let y=H*t*(1-.12*t),o=b*t*t;for(let e of ww?[-1,1]:[0]){P.push(x+c*o-s*w*ww*e,y,z+s*o+c*w*ww*e);N.push(c*.35-s*e*.25,1,s*.35+c*e*.25);UV.push(0,0);X.push(t,0,v*v,0)}}I.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4)}return shapeOf(P,N,UV,X,I)}
  let G=blades(lite?16:22,.085,.105),L=[],step=lite?.150:.112;for(let x=-9.8;x<11;x+=step)for(let z=-9.8;z<13;z+=step){let a=x+R(-.05,.05),b=z+R(-.05,.05),d=away(a,b);if(d<1.3||d>9.8||a>-.5&&b>-.5||bedAt(a,b)>.55)continue;if(d>7&&rnd()<.5)continue;if(!free(a,b,-.035))continue;let k=.8+.35*Math.sin(a*1.3+b*.7)*Math.sin(b*1.1)+R(-.12,.12);L.push({x:a,z:b,y:land(a,b)-.006,s:1,sy:k,r:R(0,6),tint:[1+.10*Math.sin(a*.9+b*.4),1+.05*Math.sin(b*.8),1]})}
  scatter(G,blade(),L,1.9,false)
- let sky=new T.Mesh(new T.SphereGeometry(620,32,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:U,vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 sunAt;varying vec3 vD;${noise}${tone}
-void main(){vec3 d=normalize(vD);float h=max(d.y,0.),s=max(dot(d,sunAt),0.);vec3 c=mix(vec3(.74,.88,1.02)*1.22,vec3(.10,.34,.92)*1.1,pow(h,.46));vec2 p=d.xz/(h+.16)*1.25;float a=fbm(p+fbm(p*1.7)*.55),b=fbm(p*2.6+9.),k=smoothstep(.47,.76,a*.82+b*.24)*smoothstep(.015,.16,h);c=mix(c,mix(vec3(.66,.72,.80),vec3(1.25,1.20,1.12),smoothstep(.42,.72,a)),k*.88);c+=vec3(1.,.82,.55)*(.34*pow(s,9.)+1.2*pow(s,120.));gl_FragColor=vec4(shown(c),1.);}`}));sky.renderOrder=-1;sky.frustumCulled=false;group.add(sky)
+ group.add(skyDome(sunAt))
 }
 // how deep the sun gets into the garden, once
 function shadows(){
@@ -155,7 +158,8 @@ function forest(){
  list.sort((a,b)=>a[0]-b[0]);for(let [r,x,z] of list){let h=R(5.2,9)*(1+r/500),y=land(x,z)-h*.10,k=P.length/3,u=rnd()<.5?0:.5,f=rnd()<.5,px=-z/r,pz=x/r,v=R(.74,1.12),g=R(.9,1.1);for(let [e,t] of [[-1,0],[1,0],[-1,1],[1,1]]){P.push(x+px*e*h*.5,y+t*h,z+pz*e*h*.5);N.push(0,1,0);UV.push(u+(f?-e*.5+.5:e*.5+.5)*.5,t);X.push(v,0,g,0)}I.push(k,k+1,k+2,k+1,k+3,k+2)}
  let m=new T.ShaderMaterial({uniforms:{...U,flat_:U.flat,atlas:{value:t.texture}},vertexShader:vert.replace('vT=tint;','vT=vec3(aux.x*aux.z,aux.x,aux.x*.92);'),fragmentShader:frag,defines:{SIZE:'2048.',CARD:1},side:T.DoubleSide,alphaToCoverage:true}),q=new T.Mesh(shapeOf(P,N,UV,X,I),m);q.frustumCulled=false;group.add(q)
 }
-async function load(){
+// the plants and their pictures, fetched once
+let fetched=null;const assets=()=>fetched??=(async()=>{
  let D='./models/garden/',get=f=>fetch(D+f+modelsV).then(r=>{if(!r.ok)throw Error(f);return r})
  let pic=async(f,wrap,srgb=true)=>{let b=await createImageBitmap(await (await get(f)).blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),t=new T.Texture(b);t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;if(wrap)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t}
  let [bin,atlas,bark,grass,soil]=await Promise.all([get('garden.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),pic('leaves.webp'),pic('bark.webp',1),pic('grass.webp',1),pic('soil.webp',1)])
@@ -165,6 +169,9 @@ async function load(){
  U.atlas.value=atlas;U.bark.value=bark;U.grass.value=grass;U.soil.value=soil;U.plank.value=grain
  depthLeaf=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:'varying vec2 vUv;void main(){vUv=uv;vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p;}',fragmentShader:'uniform sampler2D atlas;varying vec2 vUv;void main(){if(texture2D(atlas,vUv).a<.4)discard;gl_FragColor=vec4(1.);}'})
  depthSolid=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:'void main(){vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p;}',fragmentShader:'void main(){gl_FragColor=vec4(1.);}'})
+})()
+async function load(){
+ await assets()
  build();group.updateMatrixWorld(true);group.matrixWorldAutoUpdate=false
  aside(()=>{shadows();forest()});group.updateMatrixWorld(true);ready=2
  // show it in whatever is on the screen now
@@ -175,37 +182,85 @@ function aside(f){
  try{f()}finally{renderer.setRenderTarget(k[0]);renderer.setClearColor(k[1],k[2]);renderer.shadowMap.autoUpdate=k[3];renderer.autoClear=k[4]}
 }
 // ---- the panes
-const pool=[],corner=new T.Vector3(),box=new T.Vector4()
+let sheet=null;const pool=[],corner=new T.Vector3(),box=new T.Vector4()
 gardenPane=paint=>{let m=new T.ShaderMaterial({uniforms:{paint:{value:paint},live:{value:null},on:{value:0},org:{value:new T.Vector2()},inv:{value:new T.Vector2()}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform sampler2D paint,live;uniform float on;uniform vec2 org,inv;varying vec2 vUv;
-void main(){if(on<-.5){gl_FragColor=vec4(mix(vec3(.60,.70,.56),vec3(.84,.90,.93),smoothstep(.0,.9,vUv.y)),1.);return;}gl_FragColor=vec4(texture2D(paint,vUv).rgb,1.);
+void main(){if(on<-1.5){gl_FragColor=vec4(0.,0.,0.,1.);return;}if(on<-.5){gl_FragColor=vec4(mix(vec3(.60,.70,.56),vec3(.84,.90,.93),smoothstep(.0,.9,vUv.y)),1.);return;}gl_FragColor=vec4(texture2D(paint,vUv).rgb,1.);
 #include <colorspace_fragment>
 if(on>.5)gl_FragColor=vec4(texture2D(live,(gl_FragCoord.xy-org)*inv).rgb,1.);}`});m.userData.noSun=true;return m}
-const hang=(m,t)=>{let u=m.material.uniforms;if(t){u.live.value=t.rt.texture;u.on.value=1;u.org.value.set(t.x,t.y);u.inv.value.set(1/t.rt.width,1/t.rt.height)}else u.on.value=ready<0?0:-1;m.material.uniformsNeedUpdate=true}
+const hang=(m,t)=>{let u=m.material.uniforms;if(t){let f=t.film?t.rt.image:t.rt;u.live.value=t.film?t.rt:t.rt.texture;u.on.value=1;u.org.value.set(t.x,t.y);u.inv.value.set(1/f.width,1/f.height)}else u.on.value=ready<0?0:-1;m.material.uniformsNeedUpdate=true}
 function seen(o){for(;o;o=o.parent)if(!o.visible)return false;return true}
-gardenFrame=(scene,cam,w,h)=>{
+// Each opening looks out on its own place (userData.where): the garden, the city (city.js), or another room of the customer
+// through one of its doors (views.js). deep: we are already looking through a door, so rooms behind that one are not followed.
+// the same leaves, bark, petals and blades under another sun, for the places that are built round a room
+const flora=V=>{let own={...V,atlas:U.atlas,bark:U.bark,grass:U.grass,soil:U.soil,plank:U.plank,flat:{value:0},flat_:{value:0}},m=(d,o={})=>new T.ShaderMaterial({uniforms:own,vertexShader:vert,fragmentShader:frag,defines:{SIZE:'2048.',...d},...o}),barks={}
+ return {leaf:m({CUT:1},{side:T.DoubleSide,alphaToCoverage:true}),tuft:m({CUT:1,TUFT:1},{side:T.DoubleSide,alphaToCoverage:true}),blade:m({BLADE:1},{side:T.DoubleSide}),petal:m({PETAL:1},{side:T.DoubleSide}),rock:m({ROCK:1}),plank:m({PLANK:1}),wood:s=>barks[s]??=m({BARK:1,UVS:Number(s).toFixed(4)})}}
+const kit={noise,tone,aside,sky:skyDome,flora,assets,parts:()=>parts,shades:()=>[depthLeaf,depthSolid],shapeOf},turned=new T.Matrix4().makeRotationY(Math.PI)
+gardenFrame=(scene,cam,w,h,deep=false,slots=pool)=>{
  let panes=[];scene.traverseVisible(m=>{if(m.isMesh&&m.material?.uniforms?.live)panes.push(m)});if(!panes.length)return
- if(ready<2){if(!ready){ready=1;load().catch(e=>{console.warn('garden',e);ready=-1})}panes.forEach(m=>m.onBeforeRender=()=>hang(m,null));return}
- scene.updateMatrixWorld();cam.updateMatrixWorld();let used=0,dir=new T.Vector3(),nrm=new T.Vector3(),mid=new T.Vector3(),size=scene.userData.sun
+ let place=m=>{let q=m.userData.where?.kind;return q==='room'&&deep?'later':q||'garden'}
+ if(ready<2&&!ready&&panes.some(m=>place(m)==='garden')){ready=1;load().catch(e=>{console.warn('garden',e);ready=-1})}
+ scene.updateMatrixWorld();cam.updateMatrixWorld();let used=0,dir=new T.Vector3(),nrm=new T.Vector3(),mid=new T.Vector3(),size=scene.userData.sun||scene.userData.plot
  for(let m of panes){
+  let kind=place(m);m.onBeforeRender=()=>hang(m,null);if(kind==='none'){m.onBeforeRender=()=>{m.material.uniforms.on.value=-2;m.material.uniformsNeedUpdate=true};continue}if(kind==='later'||kind==='garden'&&ready<2)continue
   m.getWorldPosition(mid);nrm.setFromMatrixColumn(m.matrixWorld,2).normalize();cam.getWorldDirection(dir);if(!cam.isOrthographicCamera)dir.copy(mid).sub(cam.position)
   let facing=nrm.dot(dir)<(cam.isOrthographicCamera?-.02:0),x0=1,x1=-1,y0=1,y1=-1
   if(facing)for(let a of [-.5,.5])for(let b of [-.5,.5]){corner.set(a,b,0).applyMatrix4(m.matrixWorld).applyMatrix4(cam.matrixWorldInverse);if(!cam.isOrthographicCamera&&corner.z>-.03){x0=y0=-1;x1=y1=1;continue}corner.applyMatrix4(cam.projectionMatrix);x0=Math.min(x0,corner.x);x1=Math.max(x1,corner.x);y0=Math.min(y0,corner.y);y1=Math.max(y1,corner.y)}
   let px=Math.max(0,Math.floor((x0+1)/2*w)-2),py=Math.max(0,Math.floor((y0+1)/2*h)-2),qx=Math.min(w,Math.ceil((x1+1)/2*w)+2),qy=Math.min(h,Math.ceil((y1+1)/2*h)+2)
-  if(!facing||qx-px<3||qy-py<3||used>9){m.onBeforeRender=()=>hang(m,null);continue}
-  let t=pool[used]??={key:'',rt:null};used++
+  if(!facing||qx-px<3||qy-py<3||used>9)continue
+  let annex=kind==='room'?annexOf(m.userData.where,!m.userData.checked):null;m.userData.checked=true;if(kind==='room'&&!annex)continue
+  let t=slots[used]??={key:'',rt:null};used++
   // which way the opening looks: left wall, back wall, or a piece shown by itself
   let left=nrm.x>.7,W=size?.W||6,D=size?.D||6,alone=!size,root=new T.Matrix4()
-  if(left)root.makeTranslation(mid.x+.02,0,alone?mid.z-2.2:-D/2);else{root.makeRotationY(Math.atan2(nrm.x,nrm.z));root.setPosition(alone?mid.x-(isDoor({id:m.userData.product})?3.6:6):-W/2,alone&&!isDoor({id:m.userData.product})&&mid.y<1.1?-.9:0,mid.z+.02)}
-  let key=[w,h,px,py,qx,qy,...cam.projectionMatrix.elements,...cam.matrixWorld.elements,...root.elements].map(v=>v.toFixed?.(4)??v).join();t.x=px;t.y=py
-  let dw=Math.ceil((qx-px)/64)*64,dh=Math.ceil((qy-py)/64)*64;if(!t.rt||t.rt.width<dw||t.rt.height<dh||t.rt.width*t.rt.height>dw*dh*3+2e5){t.rt?.dispose();t.rt=new T.WebGLRenderTarget(dw,dh,{samples:4,generateMipmaps:false,minFilter:T.LinearFilter});t.key=''}
+  if(annex){let q=annex.gate;root.makeRotationY(Math.atan2(nrm.x,nrm.z)).setPosition(mid.x,0,mid.z);root.multiply(turned).multiply(new T.Matrix4().makeRotationY(q.turn).setPosition(q.x,0,q.z).invert())}
+  else if(left)root.makeTranslation(mid.x+.02,0,alone?mid.z-2.2:-D/2);else{root.makeRotationY(Math.atan2(nrm.x,nrm.z));root.setPosition(alone?mid.x-(isDoor({id:m.userData.product})?3.6:6):-W/2,alone&&!isDoor({id:m.userData.product})&&mid.y<1.1?-.9:0,mid.z+.02)}
+  if(!annex&&!left&&!alone&&(nrm.x<-.7||nrm.z<-.7)){let X=new T.Vector3(nrm.z,0,-nrm.x),half=(Math.abs(nrm.x)>.7?D:W)/2,p=nrm.clone().multiplyScalar(mid.dot(nrm)-.02).addScaledVector(X,-half);root.setPosition(p.x,0,p.z)}
+  let key=[kind,annex?.serial,annex?.gate.uid,annex&&nested(annex),w,h,px,py,qx,qy,...[...cam.projectionMatrix.elements,...cam.matrixWorld.elements,...root.elements].map(v=>v.toFixed(4))].join();t.x=px;t.y=py
   m.onBeforeRender=()=>hang(m,t)
   if(t.key===key)continue;t.key=key
+  let dw=Math.ceil((qx-px)/64)*64,dh=Math.ceil((qy-py)/64)*64,seat=root.clone().invert().multiply(cam.matrixWorld)
+  // seen from high above, an opening would show nothing but the ground at the foot of the wall: the place outside is looked at from lower down
+  if(!annex&&cam.isOrthographicCamera){let up=Math.asin(Math.max(-1,Math.min(1,cam.matrixWorld.elements[9])));if(up>.56){let R=new T.Matrix4().makeRotationAxis(corner.setFromMatrixColumn(cam.matrixWorld,0).normalize(),up-.56);seat=root.clone().invert().multiply(new T.Matrix4().makeTranslation(mid.x,mid.y,mid.z)).multiply(R).multiply(new T.Matrix4().makeTranslation(-mid.x,-mid.y,-mid.z)).multiply(cam.matrixWorld)}}
+  if(annex){peek(annex,cam,seat,w,h,px,py,dw,dh,t);continue}
+  if(!t.rt||t.film||t.rt.width<dw||t.rt.height<dh||t.rt.width*t.rt.height>dw*dh*3+2e5){t.rt?.dispose();t.film=false;t.rt=new T.WebGLRenderTarget(dw,dh,{samples:4,generateMipmaps:false,minFilter:T.LinearFilter})}
   let c=cam.clone(false);if(c.isOrthographicCamera){c.far=cam.far+700}else{c.near=.05;c.far=900}c.updateProjectionMatrix()
   let W2=t.rt.width,H2=t.rt.height,ax=w/W2,ay=h/H2,crop=new T.Matrix4().set(ax,0,0,(w-2*px)/W2-1,0,ay,0,(h-2*py)/H2-1,0,0,1,0,0,0,0,1)
-  c.projectionMatrix.premultiply(crop);c.projectionMatrixInverse.copy(c.projectionMatrix).invert();c.matrixAutoUpdate=false;c.matrixWorldAutoUpdate=false;c.matrixWorld.copy(root).invert().multiply(cam.matrixWorld);c.matrixWorldInverse.copy(c.matrixWorld).invert()
-  U.eye.value.setFromMatrixPosition(c.matrixWorld);if(c.isOrthographicCamera)U.look.value.setFromMatrixColumn(c.matrixWorld,2).negate().normalize();else U.look.value.set(0,0,0)
-  aside(()=>{renderer.setRenderTarget(t.rt);renderer.setClearColor(0xbfd3df,1);renderer.clear();renderer.render(group,c)})
+  c.projectionMatrix.premultiply(crop);c.projectionMatrixInverse.copy(c.projectionMatrix).invert();c.matrixAutoUpdate=false;c.matrixWorldAutoUpdate=false;c.matrixWorld.copy(seat);c.matrixWorldInverse.copy(c.matrixWorld).invert()
+  let to=kind==='city'?cityWorld(kit):kind==='sea'||kind==='hill'?landWorld(kind,kit):kind==='yard'?yardPane(kit):{scene:group,eye:U.eye.value,look:U.look.value}
+  if(!to)continue;to.eye.setFromMatrixPosition(c.matrixWorld);if(c.isOrthographicCamera)to.look.setFromMatrixColumn(c.matrixWorld,2).negate().normalize();else to.look.set(0,0,0);if(to.mini)to.mini.value=c.isOrthographicCamera?to.tiny||.075:1
+  aside(()=>{renderer.setRenderTarget(t.rt);renderer.setClearColor(0xbfd3df,1);renderer.clear();renderer.render(to.scene,c)})
  }
 }
-Object.assign(gardenFrame,{group,uniforms:U,land,at:()=>ready})
+// the picture behind a door has to be drawn again once the garden behind that room has loaded
+const nested=a=>a.leafy?ready:0
+// Another room, seen through its own door. It is drawn on the screen buffer, where it gets exactly the light and colours of a
+// normal room, and copied from there; the room itself is drawn over it afterwards.
+function peek(annex,cam,seat,w,h,px,py,dw,dh,t){
+ let {scene,gate}=annex,c=cam.clone(false);seat.decompose(c.position,c.quaternion,c.scale);c.scale.set(1,1,1);if(c.isOrthographicCamera)c.far=cam.far+200;c.updateProjectionMatrix();c.updateMatrixWorld(true)
+ if(!t.film||t.rt.image.width!==dw||t.rt.image.height!==dh){t.rt?.dispose();t.film=true;t.rt=new T.FramebufferTexture(dw,dh);t.rt.minFilter=t.rt.magFilter=T.LinearFilter;t.rt.generateMipmaps=false}
+ let n=new T.Vector3(Math.sin(gate.turn),0,Math.cos(gate.turn)),at=new T.Vector3(gate.x,0,gate.z),off=[...scene.userData.items.values()].filter(q=>q.root.visible&&onWall(q.rec.v)&&n.dot(q.root.position.clone().sub(at))<.16&&Math.abs(Math.cos((q.rec.deg*Math.PI/180)-gate.turn))>.9).map(q=>q.root)
+ for(let q of off)q.visible=false
+ try{
+  gardenFrame(scene,c,w,h,true,t.inner??=[]);sunFrame(scene)
+  aside(()=>{let cut=renderer.clippingPlanes;renderer.setRenderTarget(null);renderer.setScissorTest(true);renderer.setScissor(px,py,dw,dh);renderer.setClearColor(0xd9d2c4,1);renderer.clear();if(annex.fresh){renderer.shadowMap.needsUpdate=true;annex.fresh=false}
+   renderer.clippingPlanes=[new T.Plane().setFromNormalAndCoplanarPoint(n,at)]
+   try{renderer.render(scene,c);renderer.copyFramebufferToTexture(new T.Vector2(px,py),t.rt)}finally{renderer.clippingPlanes=cut;renderer.setScissorTest(false)}})
+ }finally{sunU.sunOn.value=0;for(let q of off)q.visible=true}
+}
+// ---- walking through a room that is open to the outside: the place stands all round it, as a model of its own at its real size.
+// It is drawn first, with the very camera of the walker, and the room over it
+let around=null
+surround=(scene,cam,w,h)=>{
+ let q=scene.userData.world;if(!q||q.view==='none'||!cam.isPerspectiveCamera)return false
+ let kind=q.view,to=null;if(kind==='garden'){if(ready<2){if(!ready){ready=1;load().catch(e=>{console.warn('garden',e);ready=-1})}}else to={scene:group,eye:U.eye.value,look:U.look.value}}
+ else to=kind==='city'?cityWorld(kit):kind==='yard'?yardWorld(kit,q):landWorld(kind,kit);if(!to)return false
+ cam.updateMatrixWorld();let root=new T.Matrix4().makeTranslation(-q.W/2,0,-q.D/2);if(q.at)root.premultiply(q.at);let c=cam.clone(false);c.near=.05;c.far=2600;c.updateProjectionMatrix();c.matrixAutoUpdate=c.matrixWorldAutoUpdate=false;c.matrixWorld.copy(root).invert().multiply(cam.matrixWorld);c.matrixWorldInverse.copy(c.matrixWorld).invert()
+ let t=around??={key:'',rt:null},key=[kind,q.W,q.D,q.open,to.serial,w,h,...c.matrixWorld.elements.map(v=>v.toFixed(4)),c.fov].join()
+ if(t.key!==key){
+  if(!t.rt||t.rt.width!==w||t.rt.height!==h){t.rt?.dispose();t.rt=new T.WebGLRenderTarget(w,h,{samples:4,generateMipmaps:false,minFilter:T.LinearFilter})}
+  t.key=key;to.eye.setFromMatrixPosition(c.matrixWorld);to.look.set(0,0,0);if(to.mini)to.mini.value=1;if(to.bare)to.bare.value=1
+  aside(()=>{renderer.setRenderTarget(t.rt);renderer.setClearColor(0xbfd3df,1);renderer.clear();renderer.render(to.scene,c)});if(to.bare)to.bare.value=0}
+ sheet??=(()=>{let s=new T.Scene(),m=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{live:{value:null}},vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D live;varying vec2 q;void main(){gl_FragColor=vec4(texture2D(live,q).rgb,1.);}'}));m.frustumCulled=false;s.add(m);return {s,m,c:new T.OrthographicCamera(-1,1,1,-1,0,1)}})();sheet.m.material.uniforms.live.value=t.rt.texture
+ aside(()=>{renderer.setRenderTarget(null);renderer.clear();renderer.render(sheet.s,sheet.c)});return true
+}
+Object.assign(gardenFrame,{group,kit,uniforms:U,land,at:()=>ready})
 })()

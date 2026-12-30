@@ -24,14 +24,14 @@ function upright(w,d,r,y0,y1,soft=.004){
  g.translate(0,0,y0+soft);g.rotateX(-Math.PI/2);return crease(g)
 }
 const coolMats={}
-const coolMat=(k,o)=>coolMats[k]??=new T.MeshStandardMaterial(o)
+const coolMat=(k,o)=>coolMats[k]??=new T.MeshStandardMaterial(tx.wood?{...o,envMap:shine(),envMapIntensity:.8}:o)
 // the temperature, in lit figures on dark glass
-function coolFigures(){
- if(artCache.has('cool'))return artCache.get('cool')
+function coolFigures(fridge=false){
+ let id=fridge?'cold':'cool';if(artCache.has(id))return artCache.get(id)
  let c=document.createElement('canvas');c.width=256;c.height=128;let x=c.getContext('2d');x.fillStyle='#15191b';x.fillRect(0,0,256,128)
  let seg=[1,1,0,1,1,0,1],draw=(ox,on)=>{x.lineCap='round';x.lineWidth=11;let S=[[8,0,46,0],[54,8,54,36],[54,52,54,80],[8,88,46,88],[0,52,0,80],[0,8,0,36],[8,44,46,44]];S.forEach((q,i)=>{x.strokeStyle=on[i]?'#d9fbff':'#223034';x.shadowColor='#6fe9ff';x.shadowBlur=on[i]?9:0;x.beginPath();x.moveTo(ox+q[0],20+q[1]);x.lineTo(ox+q[2],20+q[3]);x.stroke()})}
- draw(42,seg);draw(124,[1,0,1,1,0,1,1]);x.lineWidth=6;x.strokeStyle='#d9fbff';x.beginPath();x.arc(205,28,9,0,7);x.stroke()
- let m=painted(artCache,'cool',c,.2);m.emissive=new T.Color('#ffffff');m.emissiveMap=m.map;m.emissiveIntensity=.85;return m
+ draw(42,fridge?[0,0,0,0,0,0,0]:seg);draw(124,fridge?[1,1,1,1,0,0,1]:[1,0,1,1,0,1,1]);x.lineWidth=6;x.strokeStyle='#d9fbff';x.beginPath();x.arc(205,28,9,0,7);x.stroke()
+ let m=painted(artCache,id,c,.2);m.emissive=new T.Color('#ffffff');m.emissiveMap=m.map;m.emissiveIntensity=.85;return m
 }
 const coolMakers={
  aircon(add,skin){
@@ -54,8 +54,8 @@ const coolMakers={
   // the air goes in on top
   add(bars([[0,H-.0008,z(.085),W-.12,.003,.128,.0005]]),dark);add(bars(Array.from({length:9},(_,i)=>[0,H+.0008,z(.027+i*.0145),W-.112,.0034,.0068,.001])),skin)
   add(bars([-1,0,1].map(i=>[i*(W-.12)/4,H+.0016,z(.085),.006,.0034,.13,.001])),skin)
-  let show=new T.PlaneGeometry(.052,.026);show.translate(W/2-.085,.142,z(.2126));add(show,coolFigures())
-  let dot=new T.CircleGeometry(.003,16);dot.translate(W/2-.128,.142,z(.2126));add(dot,coolMat('dot',{color:'#38d67c',emissive:'#38d67c',emissiveIntensity:.9}))
+  let show=new T.PlaneGeometry(.052,.026);show.translate(W/2-.085,.142,z(.2126));add(show,coolFigures(),'show')
+  let dot=new T.CircleGeometry(.003,16);dot.translate(W/2-.128,.142,z(.2126));add(dot,coolMat('dot',{color:'#38d67c',emissive:'#38d67c',emissiveIntensity:.9}),'show')
  },
  airtower(add,skin){
   let W=.5,D=.32,H=1.78,dark=coolMat('dark',{color:'#1d2224',roughness:.85,side:T.DoubleSide}),grey=coolMat('grey',{color:'#4b5255',roughness:.6}),face=D/2
@@ -68,7 +68,7 @@ const coolMakers={
   {let l=[];for(let i=0;i<12;i++){let y=1.225+i*.0405;l.push(drawnOut([[face+.004,y+.006],[face+.026,y-.004],[face+.026,y-.0075],[face+.004,y+.001]],-.137,.137,.001,1))}for(let g of l)add(g,skin)}
   // the air goes in below through fine grooves
   add(bars(Array.from({length:24},(_,i)=>[0,.16+i*.0155,face+.0062,.25,.0048,.0016,.0004])),grey)
-  let show=new T.PlaneGeometry(.075,.0375);show.translate(0,1.165,face+.0042);add(show,coolFigures())
+  let show=new T.PlaneGeometry(.075,.0375);show.translate(0,1.165,face+.0042);add(show,coolFigures(),'show')
   let line=bars([[0,1.1085,face+.004,.31,.006,.008,.001]]);add(line,partMat('#b9bec1','metal'))
   add(bars([[0,H-.0005,-.03,W-.2,.003,.12,.001]]),dark);add(bars(Array.from({length:7},(_,i)=>[0,H+.0012,-.078+i*.016,W-.19,.004,.0075,.001])),skin)
  }
@@ -76,7 +76,7 @@ const coolMakers={
 // the parts are drawn once and shared by every unit in the rooms
 const coolParts={}
 function coolUnit(v){
- let base=products[v.id],kind=base.prop,l=coolParts[kind]??=(()=>{let l=[];coolMakers[kind]((g,m)=>l.push([g,m]),'skin');return l})(),skin=partMat(v.color,'ceramic'),group=new T.Group()
- for(let [g,m] of l){let q=new T.Mesh(g,m==='skin'?skin:m);q.castShadow=q.receiveShadow=true;q.userData.product=v.id;group.add(q)}
+ let base=products[v.id],kind=base.prop,l=coolParts[kind]??=(()=>{let l=[];coolMakers[kind]((g,m,use)=>l.push([g,m,use]),'skin');return l})(),skin=partMat(v.color,kind.startsWith('fridge')&&/^#(c9cfd2|c3cacd|dde1e3|4a4e51|3a3d40)$/.test(v.color)?'metal':'ceramic'),group=new T.Group()
+ for(let [g,m,use] of l){let q=new T.Mesh(g,m==='skin'?skin:m);if(use)q.userData.use=use;q.castShadow=q.receiveShadow=true;q.userData.product=v.id;group.add(q)}
  return group
 }

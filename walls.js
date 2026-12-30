@@ -8,16 +8,16 @@ const highs=[[2.4,'กะทัดรัด'],[2.7,'มาตรฐาน'],[3,'
 function highHTML(h){
  // a wall next to somebody of 1.70 m, all at the same scale
  let art=q=>{let y=30-q*7.6;return '<svg viewBox="0 0 34 32" aria-hidden="true"><path class="wall" d="M4 30V'+y+'h26V30z"/><circle cx="17" cy="19.1" r="2"/><path class="man" d="M17 22v4.4M15.2 30l1.8-3.8 1.8 3.8M14.6 24.6h4.8"/></svg>'}
- return '<fieldset class="highBox"><legend>ความสูงผนัง</legend><div class="highs">'+highs.map(([q,n])=>'<button type="button" data-high="'+q+'" onclick="setHigh('+q+')">'+art(q)+'<b>'+q.toFixed(1)+' ม.</b><small>'+n+'</small></button>').join('')+'</div><label class="highOwn">กำหนดเอง (ม.)<span><button type="button" aria-label="ลดความสูงผนัง" onclick="setHigh(+$(\'roomh\').value-.1)">−</button><input type="number" id="roomh" min="'+lowWall+'" max="'+highWall+'" step="0.01" required inputmode="decimal" value="'+h+'"><button type="button" aria-label="เพิ่มความสูงผนัง" onclick="setHigh(+$(\'roomh\').value+.1)">+</button></span></label></fieldset>'
+ return '<fieldset class="highBox"><legend>ความสูงผนัง'+tipDot('high')+'</legend><div class="highs">'+highs.map(([q,n])=>'<button type="button" data-high="'+q+'" onclick="setHigh('+q+')">'+art(q)+'<b>'+q.toFixed(1)+' ม.</b><small>'+n+'</small></button>').join('')+'</div><label class="highOwn">กำหนดเอง (ม.)<span><button type="button" aria-label="ลดความสูงผนัง" onclick="setHigh(+$(\'roomh\').value-.1)">−</button><input type="number" id="roomh" min="'+lowWall+'" max="'+highWall+'" step="0.01" required inputmode="decimal" value="'+h+'"><button type="button" aria-label="เพิ่มความสูงผนัง" onclick="setHigh(+$(\'roomh\').value+.1)">+</button></span></label></fieldset>'
 }
 function setHigh(q){$('roomh').value=Math.round(Math.max(lowWall,Math.min(highWall,q||2.7))*100)/100;readPlan()}
 // the wall colours of the form, with the choice between the whole room and one side at a time
 function wallHTML(tones){
- return tones.replace('<fieldset>','<fieldset class="paintBox">').replace('</legend>','</legend><div class="paintMode" role="radiogroup" aria-label="ทาสีผนัง"><button type="button" role="radio" data-paint="" onclick="setBucket(false)">ทั้งห้อง</button><button type="button" role="radio" data-paint="1" onclick="setBucket(true)">'+bucketIcon+'ทีละด้าน</button></div>')
+ return tones.replace('<fieldset>','<fieldset class="paintBox">').replace('</legend>',tipDot('bucket')+'</legend><div class="paintMode" role="radiogroup" aria-label="ทาสีผนัง"><button type="button" role="radio" data-paint="" onclick="setBucket(false)">ทั้งห้อง</button><button type="button" role="radio" data-paint="1" onclick="setBucket(true)">'+bucketIcon+'ทีละด้าน</button></div>')
  .replace('</fieldset>','<div id="sides" hidden><p>เลือกสี แล้วคลิกผนังในห้อง หรือกดชื่อด้าน</p><div class="sideList"></div><button type="button" class="oneTone" onclick="clearPaint()">ใช้สีเดียวทั้งห้อง</button></div></fieldset>')
 }
 function setBucket(on){
- if(on===!!bucket)return
+ if(on===!!bucket)return;if(on&&planAt!=='wall')openPane('wall')
  // the bucket starts with a colour that shows on the wall
  bucket=on?{tone:['#98aa95','#b98c77'].find(c=>c!==working.wall),over:null}:null
  $('wall').value=bucket?.tone||working.wall;readPlan()
@@ -31,7 +31,7 @@ const ownPaint=v=>{let s=roomShape(v);return Object.fromEntries([...s.walls,...s
 function paintSide(key){working.paint={...working.paint,[key]:bucket.tone};if(bucket)bucket.over=null;readPlan()}
 function clearPaint(){working.paint={};readPlan()}
 function showWalls(){
- let v=working,h=wallHigh(v),s=roomShape(v),list=[...s.walls,...s.open].sort((a,b)=>'BRFL'.indexOf(a.k)-'BRFL'.indexOf(b.k)||a.key.localeCompare(b.key,'en',{numeric:true}))
+ let v=working,h=wallHigh(v),s=roomShape(v),list=[...s.walls,...s.open].filter(w=>isWall(v,w)).sort((a,b)=>'BRFL'.indexOf(a.k)-'BRFL'.indexOf(b.k)||a.key.localeCompare(b.key,'en',{numeric:true}))
  document.querySelectorAll('[data-high]').forEach(b=>{let on=+b.dataset.high===h;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',on)})
  document.querySelectorAll('[data-paint]').forEach(b=>{let on=!!b.dataset.paint===!!bucket;b.classList.toggle('selected',on);b.setAttribute('aria-checked',on)})
  let box=$('sides');if(!box)return;box.hidden=!bucket

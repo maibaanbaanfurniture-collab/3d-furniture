@@ -1,23 +1,52 @@
 let propMode=false,propGroup=0,roomEdit,decor=false,azimuth=44,overhead=false,studio,filterRoom=0,filterKind=''
 // the room is seen from four fixed corners
-const homeTurn=44,homeTilt=31,corners=[44,134,224,314];let roomTilt=homeTilt
+const overs=new Map(),homeTurn=44,homeTilt=45,corners=[44,134,224,314];let roomTilt=homeTilt
 const glyph=d=>'<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
-function roomHash(){return chosen?'#home/'+chosen.id:bedroom?'#home':'#living'}
+function roomHash(){return chosen?'#home/'+chosen.id:'#home'}
 const cornersHTML=now=>'<div class="corners" role="radiogroup" aria-label="มุมมองห้อง">'+corners.map((a,i)=>'<button type="button" role="radio" data-turn="'+a+'" aria-checked="'+(a===now)+'" aria-label="มุมที่ '+(i+1)+'" title="มุมที่ '+(i+1)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 12 12 20 3 12z"/><circle cx="'+[12,20.5,12,3.5][i]+'" cy="'+[19.5,12,4.5,12][i]+'" r="3.4"/></svg></button>').join('')+'</div>'
+// nobody has made a room yet: an outline waiting to be filled in, and one thing to do
+function firstRoomHTML(){
+return '<section id="intro" class="noRoom"><div class="maquette"><canvas id="space" aria-label="โมเดลห้อง 3 มิติ"></canvas></div><div class="firstRoom"><svg viewBox="0 0 360 250" aria-hidden="true"><path class="fl" d="M180 128 332 204 180 240 28 204z"/><path class="wl" d="M28 92 180 16V128L28 204z"/><path class="wr" d="M180 16 332 92V204L180 128z"/><path class="gl" d="M78 179v-52l44-22v52zM232 154l52 26M232 154v-36l52 26v36"/><g class="plus"><circle cx="180" cy="186" r="19"/><path d="M180 178v16M172 186h16"/></g></svg><h1>เริ่มจากห้องของคุณ</h1><p>ใส่ขนาดจริง เลือกสีผนังและพื้น แล้ววางเฟอร์นิเจอร์หรือเดินชมข้างในได้ทันที</p><button class="cta" id="firstRoom" onclick="editRoom(-1)">สร้างห้องแรก</button><a href="#design">ดูเฟอร์นิเจอร์ก่อน</a>'+(user?'':'<small>มีห้องในบัญชีอยู่แล้ว? <button type="button" onclick="login(()=>{})">เข้าสู่ระบบ</button></small>')+'</div></section>'
+}
+// Rooms that are joined by doors are one home: one entry on the front page, until the door is taken away again
+function houses(){
+let left=new Set(plans),out=[]
+for(let v of plans){if(!left.delete(v))continue;let home=[v],todo=[v];while(todo.length)for(let d of doorsIn(todo.pop())){let q=viewNow(d.r.view),p=q?.kind==='room'&&plans.find(p=>p.id===q.room);if(p&&left.delete(p)){home.push(p);todo.push(p)}}
+out.push(home.sort((a,b)=>plans.indexOf(a)-plans.indexOf(b)))}
+return out
+}
+const houseOf=(v,list=houses())=>list.find(h=>h.some(p=>p.id===v?.id))||[v]
+const houseName=h=>h.slice(0,2).map(v=>v.name).join(' + ')+(h.length>2?' และอีก '+(h.length-2)+' ห้อง':'')
+const areaText=h=>h.reduce((a,v)=>a+roomShape(v).area,0).toLocaleString('th-TH',{maximumFractionDigits:2})+' ตร.ม.'
+const penPath='M3 21l1-5L17 3l4 4L8 20zM14 6l4 4'
+function titleHTML(list=houses()){
+let h=houseOf(chosen,list),n=list.indexOf(h)
+return '<small>'+String(n+1).padStart(2,'0')+'　/　'+String(list.length).padStart(2,'0')+'</small><strong>'+esc(houseName(h))+'</strong><span class="roomSize">'+(h.length>1?h.length+' ห้องเชื่อมกัน · '+areaText(shownOf(h)):sizeText(chosen))+'</span><a href="'+walkHash(chosen)+'">'+(h.length>1?'เดินชมทุกห้อง ↗':'เดินชมห้อง ↗')+'</a>'+(h.length>1?pickButton(h):'')
+}
+const slidesHTML=n=>(n>1?[-1,1]:[]).map(n=>'<button class="slideBtn glass" aria-label="'+(n<0?'ห้องก่อนหน้า':'ห้องถัดไป')+'" onclick="slideRoom('+n+')">'+glyph(n<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'</button>').join('')
+// a door was joined or taken away: the counter, the names and the arrows follow
+function retitle(){let box=$('roomTitle');if(!box||!chosen)return;let list=houses(),html=titleHTML(list);if(box.last===html)return;box.last=html;box.innerHTML=html;document.querySelectorAll('.slideBtn').forEach(b=>b.remove());box.insertAdjacentHTML('afterend',slidesHTML(list.length))}
+// Going on in another room of the same home: the picture stays as it is, only the room that is worked on changes.
+// turn: how that room is turned in the picture; uid: a thing in it whose menu opens
+let openNext=null,landed=null
+function enterRoom(id,turn=0,uid=null){
+let v=plans.find(p=>p.id===id),c=$('space'),zoom=studio?.zoom?.();if(!v||!c)return
+let old=document.createElement('canvas');old.width=c.width;old.height=c.height;old.getContext('2d').drawImage(c,0,0);old.className='carryOver'
+azimuth=((Math.round(azimuth-turn*180/Math.PI)%360)+360)%360;lastSuite=new Set([chosen.id,...studio?.suiteIds?.()||[]]);zoomKept=zoom||null;openNext=uid
+chosen=v;if(hiddenRooms.delete(id))keepHidden();history.replaceState(null,'',roomHash());refreshIntro();$('space').after(old);if(pickOpen)pickCard();let t0=performance.now(),off=()=>{if(performance.now()-t0<1200&&!studio?.settled?.())return requestAnimationFrame(off);requestAnimationFrame(()=>{old.classList.add('gone');setTimeout(()=>old.remove(),320)})};requestAnimationFrame(()=>requestAnimationFrame(off)) // until everybody stands in the new picture as well
+}
 function studioHTML(){
-let index=chosen?2+plans.findIndex(v=>v.id===chosen.id):bedroom?0:1
-return '<section id="intro"><div class="maquette"><canvas id="space" aria-label="โมเดลห้อง 3 มิติ"></canvas></div><div id="roomTitle"><small>'+String(index+1).padStart(2,'0')+'　/　'+String(2+plans.length).padStart(2,'0')+'</small><strong>'+esc(chosen?.name||(bedroom?'ห้องนอนและมุมทำงาน':'ห้องนั่งเล่น'))+'</strong>'+(chosen?sizeText(chosen):'<a href="'+(bedroom?'#room':'#room/living')+'">เดินชมห้อง ↗</a>')+'</div>'+
-[-1,1].map(n=>'<button class="slideBtn glass" aria-label="'+(n<0?'ห้องก่อนหน้า':'ห้องถัดไป')+'" onclick="slideRoom('+n+')">'+glyph(n<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'</button>').join('')+
+let list=houses()
+return '<section id="intro"><div class="maquette"><canvas id="space" aria-label="โมเดลห้อง 3 มิติ"></canvas></div><div id="roomTitle">'+titleHTML(list)+'</div>'+slidesHTML(list.length)+
 '<div id="orbit" class="glass">'+cornersHTML(azimuth)+'<button id="resetTurn" aria-label="รีเซตมุมกล้อง" title="รีเซตมุมกล้อง">'+glyph('M4 12a8 8 0 1 0 3-6.2M4 4v5h5')+'<span>รีเซตมุมกล้อง</span></button></div>'+
 '<div id="controls"><button id="decorate" class="glass">'+glyph('M3 21l1-5L17 3q2-2 4 0t0 4L8 20zM14 6l4 4M4 16l4 4')+'ตกแต่งห้อง</button><button class="glass" id="perspective"></button><button class="glass" onclick="location.hash=\'myrooms\'">'+glyph('M2 11L12 3l10 8M5 9v12h14V9M10 21v-8h4v8')+'ห้อง</button></div><div id="wheel" hidden></div></section>'
 }
 function slideRoom(step){
-if(working||studio?.moving||$('roomDock'))return
-let c=$('space'),old=document.createElement('canvas'),b=c.getBoundingClientRect(),i=chosen?plans.findIndex(v=>v.id===chosen.id)+2:bedroom?0:1
+let list=houses(),at=list.indexOf(houseOf(chosen,list));if(working||studio?.moving||$('roomDock')||list.length<2)return
+let c=$('space'),old=document.createElement('canvas'),b=c.getBoundingClientRect()
 old.width=c.width;old.height=c.height;old.getContext('2d').drawImage(c,0,0)
 old.style.cssText='position:absolute;pointer-events:none;left:0;top:'+c.offsetTop+'px;width:'+b.width+'px;height:'+b.height+'px'
-let n=(i+step+plans.length+2)%(plans.length+2)
-chosen=plans[n-2]||null;bedroom=n===0;history.replaceState(null,'',roomHash());refreshIntro()
+chosen=list[(at+step+list.length)%list.length][0];history.replaceState(null,'',roomHash());refreshIntro()
 let host=$('intro'),stage=host.firstElementChild;stage.append(old);old.style.top='0'
 let opts={duration:530,easing:'cubic-bezier(.22,.72,.22,1)',fill:'both'}
 old.animate([{transform:'translateX(0)'},{transform:'translateX('+(-step*100)+'%)'}],opts).onfinish=()=>old.remove()
@@ -28,7 +57,7 @@ function persist(key,data){try{localStorage.setItem(key,JSON.stringify(data));re
 function applyPiece(){
 let {key,uid,rec,back}=roomEdit,data=readLayout(key)
 data[uid]={...rec,v:{...o}}
-if(persist(key,data)){decor=true;location.hash=back}
+if(persist(key,data)){let twin=tellTwin(data[uid]);decor=true;location.hash=back;if(twin)notify('ปรับประตูฝั่ง '+twin.name+' ให้ตรงกันแล้ว')}
 }
 function splitPart(m,test,name,owned){
 let g=m.geometry,a=g.attributes.position,idx=g.index.array,keep=[],part=[]
@@ -53,7 +82,16 @@ t.color.setRGB(...tint.toArray().map(x=>(.32+x*.99)*factor)).convertSRGBToLinear
 })
 }
 // ---- things that came with a room or a piece of furniture, as [prop, label]
-const decoNames={cushion:['cushion','หมอนอิง'],books:['bookrow','หนังสือ'],vase:['flowers','แจกัน'],bowl:['fruit','ชามเซรามิก'],lamp:['tablelamp','โคมไฟ'],pot:['teapot','หม้อ'],cups:['mug','ชุดแก้ว'],plates:['plates','จานซ้อน'],jars:['glass','โถแก้ว'],boards:['photo','เขียง'],soap:['candle','ขวดสบู่'],towels:['folded','ผ้าขนหนู'],basket:['basket','ตะกร้า'],plant:['smallplant','กระถางต้นไม้']}
+// what a piece brings along when it is set down: single things from the list of props, nothing else. [prop, x,y,z in metres on the
+// piece, turn, and what differs from the usual size or colour]
+const comesWith={
+Hana:{books1:[['bookstack',-.08,.375,.03,6]],vase1:[['candle',.15,.375,.02]]},
+Haru:{books1:[['bookrow',-.22,1.495,-.045,0,{w:24,d:14,h:22}]],bowl1:[['deskclock',.24,1.495,-.03,-6]],books2:[['bookrow',.15,1.80,-.045,0,{w:22,d:14,h:19}]],vase2:[['photo',-.22,1.80,-.02,8,{w:13,d:9,h:17}]]},
+Ito:{books1:[['bookrow',-.22,.495,0,0,{h:23}]],vase1:[['photo',.22,.495,.02,-8]],books2:[['bookrow',.17,.795,0,0,{h:23}]],vase2:[['deskclock',-.24,.795,.02,6]],basket1:[['basket',-.20,.195,0,0,{w:28,d:25,h:19}]],basket2:[['basket',.21,.195,0,0,{w:28,d:25,h:19}]],plant1:[['smallplant',.21,1.075,0]],books3:[['bookstack',-.21,1.075,0,4]]},
+Nami:{cushion1:[['cushion',-.70,.455,-.045,0,{color:'#a9552f'}]],cushion2:[['cushion',.72,.455,-.045,0,{color:'#e9dfce'}]],cushion4:[['cushion',.42,.455,.10,0]]},
+Sumi:{pot1:[['teapot',-.74,.905,.06,20]],cups1:[['mug',-.47,1.495,-.05,25],['mug',-.35,1.495,-.05,-15],['mug',-.23,1.495,-.05,30],['mug',-.11,1.495,-.05,10]],plates1:[['plates',.32,1.495,-.055]],jars1:[['glass',-.44,1.805,-.07],['glass',-.33,1.805,-.07],['glass',-.22,1.805,-.07]],boards1:[['mug',-.06,.905,.06,40]]},
+Umi:{soap1:[['glass',-.37,.675,-.04]],towels1:[['folded',.35,.675,0,0,{w:24,d:18,h:7,color:'#efe7da'}]]},
+Yume:{books1:[['bookrow',-.72,.785,-.94,0,{d:14,h:21}]],vase1:[['candle',-.42,.785,-.94]],vase2:[['glass',0,.785,-.94]],books2:[['bookrow',.42,.785,-.94,0,{w:20,d:14,h:20}]],lamp1:[['candle',.73,.785,-.93]]}}
 // sample rooms: [name, host, prop, label, mesh, box low, box high, first vertex, last vertex]
 const sampleThings={bedroom:[
 ['monitor','Aki','computer','จอคอมพิวเตอร์','Work',[-1.07,.785,-2.4],[.26,1.49,-2.16]],['keyboard','Aki','computer','คีย์บอร์ดและเมาส์','Work',[-.9,.785,-2.1],[.06,.84,-1.745]],
@@ -122,13 +160,14 @@ for(let [i,x,y] of to)uv.setXY(i,x,y);g.setAttribute('uv',uv)
 function mountStudio(scene,cam,mode,mini,refresh,view,pins=[]){
 let bed=mode==='bedroom',custom=typeof mode==='object',W=custom?mode.w:bed?5.2:6.4,D=custom?mode.d:5.2
 let key='tfw.layout.2.'+(user?.id||user?.email||'guest')+'.'+(custom?mode.id+'.'+mode.set:mode),data=readLayout(key),owned=[],items=new Map(),groups={},c=$('space')
+if(custom)evenDoors(mode,data)
 // both sample rooms: lift the old window out of the wall and put a movable one in its place
 let wallX=-W/2,wallZ=custom||bed?-D/2:-D/2+.06,roomH=custom?wallHigh(mode):bed?2.88:3.05,extras=new T.Group(),firstWindow=null
 // every wall things can hang on: B walls run along x at z=p, L walls run along z at x=p. Rooms with pieces cut away have several of each
-let shape=custom?roomShape(mode):null,walls=shape?.cut?[...shape.walls,...shape.open]:[{k:'B',p:wallZ,a:-W/2,b:W/2},{k:'L',p:wallX,a:-D/2,b:D/2},{k:'F',p:D/2,a:-W/2,b:W/2},{k:'R',p:W/2,a:-D/2,b:D/2}],way={az:homeTurn*Math.PI/180,el:.54};walls.forEach(w=>{w.len=w.b-w.a;w.mid=(w.a+w.b)/2})
+let shape=custom?roomShape(mode):null,walls=shape?[...shape.walls,...shape.open].filter(w=>isWall(mode,w)):[{k:'B',p:wallZ,a:-W/2,b:W/2},{k:'L',p:wallX,a:-D/2,b:D/2},{k:'F',p:D/2,a:-W/2,b:W/2},{k:'R',p:W/2,a:-D/2,b:D/2}],way={az:homeTurn*Math.PI/180,el:.54};walls.forEach(w=>{w.len=w.b-w.a;w.mid=(w.a+w.b)/2})
 // 0 in plain view, 1 drawn as glass, 2 left out because it stands in front
-let ghostly=w=>!wallFaces(w.k,way.az,way.el)?2:scene.userData.walls?.find(q=>q.w===w)?.ghost?1:0
-function wallOf(r){let k=wallWay[r.wall]?r.wall:'L',list=walls.filter(w=>w.k===k),edge=r.line??(k==='F'||k==='R'?Math.max:Math.min)(...list.map(w=>w.p)),score=w=>Math.abs(w.p-edge)+Math.max(0,w.a-r.u,r.u-w.b)*.5+(w.len*100<r.v.w-1?1.5:0);return list.sort((a,b)=>score(a)-score(b))[0]}
+let ghostly=w=>!wallFaces(w.k,way.az,way.el)?2:(q=>q&&(q.ghost||q.low>.5))(scene.userData.walls?.find(q=>q.w===w))?1:0
+const wallOf=r=>sideAt(walls,r)||walls[0]
 // source meshes of everything that can be picked up: name -> {list, c: bottom centre, size}
 let things=new Map(),sample=custom?[]:sampleThings[mode],hostPose={}
 function remember(name,list){let box=new T.Box3();for(let m of list){m.updateMatrixWorld(true);usedBox(m,m.matrixWorld,box)}let s=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3());c.y=box.min.y;things.set(name,{list,c,s})}
@@ -194,9 +233,30 @@ put(name,{x:p.x,y:p.y,z:p.z,deg:((h.rec.deg+da)%360+360)%360,on:h.uid,home:h.uid
 function unpack(it){
 if(isProp(it.rec.v)||onWall(it.rec.v))return
 let name=products[it.rec.v.id].name,found=[],holder;it.root.traverse(m=>{if(m.userData.part?.startsWith('deco:'))found.push(m)});if(!found.length)return
-holder=found[0].parent;let tags=new Set(found.map(m=>m.userData.part.slice(5)));for(let m of found)m.removeFromParent()
+holder=found[0].parent;let tags=new Set(found.map(m=>m.userData.part.slice(5))),v0=it.rec.v;for(let m of found)m.removeFromParent()
 it.root.updateMatrixWorld(true);holder.updateMatrixWorld(true);let local=it.root.matrixWorld.clone().invert().multiply(holder.matrixWorld),k=new T.Vector3().setFromMatrixScale(local),s=Math.min(1,k.x,k.y,k.z)
-for(let tag of tags){let [key,label]=decoNames[tag.replace(/\d+$/,'')],src=name+'/'+tag,t=thingOf(src);setOut(it,it.uid+'/'+tag,src,key,label,t.c.clone().applyMatrix4(local),0,s)}
+for(let tag of tags){let id=it.uid+'/'+tag,old=data[id];delete data[id]
+// rooms saved before: what was taken away stays away, lumps become single things
+;(comesWith[name]?.[tag]||[]).forEach(([key,x,y,z,da=0,own={}],i)=>{let uid=id+'.'+i,was=data[uid];if(items.has(uid))return;if(was){if(!was.removed)put(uid,was);return}if(old?.removed){data[uid]={...old,removed:true};return}
+let p=props.find(q=>q.prop===key),o={...p,...own},at=new T.Vector3(x,y,z).applyMatrix4(local),w=at.clone().applyMatrix4(it.root.matrixWorld),cm=q=>Math.max(2,Math.round(q*s));for(let k of ['w','d','h'])o[k]=cm(o[k])
+put(uid,{x:w.x,y:w.y,z:w.z,deg:((it.rec.deg+da)%360+360)%360,on:it.uid,home:it.uid,at:at.toArray(),da,hs:[v0.w,v0.h,v0.d],v:o});let t=items.get(uid);if(t&&key!=='cushion'){let y0=t.rec.y;land(t,y0+.05,[it.root]);if(t.rec.on!==it.uid||Math.abs(t.rec.y-y0)>.12){discard(t);return}tie(t);position(t)}})}
+}
+// rec.bare: set down without the things that show how it is used; rec.dress: the customer wants to see them
+function bareOf(rec,g){if(rec.bare&&!rec.dress&&canDress(rec.v)){let l=[];g.traverse(m=>{if(exampleOnly(m.userData.part))l.push(m)});for(let m of l)m.removeFromParent()}return g}
+const canSim=it=>!isProp(it.rec.v)&&!onWall(it.rec.v)&&!it.rec.src&&!it.root.children[0]?.userData.base&&canDress(it.rec.v)&&(isBed(it.rec.v)||exampleSets(it.rec.v).length>0)
+const simmed=it=>!!it.rec.dress||!it.rec.bare&&(isBed(it.rec.v)||[...items.values()].some(t=>t.rec.home===it.uid))
+function simulate(it,on){
+let r=it.rec,mine=k=>k.startsWith(it.uid+'/');scene.userData.person?.release(it.uid)
+for(let t of [...items.values()])if(t.rec.home===it.uid)discard(t);for(let k of Object.keys(data))if(mine(k))delete data[k]
+r.bare=true;if(on)r.dress=true;else delete r.dress
+it.root.clear();it.root.add(bareOf(r,furniture(r.v)));delete it.hinges;delete it.out;if(renderer)sunBlocks(it.root);unpack(it)
+if(on){it.root.updateMatrixWorld(true)
+exampleSets(r.v).forEach(([v,x,z,y,da],i)=>{if([...items.values()].some(t=>t.rec.home===it.uid&&t.rec.v.id===v.id&&Math.hypot(t.rec.at[0]-x,t.rec.at[2]-z)<.06&&Math.abs(t.rec.at[1]-y)<.06))return
+let w=new T.Vector3(x,y,z).applyMatrix4(it.root.matrixWorld),uid=it.uid+'/ex.'+i;v={...v,w:Math.max(2,Math.round(v.w)),d:Math.max(2,Math.round(v.d)),h:Math.max(2,Math.round(v.h))}
+put(uid,{x:w.x,y:w.y,z:w.z,deg:((r.deg+da)%360+360)%360,on:it.uid,home:it.uid,at:[x,y,z],da,hs:[r.v.w,r.v.h,r.v.d],v})
+let t=items.get(uid);if(!t)return;let y0=t.rec.y;land(t,y0+.05,[it.root]);if(t.rec.on!==it.uid||Math.abs(t.rec.y-y0)>.12)return discard(t);tie(t);position(t);data[uid]=t.rec})}
+for(let t of items.values())if(t.rec.home===it.uid)data[t.uid]=t.rec
+scene.backdrop=null
 }
 // the sample room's own things, placed relative to where their furniture stood originally
 function unpackSample(it){
@@ -205,13 +265,13 @@ let v=it.rec.v,k=[v.w/pose.w,v.h/pose.h,v.d/pose.d],s=Math.min(1,...k),turn=new 
 for(let w of sample)if(w[1]===it.uid&&things.has(w[0]))setOut(it,w[0],w[0],w[2],w[3],things.get(w[0]).c.clone().sub(new T.Vector3(pose.x,pose.y||0,pose.z)).applyMatrix4(turn).multiply(new T.Vector3(...k)),-pose.deg,s)
 }
 function put(uid,rec,group){
-if(custom&&isSlat(rec.v)&&rec.v.h>roomH*100)rec.v={...rec.v,h:Math.floor(roomH*100-1)} // panels never rise above walls that were made lower
-if(rec.removed)return
+if(custom&&(isSlat(rec.v)||isDoor(rec.v)&&rec.view?.kind==='room')&&rec.v.h>roomH*100)rec.v={...rec.v,h:Math.floor(roomH*100-1)} // panels never rise above walls that were made lower
+if(rec.removed||custom&&asleep(mode,rec))return
 if(rec.src){group=thingGroup(rec);if(!group)return}
-let root=new T.Group();root.userData.uid=uid;root.add(group||furniture(isWindow(rec.v)?{...rec.v,open:rec.open??restOpen(rec.v)}:rec.v));scene.add(root)
+let root=new T.Group();root.userData.uid=uid;root.add(group||bareOf(rec,furniture(isWindow(rec.v)?{...rec.v,open:rec.open??restOpen(rec.v)}:rec.v)));scene.add(root)
 if(renderer&&!isSlat(rec.v))sunBlocks(root)
 if(custom&&onWall(rec.v))root.traverse(m=>{m.castShadow=false}) // the walls take no such shadow, so it would only fall on tables in front
-let item={uid,root,rec};items.set(uid,item);position(item);unpack(item);if(ready)untangle(null,family(item))
+let item={uid,root,rec};items.set(uid,item);if(isWindow(rec.v))dressView(item);position(item);unpack(item);if(ready)untangle(null,family(item))
 }
 // windows hang on the left (L) or back (B) wall: u runs along the wall, y is the sill height
 function hang(r){
@@ -225,16 +285,17 @@ let q=ray(e).ray,best=null,held=active&&prior&&onWall(active.rec.v)?wallOf(activ
 for(let w of only?[only]:walls.filter(w=>ghostly(w)<2)){
 let p=q.intersectPlane(alongX(w.k)?new T.Plane(new T.Vector3(0,0,1),-w.p):new T.Plane(new T.Vector3(1,0,0),-w.p),new T.Vector3());if(!p)continue
 let u=alongX(w.k)?p.x:p.z,out=Math.max(0,w.a-u,u-w.b)+Math.max(0,-p.y,p.y-roomH)
-// several walls may lie under the pointer: stay on the current one, then prefer solid and near ones
-let score=out*10+(shape?.cut?(w===held?0:ghostly(w)?2:1)+p.distanceTo(q.origin)*.001:0)
-if(!best||score<best.score-.001)best={wall:w.k,line:w.p,u,y:p.y,out,score}
+// several walls may lie under the pointer: the nearest solid one counts, never one behind it
+let score=out*10+(shape?.cut?(ghostly(w)&&w!==held?2:1)+p.distanceTo(q.origin)*.001:0)
+if(!best||score<best.score-.001)best={wall:w.k,line:w.p,u,y:p.y,out,score,far:p.distanceTo(q.origin)}
 }
 return best
 }
 // what hangs on a wall comes and goes with it
 function show1({root,rec}){let w=wallOf(rec),on=way.az===null||wallFaces(w.k,way.az,way.el);if(root.visible!==on){root.visible=on;scene.backdrop=null}}
 scene.userData.hung=(az,el)=>{if(way.az===az&&way.el===el)return;way.az=az;way.el=el;for(let t of items.values())if(onWall(t.rec.v))show1(t)}
-function position({root,rec}){if(onWall(rec.v)){hang(rec);root.children[0]?.userData.side?.((rec.u>wallOf(rec).mid?-1:1)*(rec.wall==='B'||rec.wall==='R'?1:-1));show1({root,rec});if(isSlat(rec.v))for(let t of items.values())if(onWall(t.rec.v)&&!isSlat(t.rec.v))position(t);root.position.set(rec.x,rec.y,rec.z);root.rotation.y=rec.deg*Math.PI/180;root.updateMatrixWorld(true);sunShape();follow(root.userData.uid);return}
+function position({root,rec}){if(custom&&isWindow(rec.v)&&root.children[0]){root.children[0].position.z=-sinkOf(rec.v);root.children[0].userData.hand?.(rec.out,rec.right)}if(onWall(rec.v)){hang(rec);root.children[0]?.userData.side?.((rec.u>wallOf(rec).mid?-1:1)*(rec.wall==='B'||rec.wall==='R'?1:-1));show1({root,rec});if(isSlat(rec.v))for(let t of items.values())if(onWall(t.rec.v)&&!isSlat(t.rec.v))position(t);root.position.set(rec.x,rec.y,rec.z);root.rotation.y=rec.deg*Math.PI/180;root.updateMatrixWorld(true);sunShape();follow(root.userData.uid);return}
+if(products[rec.v.id].ceil){rec.y=roomH-rec.v.h/100-.002;delete rec.on}
 root.position.set(rec.x,isLoose(rec.v)||rec.on?Math.max(.002,rec.y||0):.001,rec.z);root.rotation.y=rec.deg*Math.PI/180;root.updateMatrixWorld(true);follow(root.userData.uid)}
 // ---- props rest on whatever is under them and travel with it
 function follow(uid){let h=items.get(uid);if(!h)return
@@ -250,13 +311,19 @@ return scene.children.filter(m=>m.visible&&!m.isLight&&!skip.has(m)&&!glass.has(
 }
 // ---- nothing may stand inside anything else (solid.js): pieces slide to the nearest free place, small things rest on what is below
 function solidOf(it){let sig=JSON.stringify([it.rec.v,it.rec.s,it.rec.open,it.rec.wall]),g=it.root.children[0];if(it.solid?.sig!==sig||it.solid.g!==g)it.solid={sig,g,k:columnsOf(it.root)};return it.solid.k}
+// a door or a window needs the room that its leaves sweep through, however far they stand open just now
+function sweepOf(it){
+if(!isWindow(it.rec.v))return solidOf(it);let g=it.root.children[0],sig=JSON.stringify([it.rec.v,it.rec.out,it.rec.right,it.rec.wall,it.rec.u>wallOf(it.rec).mid]);if(!g?.userData.setOpen)return solidOf(it)
+if(it.sweep?.sig!==sig||it.sweep.g!==g){let now=it.rec.open??restOpen(it.rec.v),all=new T.Group();for(let o of [0,.17,.34,.5,.67,.84,1]){g.userData.setOpen(o);all.add(g.clone(true))}g.userData.setOpen(now);it.sweep={sig,g,k:columnsOf(all)}}
+return it.sweep.k
+}
 const poseOf=it=>({x:it.root.position.x,y:it.root.position.y,z:it.root.position.z,deg:it.rec.deg})
-const softFlat=v=>!!products[v.id].drape||isLoose(v)&&v.h<4,cushiony=v=>isProp(v)?products[v.id].group==='ผ้า':upholstered(v)||['bed','slat','draw','head','sofa','pouf'].includes(products[v.id].type)
+const softFlat=v=>!!products[v.id].drape||!!products[v.id].ceil||isLoose(v)&&v.h<4,cushiony=v=>isProp(v)?products[v.id].group==='ผ้า':upholstered(v)||['bed','slat','draw','head','sofa','pouf'].includes(products[v.id].type)
 function family(it){let out=new Set([it]),more=true;while(more){more=false;for(let t of items.values())if(!out.has(t)&&t.rec.on&&out.has(items.get(t.rec.on))){out.add(t);more=true}}return out}
 function obstacles(it){let skip=family(it),flat=onWall(it.rec.v);return [...items.values()].filter(t=>!skip.has(t)&&!softFlat(t.rec.v)&&!(flat&&isSlat(t.rec.v))&&solidOf(t))}
 // columns that may touch before it counts: cloth on cloth presses in a little, everything else not at all
 const pressed=(a,b)=>cushiony(a.rec.v)&&cushiony(b.rec.v)?[5,.014]:[1,.006]
-function meets(it,at,list){let k=solidOf(it);return k?list.find(t=>{let [n,slack]=pressed(it,t),K=solidOf(t),p=poseOf(t);return clash(k,at,K,p,n,slack)>=n||clash(K,p,k,at,n,slack)>=n}):null}
+function meets(it,at,list){let k=sweepOf(it);return k?list.find(t=>{let [n,slack]=pressed(it,t),K=sweepOf(t),p=poseOf(t);return clash(k,at,K,p,n,slack)>=n||clash(K,p,k,at,n,slack)>=n}):null}
 // everything that stands on a piece goes along with it and has to fit too
 function blockedBy(it,at,list,crew){
 let hit=meets(it,at,list);if(hit)return hit
@@ -278,7 +345,7 @@ if(top>-9){by.set(o,top);if(top>y)y=top}}
 for(let [o,top] of by)if(top>y-.015&&(!on||top>by.get(on)))on=o
 return {y:y+.0005,on:y>.008?on?.uid:undefined}
 }
-const flatTop=v=>{let m=products[v.id].make;return !cushiony(v)&&!onWall(v)&&!isProp(v)&&!(m&&(m.f==='chair'||m.soil||/^(rail|frame|tree|ladder|rungs|trellis|arch|house|lounger)$/.test(m.kind)||m.f==='crate'&&!m.lid))}
+const flatTop=v=>{let m=products[v.id].make;return !cushiony(v)&&!onWall(v)&&!isProp(v)&&!(m&&(m.f==='play'||m.f==='pet'||m.f==='slope'||m.f==='chair'||m.soil||/^(rail|frame|tree|ladder|rungs|trellis|arch|house|lounger)$/.test(m.kind)||m.f==='crate'&&!m.lid))}
 // put a piece as close to a place as nothing else allows; false when there is no room at all
 function fit(it,x,z,far=2.2){
 let r=it.rec,k=solidOf(it),v=r.v;if(!k||softFlat(v))return true
@@ -361,7 +428,7 @@ fx.occ=[];fx.lamps=[];fx.clothOcc=[];fx.clothLamps=[];fx.wallOcc=bed?[{x:-2.57,y
 let soft=['Kumo','Lounge'].map(k=>items.get(k)?.rec).filter(Boolean),byCloth=(x,z)=>Math.min(9,...soft.map(q=>Math.hypot(q.x-x,q.z-z)))
 for(let it of items.values()){
 let r=it.rec,v=r.v,p=products[v.id],home=bed&&!r.added&&atHome(it.uid),w=v.w/200,d=v.d/200,h=v.h/100,a=r.deg*Math.PI/180,y=onWall(v)||isLoose(v)?r.y||0:0
-let lamp=lampKinds[p.prop]||(p.type==='wall'&&styleOf(v)==='Akari'&&!v.opt?[.55,.8]:null)
+dressPower(it);let lamp=it.rec.power===0?null:p.lamp||lampKinds[p.prop]||(p.type==='wall'&&styleOf(v)==='Akari'&&!v.opt?[.55,.8]:null)
 if(lamp&&(!home||soft.length)){let t=items.get(r.on),host=t&&!onWall(t.rec.v)&&y>.15?{x:t.rec.x,z:t.rec.z,hx:t.rec.v.w/200,hz:t.rec.v.d/200,a:t.rec.deg*Math.PI/180,top:y}:null,off=p.type==='wall'&&styleOf(v)==='Akari'?.06:0,L={x:r.x+Math.sin(a)*off,y:y+h*lamp[0],z:r.z+Math.cos(a)*off,power:lamp[1],host};fx.clothLamps.push(L);fx.wallLamps.push(L);if(!home)fx.lamps.push(L)}
 if(bed&&it.uid==='shelf')for(let q of [-.66,0,.66])(home?[fx.wallLamps]:[fx.wallLamps,fx.lamps]).forEach(l=>l.push({x:r.x+Math.cos(a)*w*q+Math.sin(a)*d*.2,y:(r.y||0)+h*.80,z:r.z-Math.sin(a)*w*q+Math.cos(a)*d*.2,power:.42,host:{x:0,z:0,hx:-1,hz:0,a:0,top:0}}))
 let painted=home||bed&&things.has(it.uid)&&!r.added&&atHome(it.uid,1);if(!bed&&(isLoose(v)&&v.w*v.d<900||onWall(v))||it.uid==='window0'||isWindow(v)||isSlat(v)||v.h<3||p.drape&&!r.src)continue
@@ -464,11 +531,13 @@ blocks.geometry.setAttribute('position',new T.Float32BufferAttribute(P,3));block
 function sunShape(){for(let b of beams)b.userData.shape();blockSun()}
 function lightOf(it){
 let r=it.rec,unit=it.root.children[0].userData,k=Math.max(r.open??restOpen(r.v),unit.clear||0),g=unit.opening(Math.max(.02,k)),soft=k<.02?0:Math.min(1,k*1.6)
-if(r.wall==='F'||r.wall==='R')soft=0 // the sun stands behind the left and the back wall
-return {hide:!it.root.visible,left:r.wall!=='B',u:r.u,y:r.y+g.cy,hw:g.hw,hh:g.hh,plane:wallOf(r).p+.02,open:soft,door:isDoor(r.v)}
+if(r.wall==='F'||r.wall==='R'||it.where?.kind==='room')soft=0 // the sun stands behind the left and the back wall, and never in another room
+return {hide:!it.root.visible,left:r.wall!=='B',u:r.u,y:r.y+g.cy,hw:g.hw,hh:g.hh,plane:wallOf(r).p+.02,open:soft,door:isDoor(r.v)||it.where?.kind==='room'}
 }
+// daylight through sides without a wall
+let airy=custom?shape.walls.filter(w=>!isWall(mode,w)).map(w=>({hide:false,left:w.k==='L',u:(w.a+w.b)/2,y:roomH/2,hw:Math.max(.02,(w.b-w.a)/2-.03),hh:roomH/2-.03,plane:w.p+.02,open:1,door:true})):[]
 function addBeam(it){if(!renderer)return;let b=sunBeam(()=>lightOf(it));it.beam=b;b.userData.shape();beams.push(b);scene.add(b)}
-scene.userData.sun=renderer&&{W,D,beams,windows:()=>[...items.values()].filter(t=>isWindow(t.rec.v)).map(lightOf)}
+scene.userData.sun=renderer&&{W,D,beams,windows:()=>[...[...items.values()].filter(t=>isWindow(t.rec.v)).map(lightOf),...airy]}
 if(firstWindow){
 let r=data.window0||firstWindow
 put('window0',r);let it=items.get('window0'),W0=firstWindow;hostPose.window0={x:wallX+W0.v.d/200,y:W0.y,z:W0.u,deg:90,w:W0.v.w,h:W0.v.h,d:W0.v.d}
@@ -478,10 +547,13 @@ for(let m of [...extras.children]){let [a,b,c]=m.userData.shift,holder=new T.Gro
 for(let [id,r] of Object.entries(data))if(r.added){if(custom&&!onWall(r.v))bound(r,r.x,r.z);put(id,r)}
 for(let it of items.values())if(isWindow(it.rec.v))addBeam(it)
 for(let it of [...items.values()])if(!it.rec.src)unpackSample(it)
+if(mini&&landed?.room===mode.id){ // a piece that was carried over from the room next door finds its place first
+let it=items.get(landed.uid);landed=null
+if(it){let r=it.rec;if(isLoose(r.v)&&!products[r.v.id].floor)land(it,(r.y||0)+.06);if(!fit(it,r.x,r.z,Math.hypot(W,D)))notify('ห้องนี้แน่นมาก ย้ายของบางชิ้นออกก่อน');if(r.on)tie(it);position(it);data[it.uid]=r;persist(key,data)}}
 untangle();ready=true
 for(let w of sample)if(!w[1]&&things.has(w[0])&&!items.has(w[0])&&!data[w[0]]){let c=things.get(w[0]).c;put(w[0],{x:c.x,y:Math.max(0,c.y),z:c.z,deg:0,src:w[0],s:1,v:thingBase(w[0],w[2],w[3])})}
 // things that were moved off furniture which has since been taken away
-for(let [id,r] of Object.entries(data))if(r.src&&!r.removed&&!items.has(id))put(id,r)
+for(let [id,r] of Object.entries(data)){if(r.src?.includes('/')){delete data[id];continue}if((r.src||r.home)&&!r.added&&!r.removed&&!items.has(id))put(id,r)}
 for(let it of items.values())if(isLoose(it.rec.v)&&it.rec.on){let r=it.rec,h=items.get(r.on),v=h?.rec.v
 if(!h){land(it,(r.y||0)+.05);tie(it);position(it)}
 else if(r.hs&&(r.hs[0]!==v.w||r.hs[1]!==v.h||r.hs[2]!==v.d)){r.at=[r.at[0]*v.w/r.hs[0],r.at[1]*v.h/r.hs[1],r.at[2]*v.d/r.hs[2]];follow(r.on);land(it,r.y+.12);tie(it);position(it)}}
@@ -509,13 +581,17 @@ scene.userData.ghosts=(az,el)=>{for(let [n,m] of twins)n.material=m.material;for
 let ro,side,active,drag,prior,ghost,apiState={moving:false}
 function openWindow(it,to){
 let from=it.rec.open??restOpen(it.rec.v),t0=performance.now(),run=it.run=(it.run||0)+1;it.rec.open=to
-data[it.uid]=it.rec;persist(key,data)
+data[it.uid]=it.rec;persist(key,data);tellTwin(it.rec,true)
 let step=t=>{if(it.run!==run||!it.root.parent)return
 let k=Math.min(1,(t-t0)/1100),q=from+(to-from)*k*k*(3-2*k);it.rec.open=q;it.root.children[0].userData.setOpen(q);it.beam?.userData.shape();scene.backdrop=null
 if(k<1)requestAnimationFrame(step);else it.rec.open=to
 refresh()}
 requestAnimationFrame(step)
 }
+// somebody comes through: the door stands wide open for a while, and goes back to how the customer left it. Nothing is saved
+scene.userData.swingDoor=(it,to)=>{let now=it.rec.open??restOpen(it.rec.v),home=now,go=goal=>{let from=now,t0=performance.now(),run=it.run=(it.run||0)+1,step=t=>{if(it.run!==run||!it.root.parent)return;let k=Math.min(1,Math.max(0,(t-t0)/900));now=from+(goal-from)*k*k*(3-2*k);it.root.children[0].userData.setOpen(now);scene.backdrop=null;refresh();if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+if(home<.75)go(to);return ()=>{if(home<.75&&(it.rec.open??restOpen(it.rec.v))===home)go(home)}}
+scene.userData.stands=(x,z)=>[...items.values()].some(t=>{let r=t.rec,v=r.v;if(onWall(v)||r.on||(r.y||0)>.1||v.h<=4||products[v.id].drape)return false;let a=-r.deg*Math.PI/180,c=Math.cos(a),n=Math.sin(a),dx=x-r.x,dz=z-r.z;return Math.abs(dx*c+dz*n)<v.w/200+.16&&Math.abs(-dx*n+dz*c)<v.d/200+.16})
 // tapping a window during the walk-through opens or closes it
 scene.userData.tapWindow=(r,limit=1e9)=>{
 let hit=r.intersectObjects([...items.values()].filter(t=>isWindow(t.rec.v)).map(t=>t.root),true)[0];if(!hit||hit.distance>limit)return false
@@ -524,7 +600,7 @@ let m=hit.object;while(!m.userData.uid)m=m.parent;let it=items.get(m.userData.ui
 function clean(){scene.userData.sun=null;beams.forEach(b=>b.geometry.dispose());ro?.disconnect();side?.remove();ghost?.remove();owned.forEach(g=>g.dispose());if(studio===apiState)studio=null}
 if(!mini)return clean
 studio=apiState
-let wheel=$('wheel'),host=$('intro'),range=$('orbit'),aimed=corners.reduce((a,b)=>Math.abs(((b-azimuth)%360+540)%360-180)<Math.abs(((a-azimuth)%360+540)%360-180)?b:a);azimuth=aimed;roomTilt=homeTilt
+let wheel=$('wheel'),host=$('intro'),range=$('orbit'),aimed=corners.reduce((a,b)=>Math.abs(((b-azimuth)%360+540)%360-180)<Math.abs(((a-azimuth)%360+540)%360-180)?b:a);azimuth=aimed
 // look straight at the wall from inside the room: a spot is free when nothing stands or hangs in front of it
 function byChoice(first){return [...walls].sort((a,b)=>ghostly(a)-ghostly(b)||(a.k===first?0:1)-(b.k===first?0:1)||b.len-a.len)}
 function findSpot(r){
@@ -532,9 +608,11 @@ let roots=[...scene.children].filter(m=>m.visible&&!m.isLight&&!m.isSprite&&m!==
 let clear=(wall,u,y,count)=>{let hits=0;for(let [a,b] of slat?[[0,.6],[-1,.75],[1,.75]]:[[0,.5],[-1,1],[1,0],[1,1],[-1,0]]){
 let q=u+a*w,z=y+h*Math.min(.97,Math.max(.03,b));let n=wallWay[wall.k];t.set(alongX(wall.k)?new T.Vector3(q,z,wall.p+n[1]*.7):new T.Vector3(wall.p+n[0]*.7,z,q),new T.Vector3(-n[0],0,-n[1]));t.far=.7-.045
 if(t.intersectObjects(roots,true).some(k=>!k.object.userData.beam&&k.object.visible)){if(!count)return false;hits++}}return count?hits:true}
-for(let up of slat||isDoor(r.v)?[0]:[0,.3,-.3,.6])for(let wall of byChoice('B'))for(let k=0;k<=30;k++){let u=wall.mid+(k%2?-1:1)*Math.ceil(k/2)*.17,y=low+up;if(Math.abs(u-wall.mid)+r.v.w/200>wall.len/2-.03||y<0||y+h>roomH-.05)continue
+// first a place that can be seen, not one behind a wall of the next room
+let home=scene.userData.suite,seen=(wall,u,y)=>{if(!home?.list.length)return true;let n=wallWay[wall.k],p=new T.Vector3(alongX(wall.k)?u:wall.p+n[0]*.05,y+h/2,alongX(wall.k)?wall.p+n[1]*.05:u);cam.updateMatrixWorld();t.setFromCamera(p.clone().project(cam),cam);return home.wallFar(t.ray)>=t.ray.origin.distanceTo(p)}
+for(let sight of home?.list.length?[1,0]:[0])for(let up of slat||isDoor(r.v)?[0]:[0,.3,-.3,.6])for(let wall of byChoice('B'))for(let k=0;k<=30;k++){let u=wall.mid+(k%2?-1:1)*Math.ceil(k/2)*.17,y=low+up;if(Math.abs(u-wall.mid)+r.v.w/200>wall.len/2-.03||y<0||y+h>roomH-.05)continue
 if([...items.values()].some(t=>onWall(t.rec.v)&&(slat?isSlat(t.rec.v):!isSlat(t.rec.v))&&wallOf(t.rec)===wall&&Math.abs(t.rec.u-u)<(t.rec.v.w+r.v.w)/200+(slat?-.01:.06)&&t.rec.y<y+h+.15&&t.rec.y+t.rec.v.h/100>y-.15))continue
-if(clear(wall,u,y)){r.wall=wall.k;r.line=wall.p;r.u=u;r.y=y;return}}
+if((!sight||seen(wall,u,y))&&clear(wall,u,y)){r.wall=wall.k;r.line=wall.p;r.u=u;r.y=y;return}}
 if(isDoor(r.v)){ // no free stretch: take the place that gets in the way of the least, never on top of another door or window
 let best=null;for(let wall of byChoice('B'))for(let k=0;k<=40;k++){let u=wall.mid+(k%2?-1:1)*Math.ceil(k/2)*.13;if(Math.abs(u-wall.mid)+r.v.w/200>wall.len/2)continue
 let cost=clear(wall,u,0,true)+ghostly(wall)*20;for(let t of items.values())if(onWall(t.rec.v)&&!isSlat(t.rec.v)&&wallOf(t.rec)===wall){let o=(t.rec.v.w+r.v.w)/200-Math.abs(t.rec.u-u);if(o>0)cost+=(isWindow(t.rec.v)?12:3)*(1+o)}
@@ -543,6 +621,7 @@ if(best){r.wall=best.wall.k;r.line=best.wall.p;r.u=best.u}}
 notify('ผนังค่อนข้างเต็ม กด “ย้าย” เพื่อเลือกตำแหน่งเอง')
 }
 // ---- the room turns a quarter at a time: with the four corner buttons or by swiping it
+const tiltLeast=22,tiltMost=74
 function camera(near){if(active)close();view(azimuth,overhead,roomTilt*Math.PI/180,near===true);$('resetTurn').classList.toggle('idle',azimuth===homeTurn&&roomTilt===homeTilt&&!overhead);mark4();$('perspective').innerHTML=glyph(overhead?'M3 20h18V9L12 3 3 9z':'M3 3h18v18H3zM3 13h9V3M12 10h9')+(overhead?'ด้านหน้า':'ด้านบน')}
 function mark4(){for(let b of range.querySelectorAll('[data-turn]'))b.setAttribute('aria-checked',+b.dataset.turn===aimed)}
 let gliding=0
@@ -553,13 +632,19 @@ requestAnimationFrame(step)
 }
 // a wall item placed on a side that is not in view: turn that side to the back
 function turnTo(it){let n=wallWay[wallOf(it.rec).k];gliding++;azimuth=Math.round((Math.atan2(n[0],n[1])*180/Math.PI+(n[0]?-46:44)+360)%360);view(azimuth,overhead,roomTilt*Math.PI/180);way.az=azimuth*Math.PI/180;for(let t of items.values())if(onWall(t.rec.v))show1(t);aimed=azimuth;mark4()}
+// a wall that is not in view comes into view by a quarter turn or two
+scene.userData.showWall=it=>{let k=wallOf(it.rec).k,rad=v=>v*Math.PI/180;if(overhead||wallFaces(k,rad(azimuth),rad(roomTilt)))return;let far=b=>Math.abs(((b-azimuth)%360+540)%360-180),to=corners.filter(b=>wallFaces(k,rad(b),rad(roomTilt))).sort((a,b)=>far(a)-far(b))[0];if(to!=null)glide(to)}
 range.querySelector('.corners').onclick=e=>{let b=e.target.closest('[data-turn]');if(b&&+b.dataset.turn!==aimed)glide(+b.dataset.turn)}
 $('resetTurn').onclick=()=>{overhead=false;glide(homeTurn,homeTilt,true)}
 $('perspective').onclick=()=>{gliding++;azimuth=aimed;overhead=!overhead;camera()}
-camera();ro=new ResizeObserver(()=>{stageResize();if(active)anchor()});ro.observe(c)
+apiState.settled=()=>{let q=scene.userData.person?.crew;return !q||!q.shown||q.list.some(o=>o.shown)&&(!q.pets||!q.pets.want.length||q.pets.list.some(o=>o.on))};apiState.zoom=()=>scene.userData.zoom?.();apiState.suiteIds=()=>scene.userData.suite?.list.map(r=>r.v.id)||[];apiState.refilter=()=>{close();scene.userData.suite?.filter()};apiState.suiteTurns=()=>Object.fromEntries((scene.userData.suite?.list||[]).map(r=>[r.v.id,r.turn]));apiState.open=uid=>{let it=items.get(uid);if(it)menu(it)}
+scene.userData.anchor=()=>{if(active&&!apiState.moving)anchor()};camera();ro=new ResizeObserver(()=>{stageResize();if(active)anchor()});ro.observe(c)
+let joinWait=0;function joinSoon(){clearTimeout(joinWait);joinWait=setTimeout(()=>{scene.userData.suite?.sync();retitle()},60)}
 function repaint(){healMarks();scene.backdrop=null;refresh()}
-function save(){data[active.uid]=active.rec;if((isLoose(active.rec.v)||active.rec.on)&&items.has(active.uid)){tie(active);position(active);drape(active)}scene.userData.edited=true;persist(key,data);repaint()}
-function commit(it){let keep=active;active=it;save();active=keep}
+scene.userData.keep=it=>{data[it.uid]=it.rec;scene.userData.edited=true;persist(key,data);repaint()}
+function save(){if(active.guest)return moveOver(active);data[active.uid]=active.rec;if((isLoose(active.rec.v)||active.rec.on)&&items.has(active.uid)){tie(active);position(active);drape(active)}scene.userData.edited=true;persist(key,data);repaint();joinSoon()}
+const keepRoom=()=>persist(key,data)
+function commit(it){let keep=active;active=it;if(it.guest)return save();save();active=keep}
 function discard(it){if(it.beam){beams.splice(beams.indexOf(it.beam),1);it.beam.removeFromParent()}it.root.removeFromParent();items.delete(it.uid);for(let t of [...items.values()])if(t.rec.on===it.uid&&t.rec.home===it.uid){discard(t);if(data[t.uid])data[t.uid]={...t.rec,removed:true}}
 for(let t of [...items.values()])if(t.rec.on===it.uid){land(t,t.rec.y+.02);tie(t);position(t);drape(t)}
 if(isSlat(it.rec.v))for(let t of items.values())if(onWall(t.rec.v))position(t)}
@@ -568,11 +653,37 @@ let mark
 function footprint(it){
 if(!it||onWall(it.rec.v)){mark?.removeFromParent();return}
 if(!mark){mark=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:'#ff6a2b',transparent:true,opacity:.34,depthWrite:false}));mark.geometry.rotateX(-Math.PI/2);owned.push(mark.geometry);mark.userData.beam=true}
-let r=it.rec;mark.scale.set(r.v.w/100+.1,1,r.v.d/100+.1);mark.position.set(r.x,isLoose(r.v)||r.on?r.y+.006:.03,r.z);mark.rotation.y=r.deg*Math.PI/180;scene.add(mark)
+let r=it.rec,p=it.root.position;mark.scale.set(r.v.w/100+.1,1,r.v.d/100+.1);mark.position.set(p.x,isLoose(r.v)||r.on?p.y+.006:.03,p.z);mark.rotation.y=it.root.rotation.y;scene.add(mark)
+}
+// ---- into the next room of the same home. While the pointer is over it the piece is shown there; let go, and it belongs to that room
+function visit(it,x,z,e){
+let s=scene.userData.suite,r=it.rec,V=new T.Vector3(),was=it.guest;it.guest=null;if(!s?.list.length||r.view?.kind==='room')return false
+let q=null,n=null,seat=(dx,dy,dz,deg)=>{V.set(dx,dy,dz).applyMatrix4(q.at);it.root.position.copy(V);it.root.rotation.y=deg*Math.PI/180+q.turn}
+if(onWall(r.v)){
+if(!e)return false;let here=wallAt(e),best=s.wallAt(ray(e).ray);if(!best||here&&here.out<=0&&here.far<best.far+.02)return false // the wall in front counts, whichever room it belongs to
+q=best.r;let w=best.q.w,m=Math.max(0,(w.b-w.a)/2-r.v.w/200-.03),mid=(w.a+w.b)/2,way=wallWay[w.k],H=wallHigh(q.v),u=Math.max(mid-m,Math.min(mid+m,best.u)),y=isDoor(r.v)?0:Math.max(.05,Math.min(Math.max(.05,H-r.v.h/100-.06),best.y-r.v.h/200)),off=r.v.d/200
+n={...r,wall:w.k,line:w.p,u,y,x:alongX(w.k)?u:w.p+way[0]*off,z:alongX(w.k)?w.p+way[1]*off:u,deg:way[2]};seat(n.x,y,n.z,n.deg);it.root.visible=true
+}else{
+let h=null;if(isLoose(r.v)&&e&&!(products[r.v.id].floor&&!r.src)){h=touch(ray(e),[...around(it).filter(m=>!m.userData.beam),...s.list.map(q=>q.body)]);if(h){x=h.p.x;z=h.p.z}}
+if(shape?.inside(x,z,-.02)||!(q=s.roomAt(x,z)))return false
+V.set(x,0,z).applyMatrix4(q.back);let deg=((r.deg-Math.round(q.turn*180/Math.PI))%360+360)%360,a=deg*Math.PI/180,sn=Math.abs(Math.sin(a)),cs=Math.abs(Math.cos(a)),hx=isLoose(r.v)?.08:(r.v.w*cs+r.v.d*sn)/200,hz=isLoose(r.v)?.08:(r.v.w*sn+r.v.d*cs)/200,X=Math.max(0,q.v.w/2-hx),Z=Math.max(0,q.v.d/2-hz)
+let at=[Math.max(-X,Math.min(X,V.x)),Math.max(-Z,Math.min(Z,V.z))];if(q.shape.cut)at=q.shape.fit(...at,hx,hz)
+n={...r,x:at[0],z:at[1],deg};if(isLoose(r.v))n.y=h&&h.n.y>.5?h.p.y+.002:.004;else delete n.y;seat(n.x,n.y??.001,n.z,deg)}
+for(let k of ['on','at','da','hs','home'])delete n[k]
+it.guest={q,rec:n};it.root.updateMatrixWorld(true);follow(it.uid);footprint(it);repaint();return true
+}
+function moveOver(it){
+let {q,rec}=it.guest,to=q.v.id,k=layoutKey(plans.find(p=>p.id===to)),there=readLayout(k),name=it.uid;it.guest=null
+if(!it.rec.added){name=crypto.randomUUID();data[it.uid]={...it.rec,removed:true}}
+for(let t of family(it)){let n=t===it?{...rec}:{...t.rec},id=t===it?name:t.uid,mine=t.uid+'/'
+if(t!==it){let p=t.root.position.clone().applyMatrix4(q.back);Object.assign(n,{x:p.x,y:p.y,z:p.z,deg:((n.deg-Math.round(q.turn*180/Math.PI))%360+360)%360});if(n.on===it.uid)n.on=name;if(n.home===it.uid)n.home=name}
+scene.userData.person?.release(t.uid);n.added=true;delete n.removed;there[id]=n;if(t!==it||it.rec.added)delete data[t.uid]
+for(let w of Object.keys(data))if(w.startsWith(mine)&&!items.has(w)){there[name===id?id+'/'+w.slice(mine.length):w]=data[w];delete data[w]}}
+persist(k,there);persist(key,data);landed={room:to,uid:name};prior=active=null;enterRoom(to,q.turn,name);notify('ย้ายไป '+q.v.name+' แล้ว')
 }
 // put the middle of a piece under the pointer
 function carry(it,e){
-let r=it.rec
+let r=it.rec,over=onWall(r.v)?{x:0,z:0}:floor(e);if(over&&visit(it,over.x,over.z,e))return
 if(onWall(r.v)){let q=wallAt(e);if(!q)return;r.wall=q.wall;r.line=q.line;r.u=q.u;r.y=q.y-r.v.h/200}
 else if(isLoose(r.v))lay(it,e)
 else{let p=ray(e).ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-Math.min(.6,r.v.h/200)),new T.Vector3());if(!p)return;bound(r,p.x,p.z)}
@@ -580,14 +691,19 @@ keepClear(it);position(it);footprint(it);repaint()
 }
 // while something is dragged it stays at the last free place when there is none near the pointer
 function keepClear(it){let r=it.rec,free=onWall(r.v)?fit(it):fit(it,r.x,r.z,.9);if(free)it.good={x:r.x,y:r.y,z:r.z,on:r.on,u:r.u,wall:r.wall,line:r.line};else if(it.good){Object.assign(r,it.good);if(r.on===undefined)delete r.on}}
-function close(undo=true){if(scene.userData.picked){scene.userData.picked=null;refresh()}if(prior&&undo){Object.assign(active.rec,prior);position(active);repaint()}prior=active=null;apiState.moving=false;wheel.hidden=true;host.classList.remove('moving')}
+function close(undo=true){if(active)active.guest=null;if(scene.userData.picked){scene.userData.picked=null;refresh()}if(prior&&undo){Object.assign(active.rec,prior);position(active);repaint()}prior=active=null;apiState.moving=false;wheel.hidden=true;host.classList.remove('moving')}
 function ray(e){let r=c.getBoundingClientRect(),a=new T.Raycaster();cam.updateMatrixWorld();a.setFromCamera(new T.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),cam);return a}
 function floor(e){return ray(e).ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())}
+// how far a prop reaches beyond the size it is sold by: a leaf of a plant, the spout of a pot
+function over(r){
+let p=products[r.v.id];if(!p.prop||r.src)return [0,0];let k=[p.id,r.v.w,r.v.h,r.v.d].join();if(!overs.has(k)){let e=[0,0];try{let b=new T.Box3().setFromObject(furniture(r.v));e=[Math.max(0,b.max.x-r.v.w/200,-b.min.x-r.v.w/200),Math.max(0,b.max.z-r.v.d/200,-b.min.z-r.v.d/200)].map(n=>Math.min(.3,n))}catch{}overs.set(k,e)}
+return overs.get(k)
+}
 function bound(r,x,z){
 if(onWall(r.v))return hang(r)
 if(isLoose(r.v)&&!products[r.v.id].solid){ // small things may sit right against the wall, on a shelf for instance
-let k=Math.max(r.v.w,r.v.d)/200,m=k>.25?k*.9:Math.min(k,.075);if(products[r.v.id].drape&&!r.src)m=.2;r.x=Math.max(m-W/2,Math.min(W/2-m,x));r.z=Math.max(m-D/2,Math.min(D/2-m,z));if(shape?.cut)[r.x,r.z]=shape.fit(r.x,r.z,m,m);return}
-let a=r.deg*Math.PI/180,s=Math.abs(Math.sin(a)),t=Math.abs(Math.cos(a)),X=Math.max(0,W/2-(r.v.w*t+r.v.d*s)/200),Z=Math.max(0,D/2-(r.v.w*s+r.v.d*t)/200)
+if(products[r.v.id].drape){let k=Math.max(r.v.w,r.v.d)/200,m=r.src?k>.25?k*.9:Math.min(k,.075):.2;r.x=Math.max(m-W/2,Math.min(W/2-m,x));r.z=Math.max(m-D/2,Math.min(D/2-m,z));if(shape?.cut)[r.x,r.z]=shape.fit(r.x,r.z,m,m);return}}
+let [ex,ez]=over(r),w=r.v.w+ex*200,d=r.v.d+ez*200,a=r.deg*Math.PI/180,s=Math.abs(Math.sin(a)),t=Math.abs(Math.cos(a)),X=Math.max(0,W/2-(w*t+d*s)/200),Z=Math.max(0,D/2-(w*s+d*t)/200)
 r.x=Math.max(-X,Math.min(X,x));r.z=Math.max(-Z,Math.min(Z,z))
 if(shape?.cut)[r.x,r.z]=shape.fit(r.x,r.z,W/2-X,D/2-Z)
 }
@@ -596,7 +712,7 @@ function anchor(){
 let box=screenBox(active.root,cam),q=c.getBoundingClientRect(),o=host.getBoundingClientRect(),X=q.left-o.left,Y=q.top-o.top;if(!box)return
 let R=[X+Math.max(0,box[0])*q.width,Y+Math.max(0,box[1])*q.height,X+Math.min(1,box[2])*q.width,Y+Math.min(1,box[3])*q.height],mx=(R[0]+R[2])/2,my=(R[1]+R[3])/2
 let foot=$('controls')?.getBoundingClientRect(),area=[X+10,Y+10,X+q.width-10,Math.min(Y+q.height,foot?.height?foot.top-o.top:1e9)-10]
-let pal=$('palette')?.getBoundingClientRect();if(pal?.width){if(pal.width>q.width*.7)area[3]=Math.min(area[3],pal.top-o.top-10);else if(pal.left>q.left+q.width/2)area[2]=Math.min(area[2],pal.left-o.left-10);else area[0]=Math.max(area[0],pal.right-o.left+10)}
+let pal=$('decorDock')?.getBoundingClientRect();if(pal?.width){if(pal.width>q.width*.7)area[3]=Math.min(area[3],pal.top-o.top-10);else if(pal.left>q.left+q.width/2)area[2]=Math.min(area[2],pal.left-o.left-10);else area[0]=Math.max(area[0],pal.right-o.left+10)}
 if(prior){ // ✓ and ✕ stay clear of the piece that is being dragged
 let above=R[1]-34>area[1]+23;wheel.style.left=Math.max(area[0]+55,Math.min(area[2]-55,mx))+'px';wheel.style.top=Math.max(area[1]+23,Math.min(area[3]-23,above?R[1]-34:R[3]+34))+'px';return}
 let w=wheel.offsetWidth,h=wheel.offsetHeight,gap=q.width<760?13:20,fit=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v)),best=null,roomR=mx>=(area[0]+area[2])/2,hit=(l,t,r)=>Math.max(0,Math.min(l+w,r[2])-Math.max(l,r[0]))*Math.max(0,Math.min(t+h,r[3])-Math.max(t,r[1]))
@@ -608,12 +724,15 @@ if(!best||cost<best.cost)best={cost,side,l,t,over}}
 wheel.style.left=best.l+'px';wheel.style.top=best.t+'px';wheel.dataset.side=best.over>40?'none':best.side
 wheel.style.setProperty('--tip',(best.side==='right'||best.side==='left'?fit(my-best.t,26,h-26):fit(mx-best.l,26,w-26))+'px')
 }
-const icons={
+const icons={hangup:'M4 3h16M12 7v0M7 9h10v9H7zM12 3v6M10 21h4',floor:'M3 20h18M7 6h10v9H7zM12 15v4M9.500 17l2.500 2.500 2.500-2.500',power:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.5.400.500 1.100.500 1.600h6c0-.5 0-1.200.5-1.600A6 6 0 0 0 12 3',
+fridge:'M6 2.500h12v19H6zM6 9.500h12M8.500 5.500v2M8.500 12v4',wash:'M4 3h16v18H4zM12 18a5 5 0 1 0 0-10 5 5 0 0 0 0 10M8 13.500c2-1.500 5 1.500 8 0M7 5.500h2M15 5.500h2',washoff:'M4 3h16v18H4zM12 18a5 5 0 1 0 0-10 5 5 0 0 0 0 10M10 11l4 4M14 11l-4 4',read:'M12 6c-2-1.600-5-2-9-1.500V19c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V4.500C17 4 14 4.400 12 6zM12 6v14.500',lighton:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.5.400.500 1.100.500 1.600h6c0-.5 0-1.200.5-1.600A6 6 0 0 0 12 3',lightoff:'M9 18h6M10 21h4M8 8.500A4.500 4.500 0 0 0 8.500 13.900c.5.400.500 1.100.500 1.600h5M4 4l16 16M10.500 3.200A6 6 0 0 1 17 12',flameon:'M8 12h8v9H8zM12 12V9.500M12 9c-1.600 0-2.500-1-2.500-2.300C9.500 5 11 4 12 2.500c1 1.500 2.500 2.500 2.500 4.200C14.500 8 13.600 9 12 9',flameoff:'M8 12h8v9H8zM12 12V9.500M9 3.500c2 0 2 2 4 2s2-2 4-2',watch:'M3 5h18v12H3zM8 21h8M12 17v4M10.500 8.500l4 2.500-4 2.500z',poweron:'M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0',poweroff:'M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0M8.500 11.500l7 7',type:'M3 7h18v11H3zM6.500 10.500h.01M10 10.500h.01M13.500 10.500h.01M17 10.500h.01M8 14.500h8',coolon:'M3 5h18v7H3zM6 9h8M7 15.500c0 2-2 2-2 4M12 15.500c0 2-2 2-2 4M17 15.500c0 2-2 2-2 4',cooloff:'M3 5h18v7H3zM6 9h8M9 15.500l6 5M15 15.500l-6 5',dance:'M12 5.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 8v6M12 9.500 7 7M12 9.500l4.500-4M12 14l-3 7M12 14l4.500 2.500L15 21',drink:'M5 6h11v9a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 8.500h2.500a2 2 0 0 1 0 5.500H16M8 2.500v1.500M12 2.500v1.500',pour:'M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM16 11l5-3M6 11H4a2 2 0 0 0 0 5h2M8 9c0-3 6-3 6 0M11 6V4.500',eat:'M12 7.500c-2-1.500-7-1-7 5 0 4.500 3 8.500 5 8.500 1 0 1.300-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.500 0-6-5-6.500-7-5zM12 7.500c0-2 1-4 3-4.500',water:'M4 10h9v9H4zM13 13l6-5M17.500 6.500l3 3M4 12.500H2.500v4H4M6 10c0-3.500 5-3.500 5 0M19 13v1.500M21 15v1.500',admire:'M4 3h16v18H4zM7.500 17l3-4 2.500 2.500 1.500-2 2 3.500zM9 8.500h.01',
 wide:'M12 3v18M12 3 4 6v12l8 3M12 3l8 3v12l-8 3',half:'M4 3h16v18H4zM12 3v18M12 3l-5 3v12l5 3',shut:'M4 3h16v18H4zM12 3v18M9.5 11v3M14.5 11v3',
+petdog:'M6 9 4.500 4 9 6.200h6L19.500 4 18 9c.6 1.200.7 2.600.4 4-.7 3.500-3.400 6-6.400 6s-5.700-2.500-6.400-6c-.3-1.400-.2-2.800.4-4zM9.500 11h.01M14.500 11h.01M10.600 14.200h2.800L12 15.700z',petcat:'M5.500 11 5 4l4.200 3a8 8 0 0 1 5.600 0L19 4l-.5 7c.3.8.5 1.600.5 2.500 0 3.300-3.100 5.500-7 5.500s-7-2.200-7-5.500c0-.9.2-1.700.5-2.500zM9 12v1M15 12v1M11.200 15h1.600l-.8.8z',kidsit:'M9 7.500a2.400 2.400 0 1 0 0-4.800 2.400 2.400 0 0 0 0 4.800M9 10v5h5v5M5 11v7h6M5 18v3',kidlie:'M3 18v-7M3 15h18v3M21 15v-1a3 3 0 0 0-3-3h-7v4M7 12.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3',playin:'M3 11 12 3l9 8M5 9.500V21h14V9.500M9.500 21v-7h5v7',slide:'M5 21V5h4M5 9h4M5 13h4M9 5c1 9 5 14 12 14',swing:'M5 21 8 3h8l3 18M10 3v11M14 3v11M8.500 14h7',ride:'M4 18c5 3.500 11 3.500 16 0M7 18l1-6h7l2 6M15 12l1-6 4 2-1 3M10 12c0-2 3-2 3 0',rock:'M3 15c5 6 13 6 18 0M12 5.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 8v6M8 10h8M12 14l-2 4M12 14l2 4',
 lie:'M3 18v-7M3 15h18v3M21 15v-1a3 3 0 0 0-3-3h-7v4M7 12.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M15 4h4l-4 4h4',nap:'M3 18v-7M3 15h18v3M21 15v-1a3 3 0 0 0-3-3h-7v4M7 12.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M15 4h4l-4 4h4',
 edge:'M9 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M9 9v6h6v6M3 18h9M9 11.5h5',sit:'M9 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M9 9v6h6v6M5 9v9h7M5 18v3',work:'M4 5h16v10H4zM2 19h20M9 9l-2 1.5L9 12M14 9l2 1.5-2 1.5',
-open:'M5 3h14v18H5zM12 3v18M9.5 11v3M14.5 11v3',look:'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',up:'M12 20V5M6 11l6-6 6 6',
-right:'M20 4v6h-6M20 10a8 8 0 1 0-1 7',left:'M4 4v6h6M4 10a8 8 0 1 1 1 7',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',style:'M3 21l1-5L17 3l4 4L8 20zM14 6l4 4',fill:'M3 3h18v18H3zM8 3v18M12 3v18M16 3v18',copy:'M8 8h13v13H8zM16 8V3H3v13h5M14.5 11.5v6M11.5 14.5h6',remove:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7'}
+view:'M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M15.5 8.5h.01',
+open:'M5 3h14v18H5zM12 3v18M9.5 11v3M14.5 11v3',openup:'M4 3h16v8H4zM12 3v8M9.500 7v2M14.500 7v2M12 21v-6M9 17.500l3-3 3 3',look:'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',up:'M12 20V5M6 11l6-6 6 6',
+paw:'M12 11.500c-2.600 0-5 2.700-5 5.200 0 1.600 1.200 2.500 2.600 2.500 1 0 1.600-.4 2.400-.4s1.400.4 2.400.4c1.400 0 2.600-.9 2.600-2.500 0-2.500-2.400-5.200-5-5.200zM5.500 12.700a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M18.500 12.700a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M9.300 8.500a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M14.700 8.500a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4',dress:'M4 14h16v3H4zM6 17v4M18 17v4M8 14V9h4v5M15.500 14v-3M15.500 11c-2 0-2.500-2-2.500-3.500 2 0 2.500 1.500 2.500 3.500zM15.500 11c2 0 2.500-2 2.500-3.500-2 0-2.500 1.500-2.500 3.500z',right:'M20 4v6h-6M20 10a8 8 0 1 0-1 7',left:'M4 4v6h6M4 10a8 8 0 1 1 1 7',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',style:'M3 21l1-5L17 3l4 4L8 20zM14 6l4 4',fill:'M3 3h18v18H3zM8 3v18M12 3v18M16 3v18',copy:'M8 8h13v13H8zM16 8V3H3v13h5M14.5 11.5v6M11.5 14.5h6',remove:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7'}
 function menu(item){
 active=item;scene.userData.picked=item.root;refresh();let r=item.rec;wheel.hidden=false
 if(prior){
@@ -624,14 +743,17 @@ return anchor()
 wheel.className='box'
 let person=scene.userData.person,busy=person?.busy(item.uid),mine=!!busy
 let glass=isWindow(r.v),flat=onWall(r.v),small=isLoose(r.v),shut=r.open??restOpen(r.v),door=isDoor(r.v)
-let acts=glass?(door?[['wide','เปิดประตู','เปิดกว้างให้แสงเข้า',1],['half','แง้มประตู','เปิดไว้ครึ่งเดียว',.5],['shut','ปิดประตู','ปิดสนิท',0]]:[['wide','เปิดสุด','เปิดบานรับแสงเต็มที่',1],['half','แง้มครึ่ง','ให้แสงเข้าบางส่วน',.5],['shut','ปิดบาน','กันแสงไม่ให้เข้าห้อง',0]]).filter(a=>Math.abs(a[3]-shut)>.04).map(a=>a.slice(0,3)):flat?isSlat(r.v)?[['fill','เต็มผนัง','ขยายระแนงให้เต็มผนังด้านนี้']]:[]:person?mine?[['up',['look','open'].includes(busy.action)?'หยุด':'ลุกขึ้น','ให้ตัวละครหยุดกิจกรรมนี้']]:person.tasks(item).map(a=>[a,person.verbs[a][0],'สั่งตัวละคร']):[]
-let parts=[...acts.map(a=>['act',...a]),['edit','right','ขวา 15°','หมุนเฟอร์นิเจอร์'],['edit','style','ปรับแต่ง',isProp(r.v)?'ขนาดและสี':'ขนาด วัสดุ และสี'],['edit','remove','นำออก','เอาออกจากห้องนี้'],...(small||flat&&!glass?[['edit','copy','ทำซ้ำ','เพิ่มอีกชิ้นข้างกัน']]:[]),['edit','move','ย้าย','ลากไปวางตำแหน่งใหม่'],['edit','left','ซ้าย 15°','หมุนเฟอร์นิเจอร์']].filter(p=>!flat||!['left','right'].includes(p[1]))
-let ico=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[id]+'"/></svg>',tile=([k,id,label,hint])=>'<button type="button" class="'+k+' '+id+'" data-id="'+id+'" aria-label="'+label+'" title="'+hint+'">'+ico(id)+'<span>'+label+'</span></button>'
-let order=['move','style','copy','remove'],edits=parts.filter(p=>order.includes(p[1])).sort((a,b)=>order.indexOf(a[1])-order.indexOf(b[1])),does=parts.filter(p=>p[0]==='act')
-wheel.innerHTML='<i class="tip"></i><div class="cardHead"><div><b>'+esc(r.v.kind)+'</b><small>'+r.v.w+' × '+(flat?r.v.h:r.v.d)+' ซม.</small></div><button type="button" class="shutCard" aria-label="ปิดเมนู"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'+
+let acts=glass?(door?[['wide','เปิดประตู','เปิดกว้างให้แสงเข้า',1],['half','แง้มประตู','เปิดไว้ครึ่งเดียว',.5],['shut','ปิดประตู','ปิดสนิท',0]]:[['wide','เปิดสุด','เปิดบานรับแสงเต็มที่',1],['half','แง้มครึ่ง','ให้แสงเข้าบางส่วน',.5],['shut','ปิดบาน','กันแสงไม่ให้เข้าห้อง',0]]).filter(a=>Math.abs(a[3]-shut)>.04).map(a=>a.slice(0,3)):flat&&isSlat(r.v)?[['fill','เต็มผนัง','ขยายระแนงให้เต็มผนังด้านนี้']]:person?mine?[['up',busy.pet?'พอแล้ว':['look','open','openup'].includes(busy.action)?'หยุด':'ลุกขึ้น','ให้หยุดกิจกรรมนี้'],...(busy.pet?[]:person.more(item)).map(a=>[a,person.verbs[a][0]+'อีกคน','ให้อีกคนทำพร้อมกัน'])]:person.tasks(item).map(a=>a.startsWith('pets:')?[a,person.petTask(a.slice(5))[0],'สั่งสัตว์เลี้ยง']:[a,person.verbs[a][0],products[r.v.id].kid&&a!=='look'?'เฉพาะตัวละครเด็ก':'สั่งตัวละคร']):[]
+let parts=[...acts.map(a=>['act',...a]),['edit','right','ขวา 15°','หมุนเฟอร์นิเจอร์'],['edit','style','ปรับแต่ง',isProp(r.v)?'ขนาดและสี':'ขนาด วัสดุ และสี'],...(canSim(item)?[['edit','dress',simmed(item)?'เก็บพล็อพ':'จำลองพล็อพ',simmed(item)?'เอาของที่จำลองไว้ออก':'ลองวางของใช้จริงบนชิ้นนี้']]:[]),...(glass?[['edit','view','วิว','เลือกว่ามองออกไปเห็นอะไร']]:[]),...(products[r.v.id].lamp?[['edit','power',r.power===0?'เปิดไฟ':'ปิดไฟ','เปิดหรือปิดไฟดวงนี้']]:[]),...(r.v.up?[['edit','floor','วางพื้น','เอาลงจากผนัง']]:canHang(r.v)&&!r.src&&walls.length?[['edit','hangup','ติดผนัง','แขวนบนผนัง เลือกความสูงได้']]:[]),['edit','remove','นำออก','เอาออกจากห้องนี้'],...(small||flat&&!glass?[['edit','copy','ทำซ้ำ','เพิ่มอีกชิ้นข้างกัน']]:[]),['edit','move','ย้าย','ลากไปวางตำแหน่งใหม่'],['edit','left','ซ้าย 15°','หมุนเฟอร์นิเจอร์']].filter(p=>!flat||!['left','right'].includes(p[1]))
+let ico=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(id.startsWith('pets:')?icons.paw:icons[id])+'"/></svg>',tile=([k,id,label,hint])=>'<button type="button" class="'+k+' '+id+'" data-id="'+id+'" aria-label="'+label+'" title="'+hint+'">'+ico(id)+'<span>'+label+'</span></button>'
+let order=['move','style','dress','view','hangup','floor','power','copy','remove'],edits=parts.filter(p=>order.includes(p[1])).sort((a,b)=>order.indexOf(a[1])-order.indexOf(b[1])),does=parts.filter(p=>p[0]==='act')
+wheel.innerHTML='<i class="tip"></i><div class="cardHead"><div><b>'+esc(r.v.kind)+'</b><small>'+r.v.w+' × '+(flat?r.v.h:r.v.d)+' ซม.</small>'+(isProp(r.v)?'':'<span class="cardPrice">'+money(cost(r.v))+'<i>ราคาโดยประมาณ</i></span>')+'</div><button type="button" class="shutCard" aria-label="ปิดเมนู"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'+
 (does.length?'<div class="acts" style="--n:'+Math.min(4,does.length)+'">'+does.map(tile).join('')+'</div>':'')+'<div class="edits" style="--n:'+edits.length+'">'+edits.map(tile).join('')+'</div>'+
 (glass?'<label class="dial"><span>เปิด</span><input type="range" min="0" max="100" step="5" value="'+Math.round(shut*100)+'" aria-label="เปิดกี่เปอร์เซ็นต์"><output>'+Math.round(shut*100)+'%</output></label>':
-flat?'':'<div class="dial turn"><button type="button" class="left" data-id="left" aria-label="หมุนซ้าย 15°">'+ico('left')+'</button><input type="range" min="0" max="359" step="1" value="'+r.deg+'" aria-label="หมุน"><button type="button" class="right" data-id="right" aria-label="หมุนขวา 15°">'+ico('right')+'</button><label><input type="number" inputmode="numeric" min="0" max="359" value="'+r.deg+'" aria-label="องศา">°</label></div>')
+flat?'':'<div class="dial turn"><button type="button" class="left" data-id="left" aria-label="หมุนซ้ายเข้าฉาก" title="หมุนซ้ายเข้าฉาก 90°">'+ico('left')+'</button><input type="range" min="0" max="359" step="1" value="'+r.deg+'" aria-label="หมุน"><button type="button" class="right" data-id="right" aria-label="หมุนขวาเข้าฉาก" title="หมุนขวาเข้าฉาก 90°">'+ico('right')+'</button><label><input type="number" inputmode="numeric" min="0" max="359" value="'+r.deg+'" aria-label="องศา">°</label></div>')
+if(door&&item.root.children[0]?.userData.hand){let g=item.root.children[0].userData,to=viewNow(r.view),next=to?.kind==='room'&&plans.find(p=>p.id===to.room)?.name,seg=(name,key,list)=>'<div class="swingRow" role="radiogroup" aria-label="'+name+'"><span>'+name+'</span>'+list.map(([k,n])=>'<button type="button" role="radio" data-'+key+'="'+k+'" aria-checked="'+(k===(r[key]?1:0))+'">'+n+'</button>').join('')+'</div>'
+wheel.insertAdjacentHTML('beforeend','<div class="swings">'+seg(g.rolls?'รางอยู่':'บานเปิด','out',g.rolls?[[0,'ฝั่งห้องนี้'],[1,next?'ฝั่ง'+esc(next):'ด้านนอก']]:[[0,'เข้าห้องนี้'],[1,next?'ไป'+esc(next):'ออกนอกห้อง']])+(g.swings===1?seg('บานพับ','right',[[0,'ซ้าย'],[1,'ขวา']]):'')+'</div>')
+wheel.querySelectorAll('.swings button').forEach(b=>b.onclick=()=>{let key=b.dataset.out!=null?'out':'right',on=+b.dataset[key];if(on===(r[key]?1:0))return;if(on)r[key]=1;else delete r[key];position(item);let n=untangle(item);save();for(let t of items.values())if(!onWall(t.rec.v)&&data[t.uid])data[t.uid]=t.rec;keepRoom();tellTwin(r);joinSoon();if(n)notify('ขยับของที่ขวางประตูให้แล้ว '+n+' ชิ้น');else if(meets(item,poseOf(item),obstacles(item)))notify('มีของขวางประตูอยู่ ลองย้ายออกก่อน');menu(item);if(!g.rolls&&(r.open??restOpen(r.v))<.3)openWindow(item,.8)})}
 anchor()
 let range=wheel.querySelector('input[type=range]'),number=wheel.querySelector('input[type=number]'),value=wheel.querySelector('output')
 let dial=()=>{if(range){range.value=glass?Math.round((r.open??restOpen(r.v))*100):r.deg;range.style.setProperty('--v',range.value/range.max)}if(number&&document.activeElement!==number)number.value=r.deg}
@@ -639,18 +761,39 @@ dial()
 // the box keeps its place while the piece turns, so a button can be pressed again and again
 function turn(v,keep=true){let was={...r};r.deg=((Math.round(v)%360)+360)%360;if(item.wish?.key!==r.x+'_'+r.z)item.wish={x:r.x,z:r.z};r.x=item.wish.x;r.z=item.wish.z;bound(r,r.x,r.z);if(!fit(item,r.x,r.z,1.2)){Object.assign(r,was);if(keep)notify('หมุนไม่ได้ ชนกับของข้างๆ ลองย้ายออกก่อน')}item.wish.key=r.x+'_'+r.z;position(item);if(keep)save();else repaint();dial()}
 if(number)number.onchange=()=>turn(+number.value||0)
-if(range&&!glass){range.oninput=()=>turn(+range.value,false);range.onchange=()=>turn(+range.value)}
-if(glass){range.oninput=()=>{let k=range.value/100;value.textContent=range.value+'%';range.style.setProperty('--v',k);item.run=(item.run||0)+1;r.open=k;item.root.children[0].userData.setOpen(k);item.beam?.userData.shape();repaint()};range.onchange=()=>save()}
+if(range&&!glass){let snapTo=n=>{let q=Math.round(n/45)*45;return Math.abs(q-n)<=7?q%360:n};range.oninput=()=>turn(snapTo(+range.value),false);range.onchange=()=>turn(snapTo(+range.value))}
+if(glass){range.oninput=()=>{let k=range.value/100;value.textContent=range.value+'%';range.style.setProperty('--v',k);item.run=(item.run||0)+1;r.open=k;item.root.children[0].userData.setOpen(k);item.beam?.userData.shape();repaint()};range.onchange=()=>{save();tellTwin(r,true)}}
 wheel.querySelector('.shutCard').onclick=()=>close()
 let run={wide:()=>{openWindow(item,1);close()},half:()=>{openWindow(item,.5);close()},shut:()=>{openWindow(item,0);close()},
-right:()=>turn(r.deg+15),
+right:()=>turn((Math.floor((r.deg+.5)/90)+1)*90),
 fill(){let on=wallOf(r),full=[Math.min(500,Math.floor(on.len*100)),Math.min(500,Math.floor(roomH*100-1))];r.v={...r.v,w:full[0],h:full[1]};r.u=on.mid;r.y=0;item.root.clear();item.root.add(furniture(r.v));position(item);save();close()},
 copy(){if(small){let n={...r,added:true,home:0,v:{...r.v},x:r.x+r.v.w/100+.03},uid=crypto.randomUUID();if(n.x>W/2-.08||shape&&!shape.inside(n.x,n.z))n.x=r.x-r.v.w/100-.03;if(shape?.cut)bound(n,n.x,n.z);close();put(uid,n);active=items.get(uid);land(active,(r.y||0)+.12);fit(active,active.rec.x,active.rec.z,.7);position(active);save();return menu(active)}
-let end=wallOf(r).b,step=r.v.w/100+(isSlat(r.v)?0:.08),side=r.u+step+r.v.w/200<=end+.01?1:-1,n={...r,added:true,v:{...r.v},u:r.u+side*step},uid=crypto.randomUUID();close();put(uid,n);active=items.get(uid);fit(active);position(active);save();menu(active)},left:()=>turn(r.deg-15),up:()=>{person.stop(item.uid);close()},
+let end=wallOf(r).b,step=r.v.w/100+(isSlat(r.v)?0:.08),side=r.u+step+r.v.w/200<=end+.01?1:-1,n={...r,added:true,v:{...r.v},u:r.u+side*step},uid=crypto.randomUUID();close();put(uid,n);active=items.get(uid);fit(active);position(active);save();menu(active)},left:()=>turn((Math.ceil((r.deg-.5)/90)-1)*90),up:()=>{person.stop(item.uid);close()},
+dress(){let on=!simmed(item);simulate(item,on);save();if(on&&!isBed(r.v)&&![...items.values()].some(t=>t.rec.home===item.uid))notify('ชิ้นนี้ไม่มีที่วางของพอ');menu(item)},
 move(){prior=flat?{wall:r.wall,line:r.line,u:r.u,y:r.y}:{x:r.x,y:r.y,z:r.z,on:r.on,at:r.at,da:r.da};apiState.moving=true;host.classList.add('moving');menu(item)},
 style(){let g=item.root.children[0];roomEdit={key,uid:item.uid,rec:r,back:roomHash(),preview:g.userData.base?g:null};location.hash='design/'+r.v.id+'/piece'},
-remove(){person?.release(item.uid);discard(item);r.removed=true;save();close()}}
-wheel.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{let id=b.dataset.id;if(run[id])run[id]();else{person.go(item.uid,id);close()}})
+power(){if(r.power===0)delete r.power;else r.power=0;dressPower(item);scene.backdrop=null;save();menu(item)},
+hangup(){let w=[...walls].filter(w=>ghostly(w)<2).sort((a,b)=>{let f=w=>Math.abs((alongX(w.k)?r.z:r.x)-w.p)+Math.max(0,Math.abs((alongX(w.k)?r.x:r.z)-w.mid)-w.len/2)*2;return f(a)-f(b)})[0]||walls[0]
+for(let t of [...items.values()])if(t.rec.on===item.uid){delete t.rec.on;land(t,0)}
+r.v={...r.v,up:1};r.wall=w.k;r.line=w.p;r.u=alongX(w.k)?r.x:r.z;r.y=Math.max(.1,Math.min(roomH-r.v.h/100-.1,(r.v.h>110?1.15:1.5)-r.v.h/200));for(let k of ['on','at','da','hs','home'])delete r[k];r.added=true
+item.root.clear();item.root.add(furniture(r.v));if(renderer)sunBlocks(item.root);fit(item);position(item);save();if(!item.root.visible)turnTo(item);notify('ติดผนังแล้ว กด “ย้าย” เพื่อเลื่อนขึ้นลงได้อิสระ');menu(item)},
+floor(){let n=wallWay[wallOf(r).k],back=r.v.d/200+.03;r.v={...r.v};delete r.v.up;for(let k of ['wall','line','u'])delete r[k];r.y=0;r.x+=n[0]*(back-r.v.d/200);r.z+=n[1]*(back-r.v.d/200)
+item.root.clear();item.root.add(furniture(r.v));if(renderer)sunBlocks(item.root);bound(r,r.x,r.z);if(isLoose(r.v)&&!r.v.floor)land(item,.02);fit(item,r.x,r.z,3);position(item);save();menu(item)},
+view(){viewCard(wheel,mode,item.uid,r,{back:()=>menu(item),shut:()=>close(),fit:anchor,pick(v){
+let was=JSON.stringify([r.v,r.open]);joinView(mode,item.uid,r,v,uid=>items.get(uid)?.rec);
+if(JSON.stringify([r.v,r.open])!==was){item.root.clear();item.root.add(furniture({...r.v,open:r.open??restOpen(r.v)}));if(renderer)sunBlocks(item.root);fit(item);position(item)}
+for(let t of items.values())if(isWindow(t.rec.v)){dressView(t);t.beam?.userData.shape()}save();if((r.open??restOpen(r.v))<.3)openWindow(item,1)}})},
+remove(){person?.release(item.uid);if(glass)joinView(mode,item.uid,r,null,uid=>items.get(uid)?.rec);discard(item);r.removed=true;save();close()}}
+wheel.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{let id=b.dataset.id;if(run[id])run[id]();else whoCard(id,b.textContent)})
+// who is to do it: only those who can. One tap more, and nobody is sent to a thing that is not for them
+function whoCard(id,label){
+let l=person.who(item,id),cross='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+wheel.innerHTML='<i class="tip"></i><div class="cardHead"><button type="button" class="shutCard backCard" aria-label="กลับ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><b>'+esc(label.replace(/อีกคน$/,''))+'</b><small>ให้ใครทำ</small></div><button type="button" class="shutCard endCard" aria-label="ปิดเมนู">'+cross+'</button></div>'+
+(l.length?'<div class="whoList" role="group" aria-label="เลือกว่าให้ใครทำ">'+l.map(([k,name,here,doing])=>'<button type="button" data-who="'+k+'"><i>'+(whoIcon[k]||petIcon[k])+'</i><span><b>'+name+'</b><small>'+(doing||(here?'อยู่ในห้อง':'เรียกเข้ามาในห้อง'))+'</small></span></button>').join('')+'</div>':'<p class="viewNote">'+(id==='open'||id==='openup'?'มือจับสูงเกินกว่าที่ทุกคนจะเอื้อมถึง':'ตอนนี้ไม่มีที่ว่างให้ใครทำเพิ่ม')+'</p>')
+wheel.querySelector('.backCard').onclick=()=>menu(item);wheel.querySelector('.endCard').onclick=()=>close()
+wheel.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{person.go(item.uid,id,b.dataset.who);close()})
+anchor();(wheel.querySelector('[data-who]')||wheel.querySelector('.backCard')).focus({preventScroll:true})
+}
 wheel.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close();c.focus()}}
 }
 let touches=new Map(),pinch=0
@@ -663,13 +806,17 @@ if(pinch&&touches.size===2){let n=spread2();c.dispatchEvent(new WheelEvent('whee
 if(!drag)return
 if(!prior){ // turn the room, unless the customer is trying to pull a locked piece
 let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(drag.on||!drag.turn&&Math.hypot(dx,dy)<7||working||$('roomDock'))return
-drag.turn=true;if(Math.abs(dx)>52){drag.x=e.clientX;drag.y=e.clientY;if(performance.now()-(drag.at||0)>380){drag.at=performance.now();glide((aimed+(dx>0?270:90))%360)}}return}
+if(!drag.turn){drag.up=Math.abs(dy)>Math.abs(dx)*1.2;drag.tilt=overhead?tiltMost:roomTilt}drag.turn=true
+if(drag.up){overhead=false;gliding++;azimuth=aimed;roomTilt=Math.max(tiltLeast,Math.min(tiltMost,drag.tilt+dy*.22));return camera()}
+if(Math.abs(dx)>52){drag.x=e.clientX;drag.y=e.clientY;if(performance.now()-(drag.at||0)>380){drag.at=performance.now();glide((aimed+(dx>0?270:90))%360)}}return}
 if(onWall(active.rec.v)){
+if(visit(active,0,0,e))return anchor()
 let r=active.rec,q=wallAt(e),[a,b]=drag.w||[0,0];if(!q)return
 if(q.wall!==r.wall||shape?.cut&&q.line!==r.line){r.wall=q.wall;r.line=q.line;a=0;b=-r.v.h/200;drag.w=[a,b]}
 r.u=q.u+a;r.y=q.y+b;hang(r);keepClear(active);position(active);anchor();return repaint()}
-if(isLoose(active.rec.v)){lay(active,e);keepClear(active);tie(active);position(active);footprint(active);anchor();return repaint()}
+if(isLoose(active.rec.v)){let q=floor(e);if(q&&visit(active,q.x,q.z,e))return anchor();lay(active,e);keepClear(active);tie(active);position(active);footprint(active);anchor();return repaint()}
 let p=floor(e);if(!p||!drag.p)return
+if(visit(active,drag.x0+p.x-drag.p.x,drag.z0+p.z-drag.p.z))return anchor()
 bound(active.rec,drag.x0+p.x-drag.p.x,drag.z0+p.z-drag.p.z);keepClear(active);position(active);footprint(active);anchor();repaint()}
 c.onpointercancel=e=>{touches.delete(e.pointerId);if(touches.size<2)pinch=0;drag=null;if(prior)close()}
 c.onpointerup=e=>{
@@ -680,44 +827,62 @@ let dx=e.clientX-drag.x,dy=e.clientY-drag.y,turned=drag.turn,pulled=drag.on;drag
 if(prior||working||$('roomDock'))return
 if(active&&pulled&&Math.hypot(dx,dy)>9)return notify('ของชิ้นนี้ล็อกอยู่ กด “ย้าย” ก่อนแล้วค่อยลาก')
 if(Math.hypot(dx,dy)>9)return
-let hit=ray(e).intersectObjects([...items.values()].map(t=>t.root).filter(r=>r.visible),true).find(h=>h.object.visible)
+let home=scene.userData.suite,far=home?.wallFar(ray(e).ray)??1e9 // what stands behind a wall of the home cannot be clicked through it
+let hit=ray(e).intersectObjects([...items.values()].map(t=>t.root).filter(r=>r.visible),true).find(h=>h.object.visible&&h.distance<far)
+let next=home?.hit(ray(e));if(next&&next.distance<far&&(!hit||next.distance<hit.distance)){close();return enterRoom(next.r.v.id,next.r.turn,next.uid)}
 if(hit){let m=hit.object;while(!m.userData.uid)m=m.parent;menu(items.get(m.userData.uid))}
-else if(active)close()
+else{if(active)close();let p=floor(e),q=p&&(ray(e).ray.origin.distanceTo(p)>far?home.wallAt(ray(e).ray)?.r:!shape?.inside(p.x,p.z)&&home?.roomAt(p.x,p.z));if(q)enterRoom(q.v.id,q.turn)}
 }
 function palette(){
 document.body.classList.toggle('decorating',decor)
 $('decorate').setAttribute('aria-pressed',String(decor))
 side?.remove()
 if(!decor)return
-side=document.createElement('aside');side.id='palette';app.append(side)
-side.innerHTML='<div class="row"><strong>ตกแต่งห้อง</strong><button aria-label="ปิด" onclick="document.getElementById(\'decorate\').click()">×</button></div><button class="propDoor"></button><input type="search" placeholder="ค้นหาเฟอร์นิเจอร์" aria-label="ค้นหาเฟอร์นิเจอร์"><div class="categories"></div><small>ลากเข้าห้องแล้วปล่อยตรงที่ต้องการ · ย้ายภายหลังได้โดยแตะแล้วกด ย้าย</small><div id="pieces"></div>'
-let search=side.querySelector('input'),cats=side.querySelector('.categories'),door=side.querySelector('.propDoor'),hintLine=side.querySelector(':scope>small'),hintText=hintLine.textContent
-door.onclick=()=>{propMode=!propMode;search.value='';doorway();show()}
-function doorway(){side.classList.toggle('propping',propMode);door.setAttribute('aria-pressed',propMode)
-let pics=['tablelamp','smallplant','deskclock'].map(k=>thumb(props.find(p=>p.prop===k))).join('')
-door.innerHTML=propMode?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span><b>กลับไปเฟอร์นิเจอร์</b></span>':'<span><b>พล็อพตกแต่ง</b><small>หมอน โคมไฟ ต้นไม้ จาน แอร์</small></span><i>'+pics+'</i>'
-search.placeholder=propMode?'ค้นหาพล็อพตกแต่ง':'ค้นหาเฟอร์นิเจอร์';hintLine.textContent=propMode?'วางบนโต๊ะ เตียง ชั้น หรือพื้นได้ · ของประกอบฉาก ไม่ใช่สินค้า':hintText}
-doorway()
+side=document.createElement('aside');side.id='decorDock';side.setAttribute('aria-label','ตกแต่งห้อง');app.append(side)
+const bagAt=rooms.length+1;if(filterRoom===rooms.length)filterRoom=0
+let line=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
+side.innerHTML='<div class="ddTop"><div class="ddTitle"><b>ตกแต่งห้อง</b><small>ลากเข้าห้อง หรือแตะเพื่อวาง</small></div><button type="button" class="ddLook" aria-label="ค้นหา" aria-expanded="false">'+line('M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20')+'</button><button type="button" class="ddBag" aria-pressed="false">'+line('M4 8h16l1 13H3z M8 10V6a4 4 0 0 1 8 0v4')+'<i></i></button><button type="button" class="ddShut" aria-label="ปิด">'+line('M6 6l12 12M18 6 6 18')+'</button></div>'+
+'<div class="ddSeg" role="tablist" aria-label="ชนิดของ"><button type="button" role="tab" data-prop="0">'+line(shopIcon.sofa)+'เฟอร์นิเจอร์</button><button type="button" role="tab" data-prop="1">'+line(shopIcon.lamp)+'พล็อพ</button></div>'+
+'<label class="ddFind">'+line('M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20')+'<input type="search"></label>'+
+'<div class="ddRailBox"><div class="ddRail" role="group" aria-label="หมวด"></div><button type="button" class="ddMore" aria-label="เลื่อนดูหมวดอื่น">'+line('M9 5l7 7-7 7')+'</button></div><div class="ddKinds" role="group" aria-label="ประเภท"></div><div class="ddBagHead"><button type="button">'+line('M15 5l-7 7 7 7')+'เฟอร์นิเจอร์ทั้งหมด</button><b>ของในตะกร้า</b></div><div id="stock"></div>'
+let get=q=>side.querySelector(q),search=get('input'),cats=get('.ddRail'),bag=get('.ddBag'),stock=$('stock')
+get('.ddShut').onclick=()=>$('decorate').click()
+get('.ddSeg').onclick=e=>{let b=e.target.closest('button');if(!b)return;propMode=b.dataset.prop==='1';if(filterRoom===bagAt)filterRoom=0;search.value='';cats.dataset.of='';show()}
+bag.onclick=()=>{propMode=false;filterRoom=filterRoom===bagAt?0:bagAt;search.value='';show()};get('.ddBagHead button').onclick=()=>{filterRoom=0;show()}
+get('.ddLook').onclick=()=>{let on=side.classList.toggle('finding');get('.ddLook').setAttribute('aria-expanded',on);if(on)search.focus();else if(search.value){search.value='';show()}}
+get('.ddMore').onclick=()=>cats.scrollBy({left:cats.scrollLeft+cats.clientWidth>=cats.scrollWidth-4?-cats.scrollWidth:cats.clientWidth*.8,behavior:'smooth'})
+let strip=el=>{el.addEventListener('wheel',e=>{if(el.scrollWidth>el.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();el.scrollLeft+=e.deltaY}},{passive:false})};strip(cats);strip(get('.ddKinds'))
+cats.onscroll=()=>get('.ddRailBox').classList.toggle('end',cats.scrollLeft+cats.clientWidth>=cats.scrollWidth-4)
+// the rail shows a real piece of every group
+function rail(){
+let of=propMode?'prop':'room',now=propMode?propGroup:filterRoom
+if(cats.dataset.of!==of){cats.dataset.of=of
+let face={1:goods.find(isBed),2:products[0],8:goods.find(v=>v.room===8),10:goods.find(v=>v.room===10)}
+cats.innerHTML=(propMode?['ทั้งหมด',...propGroups].map((n,i)=>[n,i,i&&props.find(p=>p.group===n)]):roomOrder.map(i=>[rooms[i],i,i&&(face[i]||goods.find(v=>v.room===i))])).map(([n,i,v])=>'<button type="button" data-k="'+i+'"><span>'+(v?thumb(v):line(roomIcons[0]))+'</span>'+n+'</button>').join('')
+cats.scrollLeft=0;requestAnimationFrame(()=>cats.onscroll())}
+for(let b of cats.children)b.setAttribute('aria-pressed',+b.dataset.k===now);requestAnimationFrame(()=>{if(cats.isConnected&&cats.clientWidth)cats.onscroll()})}
+cats.onclick=e=>{let b=e.target.closest('button');if(!b)return;if(propMode)propGroup=+b.dataset.k;else{filterRoom=+b.dataset.k;filterKind=''}show();b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})}
 function show(){
-let list=propMode?props.filter(v=>!propGroup||v.group===propGroups[propGroup-1]):filterRoom===rooms.length+1?cart:goods.filter(v=>!filterRoom||v.room===filterRoom||filterRoom===rooms.length&&[1,3,9,15].includes(v.id))
-list=list.filter(v=>(v.name+' '+v.kind+' '+(v.group||'')).toLowerCase().includes(search.value.trim().toLowerCase()))
-let scroll=cats.scrollLeft
-let tabs=propMode?['ทั้งหมด',...propGroups].map((s,i)=>[s,i]):[...roomOrder.map(i=>[rooms[i],i]),['ของใช้',rooms.length],['ตะกร้า',rooms.length+1]]
-cats.innerHTML=tabs.map(([s,i])=>'<button aria-pressed="'+((propMode?propGroup:filterRoom)===i)+'">'+s+'</button>').join('')
-cats.scrollLeft=scroll
-;[...cats.children].forEach((b,k)=>b.onclick=()=>{let i=tabs[k][1];if(propMode)propGroup=i;else{filterRoom=i;filterKind=''}show()})
-let sorts=propMode||filterRoom>=rooms.length?[]:[...new Set(goods.filter(v=>filterRoom&&v.room===filterRoom).map(v=>v.kind))];if(!sorts.includes(filterKind))filterKind=''
-if(sorts.length>1){let pick=document.createElement('select');pick.className='kindPick'+(filterKind?' on':'');pick.setAttribute('aria-label','ประเภท');pick.innerHTML='<option value="">ทุกประเภท</option>'+sorts.map(k=>'<option'+(k===filterKind?' selected':'')+'>'+esc(k)+'</option>').join('');pick.onchange=()=>{filterKind=pick.value;show()};cats.append(pick)}
+let inBag=!propMode&&filterRoom===bagAt,n=cart.reduce((a,v)=>a+v.qty,0)
+side.classList.toggle('bagged',inBag);bag.setAttribute('aria-pressed',inBag);bag.setAttribute('aria-label','วางของจากตะกร้า '+n+' ชิ้น');bag.title='วางของจากตะกร้า';bag.querySelector('i').textContent=n||'';get('.ddSeg').style.setProperty('--at',propMode?1:0)
+side.querySelectorAll('.ddSeg button').forEach(b=>b.setAttribute('aria-selected',!inBag&&(b.dataset.prop==='1')===propMode))
+search.placeholder=propMode?'ค้นหาพล็อพ เช่น โคมไฟ แอร์':'ค้นหา เช่น โซฟา ตู้';search.setAttribute('aria-label',search.placeholder)
+rail()
+let list=propMode?props.filter(v=>!propGroup||v.group===propGroups[propGroup-1]):inBag?cart:goods.filter(v=>!filterRoom||v.room===filterRoom)
+let kinds=[...new Set(list.map(v=>v.kind))],box=get('.ddKinds');if(propMode||inBag||!filterRoom||kinds.length<2)kinds=[];if(!kinds.includes(filterKind))filterKind=''
+box.hidden=!kinds.length;let x=box.scrollLeft;box.innerHTML=kinds.length?['',...kinds].map(k=>'<button type="button" aria-pressed="'+(k===filterKind)+'" data-kind="'+esc(k)+'">'+(esc(k)||'ทุกประเภท')+'</button>').join(''):'';box.scrollLeft=x
+box.onclick=e=>{let b=e.target.closest('button');if(b){filterKind=b.dataset.kind;show()}}
 if(filterKind)list=list.filter(v=>v.kind===filterKind)
-$('pieces').scrollTop=0
-if(list.length)growList($('pieces'),list,v=>'<button>'+thumb(v)+'<b>'+esc(v.name)+' · '+esc(v.kind)+'</b><small>'+v.w+' × '+v.d+' × '+v.h+' ซม.</small></button>',wire);else $('pieces').innerHTML='<p>'+(!propMode&&filterRoom===rooms.length+1&&!cart.length?'ตะกร้าว่าง':'ไม่พบสินค้า')+'</p>'
+if(!inBag)list=list.filter(v=>(v.name+' '+v.kind+' '+(v.group||'')).toLowerCase().includes(search.value.trim().toLowerCase()))
+stock.scrollTop=0
+if(list.length)growList(stock,list,v=>'<button type="button" class="ddCard"><span class="ddPic">'+thumb(v)+'<i>'+line('M12 5v14M5 12h14')+'</i></span><b>'+esc(v.prop?v.kind:v.name)+'</b><small>'+esc(v.prop?v.group:v.kind)+'</small><span class="ddLine"><em>'+(v.prop?'':money(cost(v)))+'</em><u>'+v.w+'×'+v.d+'×'+v.h+'</u></span></button>',wire);else stock.innerHTML='<p>'+(inBag?'ตะกร้ายังว่าง เพิ่มแบบที่ชอบจากหน้าออกแบบเฟอร์นิเจอร์ แล้วกลับมาลองวางในห้องได้':'ไม่พบของที่ค้นหา ลองคำอื่นหรือดูหมวดทั้งหมด')+'</p>'
 }
 function wire(b,v){
 let start,live
-if(v.prop)b.querySelector('b').textContent=v.kind
 function place(p,e){
 if(onWall(v)){
-let glass=isWindow(v),q=e&&wallAt(e)||{wall:glass&&!isDoor(v)?'L':'B',u:0,y:(glass?1.5-v.h/200:products[v.id].high?roomH-.14-v.h/100:hangAt(v))+v.h/200},r={added:true,v:{...v},...(glass?{open:restOpen(v)}:{}),x:0,z:0,deg:0,wall:q.wall,line:q.line,u:q.u,y:q.y-v.h/200},uid=crypto.randomUUID()
+if(!walls.length)return notify('ห้องนี้ยังไม่มีผนังให้ติด เปิดผนังได้ที่ “แก้ไขห้อง”')
+let glass=isWindow(v),first=k=>walls.some(w=>w.k===k)?k:walls[0].k,q=e&&wallAt(e)||{wall:first(glass&&!isDoor(v)?'L':'B'),u:0,y:(glass?1.5-v.h/200:products[v.id].high?roomH-.14-v.h/100:hangAt(v))+v.h/200},r={added:true,v:{...v},...(glass?{open:restOpen(v)}:{}),x:0,z:0,deg:0,wall:q.wall,line:q.line,u:q.u,y:q.y-v.h/200},uid=crypto.randomUUID()
 if(v.w>wallOf(r).len*100||v.h>roomH*100)notify('ชิ้นนี้ใหญ่กว่าผนัง ปรับขนาดได้ที่เมนูปรับแต่ง')
 if(!e){ // tap: first free stretch of wall
 if(isDoor(v))r.y=0;if(!glass||isDoor(v))findSpot(r)
@@ -729,7 +894,7 @@ close();put(uid,r);let it=items.get(uid);if(!isWindow(v)&&fit(it))position(it);i
 }
 if(!p)return
 if(v.w>W*100||v.d>D*100)notify('ชิ้นนี้ใหญ่กว่าห้อง ปรับขนาดได้ที่เมนูปรับแต่ง')
-close();let uid=crypto.randomUUID(),r={added:true,v:{...v},x:0,z:0,deg:0};bound(r,p.x,p.z);put(uid,r);active=items.get(uid);if(isLoose(v)&&!v.floor)land(active,roomH-.25);if(!fit(active,r.x,r.z,Math.hypot(W,D)))notify('ห้องเต็มแล้ว ย้ายหรือนำของบางชิ้นออกก่อน');position(active);save();menu(active)
+close();let uid=crypto.randomUUID(),r={added:true,bare:!isProp(v)||undefined,v:{...v},x:0,z:0,deg:0},low=products[v.id].room===13&&!e&&underStair(v,items.values());if(low){r.deg=low.deg;r.v.sl=low.sl;p=low}bound(r,p.x,p.z);put(uid,r);active=items.get(uid);if(isLoose(v)&&!v.floor)land(active,roomH-.25);if(!fit(active,r.x,r.z,Math.hypot(W,D)))notify('ห้องเต็มแล้ว ย้ายหรือนำของบางชิ้นออกก่อน');position(active);save();menu(active)
 }
 b.onpointerdown=e=>{if(e.button)return;start=[e.clientX,e.clientY];b.setPointerCapture(e.pointerId)}
 b.onpointermove=e=>{if(!start||!ghost&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<6)return
@@ -737,7 +902,8 @@ if(!ghost){ // the furniture's own picture follows the pointer until it enters t
 ghost=document.createElement('div');ghost.className='ghost piece';let from=b.querySelector('canvas'),to=document.createElement('canvas');to.width=from?.width||1;to.height=from?.height||1;if(from)to.getContext('2d').drawImage(from,0,0);ghost.append(to);document.body.append(ghost);close();b.classList.add('taken')}
 let R=c.getBoundingClientRect(),S=side.getBoundingClientRect(),within=(q)=>e.clientX>=q.left&&e.clientX<=q.right&&e.clientY>=q.top&&e.clientY<=q.bottom
 if(within(R)&&!within(S)){
-if(!live){let uid=crypto.randomUUID();put(uid,{added:true,v:{...v},...(isWindow(v)?{open:restOpen(v)}:{}),x:0,z:0,deg:0,...(onWall(v)?{wall:'B',u:0,y:1}:{})});live=items.get(uid);if(isWindow(v))addBeam(live)}
+if(onWall(v)&&!walls.length){ghost.hidden=false;return}
+if(!live){let uid=crypto.randomUUID();put(uid,{added:true,bare:!isProp(v)||undefined,v:{...v},...(isWindow(v)?{open:restOpen(v)}:{}),x:0,z:0,deg:0,...(onWall(v)?{wall:walls.some(w=>w.k==='B')?'B':walls[0].k,u:0,y:1}:{})});live=items.get(uid);if(isWindow(v))addBeam(live)}
 ghost.hidden=true;carry(live,{clientX:e.clientX,clientY:e.clientY-(e.pointerType==='touch'?40:0)}) // keep it visible above a fingertip
 }else{if(live){discard(live);live=null;footprint();repaint()}ghost.hidden=false}
 ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px'}
@@ -745,6 +911,7 @@ b.onpointercancel=()=>{start=null;ghost?.remove();ghost=null;b.classList.remove(
 b.onpointerup=e=>{if(!start)return;let tap=!ghost,it=live;live=null;b.onpointercancel()
 if(tap)return place({x:0,z:0})
 if(!it)return
+if(it.guest)return commit(it)
 commit(it);let w=it.rec.v.w/100,long=onWall(it.rec.v)?wallOf(it.rec).len:W
 if(w>long||!onWall(it.rec.v)&&it.rec.v.d/100>D)notify('ชิ้นนี้ใหญ่กว่าห้อง ปรับขนาดได้ที่เมนูปรับแต่ง')}
 b.onclick=e=>{if(!e.detail)place({x:0,z:0})}

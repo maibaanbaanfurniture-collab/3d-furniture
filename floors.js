@@ -15,6 +15,19 @@ const floorEven=k=>k>25,isGrass=k=>floorKinds[k][1]===4
 const lawnStone=[.6,.14]
 const floorOrder=[...floorKinds.keys()].sort((a,b)=>(floorKinds[a][5]??a)-(floorKinds[b][5]??b))
 
+// The same timber the furniture is made of (textures/wood), laid board by board at its real size; every board is cut from another
+// place of the plank. s: pixels per metre of the page the board is drawn on
+let floorTimber=null
+let timberLoad
+const timberReady=()=>timberLoad??=(async()=>{
+ if(!renderer)return;let i=new Image();i.src=txPath+'wood.webp'+modelsV;await i.decode();let S=gfx.level>1?2048:1024,c=document.createElement('canvas');c.width=c.height=S;let x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0,S,S)
+ // the file holds plain multipliers; here they become colours to multiply with, the lightest part white
+ let d=x.getImageData(0,0,S,S),q=d.data,t=new Uint8ClampedArray(256);for(let k=0;k<256;k++)t[k]=255*Math.min(1,Math.pow(k/255/.96,.4545*1.25));for(let k=0;k<q.length;k+=4){q[k]=t[q[k]];q[k+1]=t[q[k+1]];q[k+2]=t[q[k+2]]}x.putImageData(d,0,0);floorTimber=c
+})().catch(e=>console.warn('floor timber',e))
+function timber(g,x,y,a,b,s,rand){
+ let S=floorTimber.width,w=Math.min(S*.98,a/s*S/2),h=Math.min(S*.9,b/s*S),u=rand()*(S-w),v=rand()*(S-h),fx=rand()<.5?-1:1,fy=rand()<.5?-1:1
+ g.save();g.globalCompositeOperation='multiply';g.translate(x+a/2,y+b/2);g.scale(fx,fy);g.imageSmoothingQuality='high';g.drawImage(floorTimber,u,v,w,h,-a/2,-b/2,a,b);g.restore()
+}
 function paintFloor(canvas,color,kind,s,rand){
  if(canvas.width/s*canvas.height/s>230){ // halls: one 14.4 m square is drawn and laid again and again
   let n=Math.round(14.4*s),c=document.createElement('canvas');c.width=Math.min(n,canvas.width);c.height=Math.min(n,canvas.height);paintFloor(c,color,kind,s,rand)
@@ -42,11 +55,12 @@ function paintFloor(canvas,color,kind,s,rand){
   let v=o.vary??.07,joint=o.joint??.0016
   g.save();g.beginPath();g.rect(x,y,a,b);g.clip()
   g.fillStyle=hsl(r(-v,v)+(o.l||0),r(.88,1.06)*(o.k??1),r(-2.4,1.8)+(o.h||0));g.fillRect(x,y,a,b)
-  let slant=r(-.02,.02)*b/.1,n=Math.min(26,Math.max(3,Math.round(b*s/3.2)))
+  if(floorTimber)timber(g,x,y,a,b,1,rand)
+  let slant=r(-.02,.02)*b/.1,n=floorTimber?0:Math.min(26,Math.max(3,Math.round(b*s/3.2)))
   for(let i=0;i<n;i++){ // long fibres, a few of them broad and soft
    let q=y+rand()*b,wide=i%6===0;g.strokeStyle=rand()<.62?dark(r(.05,wide?.09:.2)):light(r(.04,.13));g.lineWidth=wide?b*r(.06,.16):Math.max(px*.55,r(.0008,.0026))
    g.beginPath();g.moveTo(x-.01,q);g.bezierCurveTo(x+a*.35,q+slant+r(-.004,.004),x+a*.7,q-slant+r(-.006,.006),x+a+.01,q+r(-.004,.004));g.stroke()}
-  if(b>.05&&rand()<(o.figure??.4)){ // pointed arches where the board was cut through the heart
+  if(!floorTimber&&b>.05&&rand()<(o.figure??.4)){ // pointed arches where the board was cut through the heart
    let c=y+b*r(.35,.65),t=x+a*r(.1,.8),L=Math.min(a*.8,r(.35,.9)),dir=rand()<.5?1:-1;g.lineWidth=Math.max(px*.6,.0018)
    for(let i=1;i<=4;i++){let e=b*.1*i;g.strokeStyle=dark(.17-.02*i);g.beginPath();g.moveTo(t-dir*L*(.5+i*.12),c-e);g.quadraticCurveTo(t+dir*L*(.1+i*.09),c-e*.7,t+dir*L*(.2+i*.1),c);g.quadraticCurveTo(t+dir*L*(.1+i*.09),c+e*.7,t-dir*L*(.5+i*.12),c+e);g.stroke()}}
   if(rand()<(o.knots||0)){let c=x+a*rand(),d=y+b*r(.2,.8),q=r(.006,.014);for(let i=3;i;i--){g.fillStyle=dark(.16);g.beginPath();g.ellipse(c,d,q*i*.8,q*i*.5,0,0,7);g.fill()}}

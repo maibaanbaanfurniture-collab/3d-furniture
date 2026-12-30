@@ -51,11 +51,11 @@ function familyOf(hex){
 for(let p of paints)p.family=familyOf(p.hex)
 // ---- looks. Every part of a piece may have its own surface: {surface,color,finish,panel}, kept in v.tint by part name;
 // without one it follows the whole piece (v itself), or keeps the colour it was designed with (handles, padding, inside)
-const upholstered=v=>{let p=products[v.id];return p.type==='sofa'||p.type==='pouf'||!!p.soft},seatWood='#8f5f3b',keepsOwn=/^(handle|metal|inner|plinth|pad)$/,isFabric=k=>/^(cushion|seat|rest|pad)/.test(k)
-const partNames={all:'ทั้งชิ้น',frame:'โครง',leg:'ขา',top:'ท็อป',board:'แผ่นชั้น',door:'บานประตู',drawer:'ลิ้นชัก',handle:'มือจับ',inner:'ภายในตู้',plinth:'ฐานตู้',slat:'ระแนงหลัง',head:'หัวเตียง',pad:'บุหัวเตียง',cushion:'ตัวโซฟา',seat:'เบาะนั่ง',rest:'เบาะพิง',metal:'โครงเหล็ก'}
+const upholstered=v=>{let p=products[v.id];return p.type==='sofa'||p.type==='pouf'||!!p.soft},seatWood='#8f5f3b',keepsOwn=/^(handle|metal|inner|tray|plinth|pad)$/,isFabric=k=>/^(cushion|seat|rest|pad)/.test(k)
+const partNames={all:'ทั้งชิ้น',frame:'โครง',leg:'ขา',top:'ท็อป',board:'แผ่นชั้น',door:'บานประตู',drawer:'หน้าลิ้นชัก',tray:'ตัวลิ้นชัก',handle:'มือจับ',inner:'ภายในตู้',plinth:'ฐานตู้',slat:'ระแนงหลัง',head:'หัวเตียง',pad:'บุหัวเตียง',cushion:'ตัวโซฟา',seat:'เบาะนั่ง',rest:'เบาะพิง',metal:'โครงเหล็ก'}
 const partLabels={0:{all:'ผ้าทั้งตัว',frame:'โครงไม้'},1:{all:'ผ้าทั้งตัว',frame:'โครงไม้',cushion:'ฐานเบาะ',seat:'เบาะบน'},3:{top:'หน้าโต๊ะ',frame:'ชั้นล่าง'},8:{metal:'ราวแขวน',top:'แผ่นบน'},9:{top:'แผ่นบน'},11:{top:'หน้าโต๊ะ',frame:'คานใต้โต๊ะ'},13:{top:'หน้าโต๊ะ',frame:'กล่องลิ้นชัก'},14:{top:'แผ่นนั่ง',frame:'คาน'},15:{frame:'เสา'}}
 // the same words for the designs of the pattern book, by the way they are made
-const craftLabels={table:{top:'หน้าโต๊ะ',frame:'คานใต้โต๊ะ',board:'แผ่นชั้น',slat:'แผงหลังชั้น'},cabinet:{top:'แผ่นบน',frame:'ตัวตู้',slat:'แผงหลัง',metal:'ส่วนที่เป็นเหล็ก'},rack:{frame:'เสาและแผ่นข้าง',slat:'แผงหลัง',metal:'โครงเหล็ก'},chair:{top:'แผ่นนั่ง',frame:'โครง',slat:'ซี่พนัก',pad:'เบาะ'},sofa:{all:'ผ้าทั้งตัว',frame:'โครงไม้'},pouf:{all:'ผ้าทั้งตัว',frame:'โครงไม้',cushion:'ฐานเบาะ',seat:'เบาะบน'},crate:{top:'ฝา',frame:'แผ่นข้าง',leg:'เสามุมและขา',board:'พื้นกล่อง',slat:'ระแนงเลื้อย'},stand:{top:'แผ่นบน',frame:'โครง',slat:'ซี่ไม้'}}
+const craftLabels={slope:{top:'แผ่นบนลาดเอียง',frame:'ตัวตู้',board:'แผ่นชั้น',slat:'แผงหลัง',pad:'เบาะ'},table:{top:'หน้าโต๊ะ',frame:'คานใต้โต๊ะ',board:'แผ่นชั้น',slat:'แผงหลังชั้น'},cabinet:{top:'แผ่นบน',frame:'ตัวตู้',slat:'แผงหลัง',metal:'ส่วนที่เป็นเหล็ก'},rack:{frame:'เสาและแผ่นข้าง',slat:'แผงหลัง',metal:'โครงเหล็ก'},chair:{top:'แผ่นนั่ง',frame:'โครง',slat:'ซี่พนัก',pad:'เบาะ'},sofa:{all:'ผ้าทั้งตัว',frame:'โครงไม้'},pouf:{all:'ผ้าทั้งตัว',frame:'โครงไม้',cushion:'ฐานเบาะ',seat:'เบาะบน'},crate:{top:'ฝา',frame:'แผ่นข้าง',leg:'เสามุมและขา',board:'พื้นกล่อง',slat:'ระแนงเลื้อย'},stand:{top:'แผ่นบน',frame:'โครง',slat:'ซี่ไม้'}}
 const partName=(v,k)=>{let [a]=k.split(':');return partLabels[products[v.id].like!=null&&products[v.id].room===1?products[v.id].like:v.id]?.[a]||craftLabels[products[v.id].make?.f]?.[a]||(isWindow(v)&&(a==='frame'?'วงกบ':a==='door'&&!isDoor(v)?'บานหน้าต่าง':''))||(isDecor(v)&&a==='metal'?'ตะขอ':'')||partNames[a]}
 function lookFor(v,key){
  let t=v.tint||{},k=key.split(':')[0];if(t[key])return t[key];if(t[k])return t[k]
@@ -76,7 +76,7 @@ function lookLines(v){
  ;(v.add||[]).forEach((a,i)=>a.c&&out.push([fxTypes[a.t].name+' ('+(i+1)+')',lookText(v,a.c,'frame')]));return out
 }
 // share of each part in the work of finishing, used for the price
-const partShare={frame:.40,leg:.06,top:.14,board:.30,door:.25,drawer:.12,inner:.10,plinth:.02,slat:.08,head:.20,metal:.03,handle:.02},skinPrice=[1,1.1,1.16,1.07,1.06]
+const partShare={frame:.40,leg:.06,top:.14,board:.30,door:.25,drawer:.12,tray:.07,inner:.10,plinth:.02,slat:.08,head:.20,metal:.03,handle:.02},skinPrice=[1,1.1,1.16,1.07,1.06]
 function finishFactor(v){
  let f=l=>skinPrice[l.surface]*(isPaint(l)&&isStain(l)?1:[1,1.04,1.09][l.finish||0]),base=upholstered(v)?1:f(v),t=v.tint||{},sum=base
  for(let k in t){let [a,n]=k.split(':'),s=partShare[a];if(s&&!isFabric(a))sum+=s*(upholstered(v)?.35:1)*(n!=null?.4:1)*(f(t[k])-base)}

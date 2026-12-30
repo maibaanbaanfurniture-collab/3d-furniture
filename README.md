@@ -1,3 +1,3 @@
-# thefearturewood · V66
+# TFW Furniture · V101
 
-Interactive 3D furniture storefront preview for GitHub Pages. Room editing works locally in the browser. Account sign-in, synced carts, quotes and remote rendering require the separate Hatchable backend.
+GitHub Pages storefront preview. Rooms are saved locally. Sign-in, synced carts, live routing, quotes and server rendering require backend services. The character toggle uses the instant transition.

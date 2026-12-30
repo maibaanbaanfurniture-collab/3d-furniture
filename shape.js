@@ -6,7 +6,7 @@ const cmOf=x=>Math.round(x*100)
 function cutOk(c,w,d){return c&&['x','z','w','d'].every(k=>typeof c[k]==='number'&&c[k]>=0&&Math.abs(c[k]*100-cmOf(c[k]))<.00001)&&c.w>=minCut&&c.d>=minCut&&cmOf(c.x)+cmOf(c.w)<=cmOf(w)&&cmOf(c.z)+cmOf(c.d)<=cmOf(d)}
 let shapeMemo=[]
 function roomShape(v){
- let cuts=(v.cuts||[]).filter(c=>c.w>0&&c.d>0),key=JSON.stringify([v.w,v.d,cuts]),old=shapeMemo.find(m=>m.key===key);if(old)return old.shape
+ let cuts=(v.cuts||[]).filter(c=>c.w>0&&c.d>0),key=JSON.stringify([v.w,v.d,cuts,v.posts]),old=shapeMemo.find(m=>m.key===key);if(old)return old.shape
  let W=cmOf(v.w),D=cmOf(v.d),line=(n,k,s)=>[...new Set([0,n,...cuts.flatMap(c=>[cmOf(c[k]),cmOf(c[k])+cmOf(c[s])]).filter(q=>q>0&&q<n)])].sort((a,b)=>a-b)
  let xs=line(W,'x','w'),zs=line(D,'z','d'),nx=xs.length-1,nz=zs.length-1,box=cuts.map(c=>[cmOf(c.x),cmOf(c.z),cmOf(c.x)+cmOf(c.w),cmOf(c.z)+cmOf(c.d)])
  let floor=[];for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){let x=(xs[i]+xs[i+1])/2,z=(zs[j]+zs[j+1])/2;floor.push(!box.some(b=>x>b[0]&&x<b[2]&&z>b[1]&&z<b[3]))}
@@ -29,12 +29,12 @@ function roomShape(v){
  // every side has a name that stays the same when the room is resized: the outermost back wall is B0, and so on
  for(let k of 'BLFR'){let way=k==='B'||k==='L'?1:-1,row=[...walls,...open].filter(w=>w.k===k).sort((p,q)=>(p.p-q.p)*way||p.a-q.a);row.forEach((w,i)=>{w.key=k+i;w.name=sideNames[k]+(row.length>1?' '+(i+1):'')})}
  for(let w of walls){w.len=w.b-w.a;w.inner=walls.some(q=>q.k!==w.k&&q.p===w.a&&q.a===w.p);w.outer=walls.some(q=>q.k!==w.k&&q.p===w.b&&q.b===w.p)}
- let holes=box.map(b=>({x0:mx(b[0]),z0:mz(b[1]),x1:mx(b[2]),z1:mz(b[3])})),X=W/200,Z=D/200
- let inside=(x,z,pad=0)=>Math.abs(x)<=X-pad&&Math.abs(z)<=Z-pad&&!holes.some(h=>x>h.x0-pad&&x<h.x1+pad&&z>h.z0-pad&&z<h.z1+pad)
+ let holes=box.map(b=>({x0:mx(b[0]),z0:mz(b[1]),x1:mx(b[2]),z1:mz(b[3])})),X=W/200,Z=D/200,cols=(v.posts||[]).map(p=>({x0:p.x-p.w/2-X,x1:p.x+p.w/2-X,z0:p.z-p.d/2-Z,z1:p.z+p.d/2-Z})),shut=[...holes,...cols]
+ let inside=(x,z,pad=0)=>Math.abs(x)<=X-pad&&Math.abs(z)<=Z-pad&&!shut.some(h=>x>h.x0-pad&&x<h.x1+pad&&z>h.z0-pad&&z<h.z1+pad)
  // nearest place where something with half size hx × hz stands completely on the floor
  function fit(x,z,hx,hz){
-  if(!holes.length)return [x,z]
-  let e=1e-6,grown=holes.map(h=>[h.x0-hx,h.z0-hz,h.x1+hx,h.z1+hz]),ok=(a,b)=>!grown.some(g=>a>g[0]+e&&a<g[2]-e&&b>g[1]+e&&b<g[3]-e);if(ok(x,z))return [x,z]
+  if(!shut.length)return [x,z]
+  let e=1e-6,grown=shut.map(h=>[h.x0-hx,h.z0-hz,h.x1+hx,h.z1+hz]),ok=(a,b)=>!grown.some(g=>a>g[0]+e&&a<g[2]-e&&b>g[1]+e&&b<g[3]-e);if(ok(x,z))return [x,z]
   let mX=Math.max(0,X-hx),mZ=Math.max(0,Z-hz),pick=(q,m,i)=>[q,...grown.flatMap(g=>[g[i],g[i+2]]).filter(n=>Math.abs(n)<=m+e),-m,m],best=null,B=1e9
   for(let a of pick(x,mX,0))for(let b of pick(z,mZ,1)){let d=(a-x)**2+(b-z)**2;if(d<B&&ok(a,b)){B=d;best=[a,b]}}
   return best||[x,z]
@@ -43,7 +43,7 @@ function roomShape(v){
  let main=null,score=-1,sum=Array.from({length:nz+1},()=>new Int32Array(nx+1));for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)sum[j+1][i+1]=sum[j][i+1]+sum[j+1][i]-sum[j][i]+(on(i,j)?1:0)
  for(let j0=0;j0<nz;j0++)for(let i0=0;i0<nx;i0++)if(on(i0,j0))for(let j1=j0+1;j1<=nz;j1++)for(let i1=i0+1;i1<=nx;i1++){if(sum[j1][i1]-sum[j0][i1]-sum[j1][i0]+sum[j0][i0]!==(j1-j0)*(i1-i0))break
   let back=0;for(let i=i0;i<i1;i++)if(!on(i,j0-1))back+=xs[i+1]-xs[i];let w=xs[i1]-xs[i0],d=zs[j1]-zs[j0],s=w*d*(.5+.5*back/w)*Math.min(1,Math.min(w,d)/260);if(s>score){score=s;main={x0:mx(xs[i0]),x1:mx(xs[i1]),z0:mz(zs[j0]),z1:mz(zs[j1]),x:mx((xs[i0]+xs[i1])/2),z:mz((zs[j0]+zs[j1])/2),w:w/100,d:d/100}}}
- let shape={cells,holes,area:area/1e4,pieces,walls,open,inside,fit,main,cut:holes.length>0}
+ let shape={cells,holes,area:area/1e4,pieces,walls,open,inside,fit,main,cut:shut.length>0}
  shapeMemo.unshift({key,shape});shapeMemo.length=Math.min(shapeMemo.length,12);return shape
 }
 // which way a wall looks into the room, and how something hung on it is turned
@@ -53,6 +53,14 @@ const lowWall=2.4,highWall=6,wallHigh=v=>v.h||2.7,wallTone=(v,key)=>v.paint?.[ke
 const highOk=h=>h===undefined||typeof h==='number'&&h>=lowWall&&h<=highWall&&Math.abs(h*100-Math.round(h*100))<.00001
 const paintOk=p=>p===undefined||!!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length<=60&&Object.entries(p).every(([k,c])=>/^[BLFR]\d{1,2}$/.test(k)&&typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c))
 const wallWay={B:[0,1,0],L:[1,0,90],F:[0,-1,180],R:[-1,0,270]},alongX=k=>k==='B'||k==='F'
+// A side of a room is a wall, a railing or nothing at all: v.sides={F0:'rail'}. A side that is not named is a wall
+const sideKinds=[['wall','ผนังทึบ'],['rail','ราวเหล็ก'],['glass','ราวกระจก'],['wood','ราวไม้'],['none','เปิดโล่ง']],railHigh=1
+const sideOf=(v,key)=>v?.sides?.[key]||'wall',isWall=(v,w)=>sideOf(v,w.key)==='wall'
+const sidesOk=p=>p===undefined||!!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length<=60&&Object.entries(p).every(([k,c])=>/^[BLFR]\d{1,2}$/.test(k)&&['rail','glass','wood','none'].includes(c))
+// the side something hangs on: of those that look the same way the one nearest to where it was put
+function sideAt(list,r){let k=wallWay[r.wall]?r.wall:'L',l=list.filter(w=>w.k===k);if(!l.length)return null;let edge=r.line??(k==='F'||k==='R'?Math.max:Math.min)(...l.map(w=>w.p)),score=w=>Math.abs(w.p-edge)+Math.max(0,w.a-r.u,r.u-w.b)*.5+((w.b-w.a)*100<r.v.w-1?1.5:0);return l.sort((a,b)=>score(a)-score(b))[0]}
+// doors and windows wait out of sight while their side has no wall
+const asleep=(v,r)=>{if(!v.sides||!onWall(r.v))return false;let s=roomShape(v),w=sideAt([...s.walls,...s.open],r);return !!w&&!isWall(v,w)}
 // seen from az the walls behind the room look at the viewer; those in front show their back and are left out.
 // az null = inside the room (photos), where only the back and the left wall belong to the picture; from above all are shown
 const wallFaces=(k,az,el=.5)=>az===null?k==='B'||k==='L':el>1.4||wallWay[k][0]*Math.sin(az)+wallWay[k][1]*Math.cos(az)>.02
@@ -87,8 +95,8 @@ function refitCuts(v,w0,d0){
 function shapeIssue(v){let s=roomShape(v);return !s.cells.length?'ตัดออกหมดทั้งห้องแล้ว ลดขนาดส่วนที่ตัดลง':s.pieces>1?'ห้องขาดเป็น '+s.pieces+' ส่วน ลดหรือเลื่อนส่วนที่ตัดให้พื้นเชื่อมถึงกัน':''}
 function shapeHTML(){
  let ico=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
- return '<fieldset class="shapeBox"><legend>รูปทรงห้อง</legend><div class="shapes">'+shapeNames.map((n,k)=>'<button type="button" data-shape="'+k+'">'+ico(shapeIcons[k])+n+'</button>').join('')+'</div>'+
- '<svg id="planMap" role="application" tabindex="0" aria-label="ผังห้อง ลากเพื่อตัดบางส่วนออก"></svg><p class="mapHint" id="mapHint"></p>'+
+ return '<fieldset class="shapeBox"><legend>รูปทรงห้อง'+tipDot('shape')+'</legend><div class="shapes">'+shapeNames.map((n,k)=>'<button type="button" data-shape="'+k+'">'+ico(shapeIcons[k])+n+'</button>').join('')+'</div>'+
+ '<svg id="planMap" role="application" tabindex="0" aria-label="ผังห้อง ลากเพื่อตัดบางส่วนออก"></svg><p class="mapHint" id="mapHint"></p><div class="stairNow" hidden></div>'+
  '<div class="shapeTools"><button type="button" data-do="add">'+ico('M12 5v14M5 12h14')+'ตัดเพิ่ม</button><button type="button" data-do="fx">'+ico('M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5')+'พลิกซ้าย–ขวา</button><button type="button" data-do="fz">'+ico('M3 12h18M7 8l5-5 5 5M7 16l5 5 5-5')+'พลิกหน้า–หลัง</button></div>'+
  '<div id="cutFields" hidden><div class="cutHead"><b></b><button type="button" data-do="del">'+ico('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5')+'ลบส่วนนี้</button></div><div class="measures">'+[['w','ตัดกว้าง'],['d','ตัดยาว'],['x','ห่างจากซ้าย'],['z','ห่างจากหลัง']].map(([k,n])=>'<label>'+n+' (ม.)<input type="number" data-cut="'+k+'" min="0" step="0.05" inputmode="decimal"></label>').join('')+'</div></div></fieldset>'
 }
@@ -96,24 +104,24 @@ function mountShape(changed){
  let box=document.querySelector('.shapeBox'),map=$('planMap'),fields=$('cutFields'),drag=null,view={k:1,p:24};cutSel=-1
  let v=()=>working,near=(q,n,skip,p,s)=>{let lines=[0,n,...v().cuts.flatMap((c,i)=>i===skip?[]:[c[p],c[p]+c[s]])],b=lines.reduce((m,l)=>Math.abs(l-q)<Math.abs(m-q)?l:m,1e9);return Math.abs(b-q)*view.k<9?b:Math.max(0,Math.min(n,Math.round(q*10)/10))}
  let at=e=>{let m=map.getScreenCTM().inverse(),q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return [(q.x-view.p)/view.k,(q.y-view.p)/view.k]}
- function select(i){cutSel=i;show();changed()}
+ function select(i){cutSel=i;if(i>=0)stairSel=-1;show();changed()}
  function setCuts(list,sel=-1){v().cuts=list;cutSel=sel;show();changed()}
  function show(){
   let r=v(),k=view.k=Math.min(300/r.w,210/r.d),p=view.p,W=r.w*k,D=r.d*k,s=roomShape(r),bad=!!shapeIssue(r),X=x=>(p+(x+r.w/2)*k).toFixed(1),Z=z=>(p+(z+r.d/2)*k).toFixed(1),out=''
   map.setAttribute('viewBox','0 0 '+(W+2*p).toFixed(1)+' '+(D+2*p).toFixed(1))
-  out+='<defs><pattern id="cutHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v8" stroke="#00000026" stroke-width="2"/></pattern></defs>'
+  out+='<defs><pattern id="cutHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v8" stroke="#00000026" stroke-width="2"/></pattern><marker id="upTip" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8z" fill="context-stroke" stroke="none"/></marker></defs>'
   out+='<rect class="whole" x="'+p+'" y="'+p+'" width="'+W+'" height="'+D+'"/>'
   for(let c of s.cells)out+='<rect class="fl" x="'+X(c.x0)+'" y="'+Z(c.z0)+'" width="'+((c.x1-c.x0)*k+.4)+'" height="'+((c.z1-c.z0)*k+.4)+'"/>'
   let step=Math.max(r.w,r.d)>14?5:1;for(let x=step;x<r.w-.01;x+=step)out+='<path class="gr" d="M'+(p+x*k)+' '+p+'v'+D+'"/>';for(let z=step;z<r.d-.01;z+=step)out+='<path class="gr" d="M'+p+' '+(p+z*k)+'h'+W+'"/>'
   r.cuts.forEach((c,i)=>out+='<rect class="cut'+(i===cutSel?' on':'')+'" data-i="'+i+'" x="'+(p+c.x*k)+'" y="'+(p+c.z*k)+'" width="'+c.w*k+'" height="'+c.d*k+'"/>')
-  out+='<path class="wl'+(bad?' bad':'')+'" d="'+[...s.walls,...s.open].map(w=>w.k==='B'||w.k==='F'?'M'+X(w.a)+' '+Z(w.p)+'H'+X(w.b):'M'+X(w.p)+' '+Z(w.a)+'V'+Z(w.b)).join('')+'"/>'
+  out+=stairMap(r,X,Z,k)+'<g class="wls'+(bad?' bad':'')+'">'+[...s.walls,...s.open].map(w=>sideMark(r,w,w.k==='B'||w.k==='F'?'M'+X(w.a)+' '+Z(w.p)+'H'+X(w.b):'M'+X(w.p)+' '+Z(w.a)+'V'+Z(w.b))).join('')+'</g>'
   out+='<text x="'+(p+W/2)+'" y="15">ด้านหลัง · '+r.w+' ม.</text><text x="'+(p+W/2)+'" y="'+(D+2*p-6)+'">ด้านหน้า</text><text transform="translate(14 '+(p+D/2)+') rotate(-90)">'+r.d+' ม.</text>'
   let c=r.cuts[cutSel]
   if(c){let x=p+c.x*k,z=p+c.z*k,w=c.w*k,d=c.d*k
    if(w>54&&d>18)out+='<text class="sz" x="'+(x+w/2)+'" y="'+(z+d/2+4)+'">'+c.w+' × '+c.d+'</text>'
    for(let [a,b] of [[0,0],[1,0],[0,1],[1,1],...(w>64?[[.5,0],[.5,1]]:[]),...(d>64?[[0,.5],[1,.5]]:[])])out+='<g class="hd" data-h="'+a+','+b+'" style="cursor:'+(a===.5?'ns':b===.5?'ew':a===b?'nwse':'nesw')+'-resize"><circle r="13" cx="'+(x+w*a)+'" cy="'+(z+d*b)+'"/><circle r="5.5" cx="'+(x+w*a)+'" cy="'+(z+d*b)+'"/></g>'}
   map.innerHTML=out
-  let issue=shapeIssue(r);$('mapHint').textContent=issue||(c?'ลากเพื่อเลื่อน ลากจุดส้มเพื่อปรับขนาด':r.cuts.length?'แตะส่วนที่ตัดเพื่อปรับ หรือลากบนผังเพื่อตัดเพิ่ม':'ลากบนผังเพื่อตัดบางส่วนของห้องออก');$('mapHint').classList.toggle('bad',!!issue)
+  let issue=shapeIssue(r);$('mapHint').textContent=issue||(c?'ลากเพื่อเลื่อน ลากจุดส้มเพื่อปรับขนาด':stairSel>=0?'ลากบันไดบนผังเพื่อย้าย':r.cuts.length?'แตะส่วนที่ตัดเพื่อปรับ หรือลากบนผังเพื่อตัดเพิ่ม':'ลากบนผังเพื่อตัดบางส่วนของห้องออก');$('mapHint').classList.toggle('bad',!!issue)
   fields.hidden=!c;if(c){fields.querySelector('b').textContent='ส่วนที่ตัด '+(cutSel+1);fields.querySelectorAll('input').forEach(n=>{if(document.activeElement!==n)n.value=c[n.dataset.cut]})}
   let now=presetOf(r);box.querySelectorAll('[data-shape]').forEach(b=>{let on=+b.dataset.shape===now;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',on)})
   for(let k of ['fx','fz'])box.querySelector('[data-do='+k+']').disabled=!r.cuts.length;box.querySelector('[data-do=add]').disabled=r.cuts.length>=maxCuts
@@ -132,11 +140,13 @@ function mountShape(changed){
   let q=cmOf(+e.target.value)/100,n='xw'.includes(k)?r.w:r.d,other={x:'w',w:'x',z:'d',d:'z'}[k],small='wd'.includes(k)?minCut:0
   if(!(q>=small))return;c[k]=Math.min(q,'wd'.includes(k)?n:cmOf(n-c[other])/100);if('wd'.includes(k)&&cmOf(c[k])+cmOf(c[other])>cmOf(n))c[other]=cmOf(n-c[k])/100;show();changed()}
  fields.addEventListener('focusout',()=>setTimeout(show))
- map.onpointerdown=e=>{if(e.button)return;e.preventDefault();map.focus({preventScroll:true});map.setPointerCapture(e.pointerId);let q=at(e),h=e.target.closest('.hd'),i=e.target.closest('.cut')?.dataset.i
+ map.onpointerdown=e=>{if(e.button)return;e.preventDefault();map.focus({preventScroll:true});map.setPointerCapture(e.pointerId);let q=at(e),h=e.target.closest('.hd'),i=e.target.closest('.cut')?.dataset.i,s=e.target.closest('.st')
+  if(s){stairSel=+s.dataset.stairAt;cutSel=-1;let o=v().stairs[stairSel];drag={st:o,by:[o.x-q[0],o.z-q[1]]};show();return changed()}
   if(h)drag={h:h.dataset.h.split(',').map(Number),c:{...v().cuts[cutSel]}}
-  else if(i!==undefined){if(+i!==cutSel){cutSel=+i;show();changed()}drag={move:q,c:{...v().cuts[cutSel]}}}
+  else if(i!==undefined){if(+i!==cutSel){cutSel=+i;stairSel=-1;show();changed()}drag={move:q,c:{...v().cuts[cutSel]}}}
   else{if(cutSel>=0)select(-1);drag={from:q,n:-1}}}
  map.onpointermove=e=>{if(!drag)return;let r=v(),[x,z]=at(e),fix=q=>cmOf(q)/100
+  if(drag.st){drag.st.x=x+drag.by[0];drag.st.z=z+drag.by[1];seatStair(drag.st,r);show();return changed()}
   if(drag.from){
    if(drag.n<0&&Math.hypot(x-drag.from[0],z-drag.from[1])*view.k<7)return;if(r.cuts.length>=maxCuts&&drag.n<0){drag=null;return notify('ตัดได้สูงสุด '+maxCuts+' ส่วนต่อห้อง')}
    let clip=(q,n)=>Math.max(0,Math.min(n,q)),x0=near(clip(drag.from[0],r.w),r.w,drag.n,'x','w'),z0=near(clip(drag.from[1],r.d),r.d,drag.n,'z','d'),x1=near(clip(x,r.w),r.w,drag.n,'x','w'),z1=near(clip(z,r.d),r.d,drag.n,'z','d'),c={x:fix(Math.min(x0,x1)),z:fix(Math.min(z0,z1)),w:fix(Math.abs(x1-x0)),d:fix(Math.abs(z1-z0))}

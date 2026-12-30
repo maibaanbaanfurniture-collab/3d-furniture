@@ -16,7 +16,7 @@ function yard(){
  return yardMat
 }
 let paneMat,paperMat
-const pane=()=>paneMat??=new T.MeshStandardMaterial({color:'#dcebee',transparent:true,opacity:.2,roughness:.05,metalness:.1,side:T.DoubleSide,depthWrite:false})
+const pane=()=>paneMat??=(()=>{let m=new T.MeshStandardMaterial({color:'#dcebee',transparent:true,opacity:.14,roughness:.03,metalness:0,side:T.DoubleSide,depthWrite:false,...(shine()?{envMap:shine(),envMapIntensity:1.2}:{})});m.userData.glass=true;return m})()
 const paper=()=>paperMat??=new T.MeshStandardMaterial({color:'#fbf5e8',emissive:'#fff1d6',emissiveIntensity:.16,roughness:.95,side:T.DoubleSide})
 function doorUnit(v){
  let kind=styleOf(v),st=styleBits(v),W=v.w/100,H=v.h/100,D=v.d/100,group=new T.Group(),moves=[],key=['door',products[v.id].name,v.w,v.d,v.h].join(),dir=1,at=v.open??.2
@@ -27,9 +27,11 @@ function doorUnit(v){
  let hub=(x,y,z)=>{let g=new T.Group();g.position.set(x,y,z);group.add(g);return g}
  let F=Math.min(.06,W*.08),iw=W-2*F,ih=H-F-.022,y0=.014,t=Math.min(.038,D*.36),front=D/2
  // the garden behind, the frame and the threshold
- let view=new T.Mesh(viewPlane,yard());view.scale.set(iw+.02,H-F+.01,1);view.position.set(0,(H-F)/2,-D/2+.046);view.userData.view=true;view.userData.product=v.id;group.add(view)
+ let view=new T.Mesh(viewPlane,yard());view.scale.set(iw+.02,H-F+.01,1);view.position.set(0,(H-F)/2,-D/2+.046);view.userData.view=view.userData.scenery=true;view.userData.product=v.id;group.add(view)
  bar(group,'frame','wood',()=>[[-(W-F)/2,H/2,0,F,H,D,.004],[(W-F)/2,H/2,0,F,H,D,.004],[0,H-F/2,0,iw,F,D,.004]]);bar(group,'sill',deep,()=>[[0,.006,.012,iw,.012,D-.03,.002]])
- let swing=(p,to)=>moves.push(o=>p.rotation.y=to*o)
+ // the way it opens: out: away from this room, right: hinged on the other side. A leaf is mirrored as a whole, so its lock stays right
+ let out=0,right=0,swings=[],swing=(p,to)=>{swings.push([p,p.position.x,p.position.z]);moves.push(o=>p.rotation.y=to*o*(out?-.86:1)*(right?-1:1))}
+ let hand=(a,b)=>{out=a?1:0;right=b?1:0;for(let [p,x,z] of swings){p.position.set(right?-x:x,p.position.y,out?-z:z);p.scale.set(right?-1:1,1,out?-1:1)}view.position.z=out?-D/2-.004:-D/2+.046;for(let f of moves)f(at)}
  let glass=(p,x,y,w,h,z=-t/2)=>{let q=mesh(p,viewPlane,pane(),false);q.scale.set(w,h,1);q.position.set(x,y,z);q.receiveShadow=false;q.userData.view=true;q.renderOrder=3;return q}
  // a lever on both faces of a leaf; x is the centre of the lock, s points back to the hinge
  let lever=(p,x,s,m=brass,y=Math.min(1,H*.48))=>{for(let f of [0,-t])bar(p,'lever'+[s,f===0,x.toFixed(3)],m,()=>{let k=f===0?1:-1,z=f;return [[x,y,z+k*.004,.038,.13,.008,.003],[x,y+.018,z+k*.022,.016,.016,.036,.004],[x-s*.052,y+.018,z+k*.042,.125,.017,.012,.004]]})}
@@ -68,7 +70,7 @@ function doorUnit(v){
   for(let s of [-1,1]){bar(p,'strap'+s,black,()=>[[s*(w/2-q/2),H-.03,.003,.036,.24,.006,.002]]);let r=mesh(p,cached('door-wheel',()=>{let g=new T.CylinderGeometry(.038,.038,.018,28);g.rotateX(Math.PI/2);return g}),black);r.position.set(s*(w/2-q/2),H+.105,-.006)}
   bar(p,'grip',black,()=>[[-(w/2-q/2),Math.min(1.02,H*.48),.03,.018,.32,.014,.005],[-(w/2-q/2),Math.min(1.02,H*.48)+.13,.013,.016,.016,.026,.003],[-(w/2-q/2),Math.min(1.02,H*.48)-.13,.013,.016,.016,.026,.003]])
   bar(rail,'rail',black,()=>[[W/2,H+.058,front+t+.008,W*2+.1,.034,.008,.002],...[-.42,.1,.62,1.14,1.42].map(k=>[W*k,H+.058,front/2+(t+.008)/2-D*.12,.022,.022,front+t+D*.2,.003])])
-  moves.push(o=>{p.position.x=dir*o*(W+.01);rail.scale.x=dir});group.userData.side=d=>{dir=d;p.scale.x=d;for(let f of moves)f(at)}
+  moves.push(o=>{p.position.x=dir*o*(W+.01);rail.scale.x=dir});group.userData.side=d=>{dir=d;p.scale.x=d;for(let f of moves)f(at)};let z0=p.position.z;hand=a=>{out=a?1:0;p.position.z=out?-z0:z0;p.scale.z=rail.scale.z=out?-1:1};group.userData.rolls=true
  }
  if(kind==='Koshi'){
   let p=hub(-iw/2+.003,0,front-.004),w=iw-.006,h=ih,q=Math.min(.092,w*.13),b=Math.min(.17,h*.09),lock=h*(st.split||.45),one=st.split===0,in_=w-2*q
@@ -87,6 +89,7 @@ function doorUnit(v){
   for(let f of [1,-1])bar(a,'grip'+f,black,()=>{let z=f>0?0:-t,x=wa-.062;return [[x,H*.5,z+f*.045,.022,Math.min(1.1,H*.52),.022,.006],[x,H*.5+Math.min(.4,H*.19),z+f*.02,.016,.016,.044,.003],[x,H*.5-Math.min(.4,H*.19),z+f*.02,.016,.016,.044,.003]]})
   let b=hub(iw/2-.003,0,front-.004),wb=iw-part-.005;bar(b,'side','wood',()=>boards(-wb,0,ih,.003));bar(b,'sideback',deep,()=>[[-wb/2,y0+ih/2,-t/2,wb,ih-.01,t*.6,0]]);swing(a,-1.75);swing(b,1.75)}
  group.userData.setOpen=o=>{at=o;for(let f of moves)f(o)}
+ if(kind!=='Shoji')group.userData.hand=hand;group.userData.swings=swings.length
  // the whole doorway counts as opening: the leaves themselves throw the right shadow on the floor
  group.userData.opening=()=>({hw:iw/2,hh:(H-F)/2,cy:(H-F)/2});if(kind==='Hikari')group.userData.clear=.72
  group.userData.setOpen(at);return group

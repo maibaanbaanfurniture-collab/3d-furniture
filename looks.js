@@ -3,16 +3,16 @@
 // (paints.js) or, for laminate and melamine, in the panel book (panels.js).
 let paintPart='all',paintAt='classic',paintFam=-1,paintAsk=''
 const bakedPiece=()=>!!roomEdit?.preview
-const partOrder=['cushion','seat','rest','frame','top','board','door','drawer','handle','leg','head','pad','slat','inner','plinth','metal']
+const partOrder=['cushion','seat','rest','frame','top','board','door','drawer','tray','handle','leg','head','pad','slat','inner','plinth','metal']
 // the parts this piece really has, each with its single pieces when there are several
 function partsOf(v){
  let got=new Map(),name=products[v.id].name,put=k=>{let [a,n]=k.split(':');if(!got.has(a))got.set(a,[]);if(n!=null&&!got.get(a).includes(k))got.get(a).push(k)}
  if(!bakedPiece()){
   if(isWindow(v)){put('frame');put('door');if(styleOf(v)!=='Sudare')put('handle')}
   else if(isDecor(v)){if(['Oru','Kake'].includes(styleOf(v))){put('frame');put('metal')}}
-  else{let bed=isBed(v);for(let m of meshes[name]){if(bed&&v.box&&m.part==='leg')continue;let k=partKey(v.id,m);if(k)put(k)}
-   if(bed)for(let m of meshes.Heads)if(m.part==='head:'+v.head){let k=partKey(v.id,m);if(k)put(k)}}
-  ;(v.add||[]).forEach((a,i)=>{if(a.t==='drawer'||a.t==='door'){put(a.t);got.get(a.t).push('add:'+i);if(a.n||a.t==='door')put('handle')}})
+  else{let bed=isBed(v);for(let m of isCad(v)?cadList(v):meshes[name]||[]){if(bed&&v.box&&m.part==='leg'||v.pc&&isGone(v,leafKeyOf(m.part)))continue;let k=partKey(v.id,m);if(k)put(k)}
+   if(bed)for(let m of meshes.Heads||[])if(m.part==='head:'+v.head){let k=partKey(v.id,m);if(k)put(k)}}
+  ;(v.add||[]).forEach((a,i)=>{if(a.t==='drawer'||a.t==='door'){put(a.t);got.get(a.t).push('add:'+i);if(a.t==='drawer')put('tray');if(!fxAt(a)&&(a.n||a.t==='door'))put('handle')}})
  }
  let list=partOrder.filter(k=>got.has(k)).map(k=>({key:k,label:partName(v,k),each:got.get(k)}))
  return [{key:'all',label:partName(v,'all'),each:[]},...(list.length>1?list:[])]
@@ -25,7 +25,7 @@ const ownLook=(k=paintPart)=>k==='all'?o:k.startsWith('add:')?o.add?.[+k.slice(4
 function paintNow(k=paintPart){
  if(k==='all')return o
  if(k.startsWith('add:')){let a=o.add?.[+k.slice(4)];return a?a.c||(fxMetal(a)?{surface:-1,color:'#b08d57',finish:0}:fxLook(o,a)):o}
- return lookFor(o,k)||{surface:-1,color:craftTone(o,k)||{handle:'#b08d57',metal:o.id===15?'#26221f':'#b08d57',inner:'#c7a47c',plinth:'#26221f',pad:o.head===6?'#9aa38c':'#e7dac4'}[k.split(':')[0]],finish:0}
+ return lookFor(o,k)||{surface:-1,color:craftTone(o,k)||{handle:'#b08d57',metal:o.id===15?'#26221f':'#b08d57',inner:'#c7a47c',tray:'#c7a47c',plinth:'#26221f',pad:o.head===6?'#9aa38c':'#e7dac4'}[k.split(':')[0]],finish:0}
 }
 const bare=l=>{let q={surface:l.surface,color:l.color,finish:l.finish||0};if(l.panel)q.panel=l.panel;return q}
 function writeLook(look){
@@ -50,8 +50,11 @@ function pickSkin(i){
  else{let old=paintOf(now.color),p=old&&(!metalPart()||old.kind==='solid')?old:i===4&&!metalPart()?paints.filter(q=>q.kind==='stain').reduce((a,b)=>Math.abs(lumOf(b.hex)-lumOf(now.color))<Math.abs(lumOf(a.hex)-lumOf(now.color))?b:a):nearestPaint(now.color,true);paintAt=p.book;paintFam=-1;paintAsk='';writeLook({surface:i,color:p.hex,finish:isPaint(now)?now.finish||0:0})}
  settings();if(paintPart!=='all')stage?.flash(paintPart)
 }
+// the box of a drawer can only be seen while it is open
+let trayOut=false
+function pullTrays(k){let on=/^tray/.test(k),n=k.split(':')[1];if(!stage||!on&&!trayOut)return;for(let m of stage.movers)if(m.type==='drawer')stage.flip(m.key,on&&(n==null||m.key==='drawer:'+n)?1:0);trayOut=on}
 function pickPart(k,flash=true){
- if(stage?.chosen>=0)stage.select(-1);paintPart=k;let p=paintOf(paintNow().color);if(p)paintAt=p.book;paintFam=-1;paintAsk='';setTab='look';settings();if(flash&&k!=='all')stage?.flash(k)
+ if(stage?.chosen>=0)stage.select(-1);paintPart=k;let p=paintOf(paintNow().color);if(p)paintAt=p.book;paintFam=-1;paintAsk='';setTab='look';settings();pullTrays(k);if(flash&&k!=='all')stage?.flash(k)
 }
 function pickWood(i){
  o.mat=i;let c=naturalOf(o,origin());if(o.surface===0&&!upholstered(o))o.color=c
@@ -59,7 +62,7 @@ function pickWood(i){
  if(o.add?.some(a=>a.c?.surface===0))o.add=o.add.map(a=>a.c?.surface===0?{...a,c:{...a.c,color:c}}:a)
  settings()
 }
-const eachName=(k,n,list)=>{let [a]=k.split(':');if(a==='seat'||a==='rest')return ['ซ้าย','กลาง','ขวา'][n]||String(n+1);let m=stage?.movers.find(m=>m.key===k)?.label;return m?.match(/\d+/)?.[0]||String(n+1)}
+const eachName=(k,n,list)=>{let [a]=k.split(':');if(a==='seat'||a==='rest'){let all=partsOf(o).find(p=>p.key===a)?.each.length;return (all===2?['ซ้าย','ขวา']:all===3?['ซ้าย','กลาง','ขวา']:[])[n]||String(n+1)};let m=stage?.movers.find(m=>m.key===k.replace('tray:','drawer:'))?.label;return m?.match(/\d+/)?.[0]||String(n+1)}
 // ---- pictures of a look for buttons and for the sample card: [class,style]
 const bright=h=>{let [r,g,b]=rgbOf(h);return r*.3+g*.59+b*.11>150}
 function chipOf(l,fabric){
@@ -89,15 +92,54 @@ function sampleCard(peek){
  box.className='sample '+shine+(peek?' peek':'')
  box.innerHTML='<div class="face '+cls+'" style="'+css+'"></div><u></u><div class="tag"><div><small>'+esc(part)+' <s>·</s> '+esc(kind)+'</small><b>'+esc(name)+'</b><em>'+esc([code,!isProp(o)&&!fabric&&l.surface>=0?(isPaint(l)?isStain(l)?stainFilm:films[l.finish||0]:l.surface===0?'เคลือบ'+coats[l.finish||0]:''):''].filter(Boolean).join(' · ')||(k==='all'||mine||keeps?'':fabric?'เหมือนผ้าทั้งตัว':'ใช้สีเดียวกับทั้งชิ้น'))+'</em></div>'+(back&&!peek?'<button id="skin-own" onclick="'+(k==='all'?'fabricBack()':'pickSkin(null)')+'">'+svg('M4 12a8 8 0 1 0 3-6.200M4 4v5h5')+back+'</button>':'')+'</div>'
 }
-const partKind=k=>{let g=partGroup(k);return fabricPart(k)?'fabric':metalPart(k)||g==='plinth'?'metal':'wood'}
+// ---- pictures for the part buttons: the piece in pale clay, one part in its real colour with an orange line around it, also
+// where something stands in front. They are drawn together a moment after the last change and kept until the next one.
+const shotKept=new Map();let shotWait=0,shotFor='',clay
+function partShots(){
+ let need=[...document.querySelectorAll('#settings [data-shot]')];if(!need.length)return
+ if(!renderer){need.forEach(i=>i.closest('.partPick').classList.add('noView'));return}
+ for(let i of need){let k=i.dataset.shot,c=shotKept.get(o.id+k);if(c&&c.parentNode!==i)i.replaceChildren(c)}
+ clearTimeout(shotWait);shotWait=setTimeout(drawShots,need.every(i=>i.firstChild)?160:0)
+}
+function drawShots(){
+ let need=[...document.querySelectorAll('#settings [data-shot]')],sig=JSON.stringify([o.id,o.w,o.d,o.h,o.surface,o.color,o.panel,o.finish,o.tint,o.add,o.opt,o.sl,o.mk,o.sg,o.lf,o.sw,o.pc,o.fr,o.cad,o.head,o.box,o.mat,o.foam]);if(!need.length)return
+ if(sig===shotFor&&need.every(i=>i.firstChild))return;shotFor=sig
+ if(shotKept.size>60)for(let k of shotKept.keys())if(!k.startsWith(o.id+''))shotKept.delete(k)
+ clay??=new T.MeshStandardMaterial({color:'#d3d8dd',roughness:.95,side:T.DoubleSide})
+ let W=264,H=204,scene=new T.Scene(),g=calmGlow(furniture(showcase(o),true)),key=lights(scene,false),list=[];key.castShadow=false;key.position.set(-2.7,9,3.6);setExamples(g,o,false);scene.add(g);g.updateMatrixWorld(true)
+ g.traverse(m=>{if(!m.isMesh)return;if(m.userData.beam||m.material.uniforms?.live)m.visible=false;let on=true;for(let q=m;q;q=q.parent)on&&=q.visible;if(on){let f=m;while(f&&f.userData.fx==null)f=f.parent;list.push([m,m.material,m.userData.look,f?f.userData.fx:-1])}})
+ let box=new T.Box3();for(let [m] of list)box.expandByObject(m);let mid=box.getCenter(new T.Vector3()),a=isDecor(o)?.4:.56,p=isDecor(o)?.2:.32,cam=new T.OrthographicCamera(-1,1,1,-1,.01,70)
+ cam.position.set(Math.sin(a)*Math.cos(p)*18,Math.sin(p)*18,Math.cos(a)*Math.cos(p)*18).add(mid);cam.lookAt(mid);cam.updateMatrixWorld()
+ let x=0,y=0,v=new T.Vector3();for(let i=0;i<8;i++){v.set(i&1?box.max.x:box.min.x,i&2?box.max.y:box.min.y,i&4?box.max.z:box.min.z).applyMatrix4(cam.matrixWorldInverse);x=Math.max(x,Math.abs(v.x));y=Math.max(y,Math.abs(v.y))}
+ let s=Math.max(y*1.07,x*1.06*H/W);Object.assign(cam,{left:-s*W/H,right:s*W/H,top:s,bottom:-s});cam.updateProjectionMatrix()
+ let mine=(k,l,i)=>{if(k==='all')return !upholstered(o)||!!l&&isFabric(l);if(k.startsWith('add:'))return i===+k.slice(4);return l===k||!!l?.startsWith(k+':')||(k==='door'||k==='drawer')&&i>=0&&o.add?.[i]?.t===k&&l!=='handle'}
+ let shot=document.createElement('canvas'),line=document.createElement('canvas');line.width=W;line.height=H;let lx=line.getContext('2d')
+ for(let i of need){
+  let k=i.dataset.shot,c=document.createElement('canvas'),pulled=/^tray/.test(k);for(let m of g.userData.movers||[])if(m.type==='drawer')m.set(pulled?.62:0);g.updateMatrixWorld(true);c.width=W;c.height=H;let q=c.getContext('2d'),whole=k==='all'&&!upholstered(o)
+  for(let [m,own,l,n] of list){m.visible=true;m.material=mine(k,l,n)?own:clay}
+  render3(shot,scene,cam,W,H);q.drawImage(shot,0,0)
+  if(!whole){
+   for(let [m,own,l,n] of list)m.visible=mine(k,l,n);render3(shot,scene,cam,W,H)
+   // what is hidden shows faintly through, then the outline
+   q.globalAlpha=.42;q.drawImage(shot,0,0);q.globalAlpha=1
+   lx.globalCompositeOperation='source-over';lx.clearRect(0,0,W,H);for(let j=0;j<12;j++)lx.drawImage(shot,Math.cos(j*.5236)*2.6,Math.sin(j*.5236)*2.6)
+   lx.globalCompositeOperation='source-in';lx.fillStyle='#ff6a2b';lx.fillRect(0,0,W,H);lx.globalCompositeOperation='destination-out';lx.drawImage(shot,0,0);q.drawImage(line,0,0)
+  }
+  shotKept.set(o.id+k,c);i.replaceChildren(c)
+ }
+ key.shadow.dispose();stage?.refresh()
+}
+// the colour a part wears now, in a word or two
+const partSub=k=>{let [kind,,name]=lookWords(paintNow(k),k);return /^(สีเดิมของแบบ|โทนเดิมของแบบ|ยังไม่ได้เลือกลาย)$/.test(name)?kind==='วัสดุเดิม'?'สีเดิม':kind:name}
 const marble=(ppList.find(x=>x.category==='ลายหิน'&&x.pl)||ppList[0]).key
 const step3=(n,t,s='')=>'<legend><i>'+n+'</i>'+t+(s?' <small>'+s+'</small>':'')+'</legend>'
 // the timber grain and the weave of the 3D models, also used by the buttons
 let artOn=false
 function swatchArt(){
- if(artOn||!grain)return;artOn=true
- let put=(k,t,w)=>{let c=document.createElement('canvas'),i=t.image,h=Math.round(w*i.height/i.width);c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);document.documentElement.style.setProperty(k,'url('+c.toDataURL('image/webp',.72)+')')}
- put('--grain',grain,Math.min(512,grain.image.width));let f=surfaceMap('fabric');if(f)put('--weave',f.map,256)
+ if(artOn||!renderer)return;artOn=true
+ let put=(k,t,w)=>{let c=document.createElement('canvas'),i=t.image||t,h=k==='--grain'?w/2:w,q=t===grain?1:k==='--grain'?.42:.34;c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,i.width*q,i.width*q*h/w,0,0,w,h);document.documentElement.style.setProperty(k,'url('+c.toDataURL('image/webp',.72)+')')}
+ let shot=(k,n,w)=>{let i=new Image();i.src=txPath+n+'.webp'+modelsV;i.decode().then(()=>put(k,i,w)).catch(()=>{})} // the 3D ones may be packed for the graphics card
+ if(!tx.wood)put('--grain',grainTex(),512);if(tx.wood){shot('--grain','wood',512);shot('--weave','cloth',256)}else{let f=surfaceMap('fabric');if(f)put('--weave',f.map,256)}
 }
 // every surface shows a piece of itself; far: tiles for a part that is not the chosen one
 function skinTiles(k,far){
@@ -112,14 +154,12 @@ function lookTab(){
  let here=parts.find(p=>p.key===group),now=paintNow(),fabric=fabricPart(),metal=metalPart(),out='<div id="sample" class="sample"></div>',n=1
  let tick=svg('M5 12.500l4.500 4.500L19 7.500')
  if(parts.length>1||solo){
-  // fabric, timber and metal are chosen first, so a sofa shows its timber finishes at a glance
-  let kinds=['fabric','wood','metal'].map(q=>[q,parts.filter(p=>partKind(p.key)===q)]).filter(q=>q[1].length),mine=partKind(paintPart),list=(kinds.find(q=>q[0]===mine)||kinds[0])[1]
-  let head=q=>q[0]==='fabric'?['ผ้าหุ้ม',paintBook[0].list.length+paintBook[1].list.length+' สี']:q[0]==='wood'?[upholstered(o)?'โครงไม้':'งานไม้','ธรรมชาติ ลามิเนต เมลามีน']:[q[1].length<3?q[1].map(p=>p.label).join(' '):'โลหะและฐาน','สีพ่น สีทา']
+  // every part is a picture of this very piece with that part lit up, and the colour it wears now underneath
+  let tile=(id,k,label,on)=>'<button'+(id?' id="part-'+id+'"':'')+' role="radio" aria-checked="'+on+'"'+(id?' onclick="pickPart(\''+id+'\')"':'')+'><i class="pview" data-shot="'+k+'"></i><u>'+tick+'</u><b>'+label+'</b><small>'+chip2(k)+'<span data-sub="'+k+'">'+esc(partSub(k))+'</span></small></button>'
   out+='<fieldset class="partBox pcard">'+step3(n++,'เลือกส่วนที่จะลงสี','หรือแตะบนโมเดล')
-  let base=naturalOf(o,origin()),strip=q=>q[0]==='wood'&&mine!=='wood'?'<span class="strip">'+[['grain','background-color:'+base],chipOf({surface:2,panel:marble}),chipOf({surface:3,panel:ppList[1].key})].map(([c,s])=>'<i class="sw '+c+'" style="'+s+'"></i>').join('')+'</span>':chip2(q[1][0].key)
-  if(kinds.length>1)out+='<div class="kinds" role="radiogroup" aria-label="ชนิดของส่วน">'+kinds.map(q=>{let [a,b]=head(q),k=q[1][0].key;return '<button id="kind-'+q[0]+'" role="radio" aria-checked="'+(q[0]===mine)+'" onclick="pickPart(\''+k+'\')">'+strip(q)+'<span><b>'+a+'</b><small>'+b+'</small></span></button>'}).join('')+'</div>'
-  if(list.length>1||solo&&!here)out+='<div class="partPick" role="radiogroup" aria-label="ส่วนที่จะลงสี">'+list.map(p=>'<button id="part-'+p.key+'" role="radio" aria-checked="'+(p.key===group&&!(solo&&!here))+'" onclick="pickPart(\''+p.key+'\')">'+chip2(p.key)+'<span>'+p.label+'</span>'+tick+'</button>').join('')+(solo&&!here?'<button role="radio" aria-checked="true">'+chip2(paintPart)+'<span>'+fxTypes[solo.t].name+'</span>'+tick+'</button>':'')+'</div>'
-  if(here?.each.length>1)out+='<div class="eachPick" role="radiogroup" aria-label="เลือกทีละชิ้น"><button role="radio" aria-checked="'+(paintPart===group)+'" onclick="pickPart(\''+group+'\')">'+(group==='door'?'ทุกบาน':'ทั้งหมด')+'</button>'+here.each.filter(k=>!/^(door|drawer|add):/.test(k)||!stage?.movers.length||stage.movers.some(m=>m.key===k)).map((k,n)=>[k,n,eachName(k,n)]).sort((a,b)=>/^\d+$/.test(a[2])?a[2]-b[2]:a[1]-b[1]).map(([k,n,t])=>'<button role="radio" aria-checked="'+(paintPart===k)+'" onclick="pickPart(\''+k+'\')">'+chip2(k)+t+'</button>').join('')+'</div>'
+  out+='<div class="partPick" role="radiogroup" aria-label="ส่วนที่จะลงสี">'+parts.map(p=>tile(p.key,p.key,p.label,p.key===group&&!(solo&&!here))).join('')+(solo&&!here?tile('',paintPart,fxTypes[solo.t].name,true):'')+'</div>'
+  if(here?.each.length>1){let many=group==='door'?'ทุกบาน':'ทั้งหมด'
+   out+='<div class="eachPick" role="radiogroup" aria-label="เลือกทีละชิ้น"><small>'+(group==='door'?'เลือกทีละบาน':'เลือกทีละชิ้น')+'</small><button role="radio" aria-checked="'+(paintPart===group)+'" onclick="pickPart(\''+group+'\')">'+many+'</button>'+here.each.filter(k=>!/^(door|drawer|tray|add):/.test(k)||!stage?.movers.length||stage.movers.some(m=>m.key===k.replace('tray:','drawer:'))).map((k,n)=>[k,n,eachName(k,n)]).sort((a,b)=>/^\d+$/.test(a[2])?a[2]-b[2]:a[1]-b[1]).map(([k,n,t])=>'<button role="radio" aria-checked="'+(paintPart===k)+'" onclick="pickPart(\''+k+'\')">'+chip2(k)+t+'</button>').join('')+'</div>'}
   out+='</fieldset>'
  }
  if(!fabric){
@@ -177,8 +217,9 @@ function paintCard(){
 }
 // colours shown in the panel follow the piece without drawing the panel again
 function markLook(){
- let l=paintNow(),p=paintOf(l.color)&&(ownLook()||isPaint(l))&&paintOf(l.color);sampleCard()
+ let l=paintNow(),p=paintOf(l.color)&&(ownLook()||isPaint(l))&&paintOf(l.color);sampleCard();partShots()
  $('shades')?.querySelectorAll('[data-hex]').forEach(b=>b.setAttribute('aria-pressed',!!p&&b.dataset.hex===l.color))
  document.querySelectorAll('#settings [data-dot]').forEach(i=>{let t=document.createElement('template');t.innerHTML=chip2(i.dataset.dot);let q=t.content.firstChild;i.className=q.className;i.style.cssText=q.style.cssText})
+ document.querySelectorAll('#settings [data-sub]').forEach(i=>i.textContent=partSub(i.dataset.sub))
  let f=$('filmPick');if(f)f.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-checked',(l.finish||0)===+b.dataset.film);b.firstChild.style.setProperty('--c',l.color)})
 }

@@ -68,21 +68,22 @@ function mountRoomCamera(scene,viewer,mode,mini){
  function shoot(pose){
  let hidden=[],walls=[],bg=scene.background,cut=!pose
  try{
- scene.userData.renderPhoto=true;scene.background=null;scene.userData.ghosts?.(cut?custom?Math.atan2(mode.d,mode.w):.756:null,custom?.92:.69)
+ scene.userData.renderPhoto=true;scene.background=null;scene.userData.suite?.hide(true);scene.userData.ghosts?.(cut?custom?Math.atan2(mode.d,mode.w):.756:null,custom?.92:.69)
  scene.traverse(m=>{if(m.visible&&(m.isSkinnedMesh||m.userData.resident&&m.material?.transparent||m.userData.exterior||cut&&m.userData.windowBackdrop)){hidden.push(m);m.visible=false}})
  let spec
  if(cut)spec=overview()
  else{
  let [x,y,z,a,b,d,f]=pose,cam=new T.PerspectiveCamera(f,1.5,.012,400)
  cam.position.set(x,y,z);cam.lookAt(a,b,d);cam.updateMatrixWorld();spec={cam,asp:1.5}
- let W=custom?mode.w:bed?5.2:6.4,D=custom?mode.d:5.2,H=custom?wallHigh(mode):bed?2.94:3.12
+ if(custom)scene.userData.world=aroundRoom(mode);let W=custom?mode.w:bed?5.2:6.4,D=custom?mode.d:5.2,H=custom?wallHigh(mode):bed?2.94:3.12
  function add(x,y,z,w,h,d,color){
  let m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);scene.add(m);walls.push(m)}
  let plain=bed?'#655951':'#e1d6c5',wall=key=>custom?wallTone(mode,key):plain
- add(0,H+.02,0,W+.48,.04,D+.48,bed?'#99887c':'#ebdfcd')
- if(outline?.cut)for(let q of outline.open)q.k==='R'?add(q.p+.03,H/2,(q.a+q.b)/2,.06,H,q.b-q.a,wall(q.key)):add((q.a+q.b)/2,H/2,q.p+.03,q.b-q.a,H,.06,wall(q.key))
- else{add(W/2+.04,H/2,0,.06,H,D+.3,wall('R0'))
- if(z<D/2)add(0,H/2,D/2+.04,W+.3,H,.06,wall('F0'))}
+ if(!custom||hasRoof(mode))add(0,H+.02,0,W+.48,.04,D+.48,bed?'#99887c':'#ebdfcd')
+ const shut=key=>!custom||sideOf(mode,key)==='wall'
+ if(outline?.cut)for(let q of outline.open.filter(q=>shut(q.key)))q.k==='R'?add(q.p+.03,H/2,(q.a+q.b)/2,.06,H,q.b-q.a,wall(q.key)):add((q.a+q.b)/2,H/2,q.p+.03,q.b-q.a,H,.06,wall(q.key))
+ else{if(shut('R0'))add(W/2+.04,H/2,0,.06,H,D+.3,wall('R0'))
+ if(z<D/2&&shut('F0'))add(0,H/2,D/2+.04,W+.3,H,.06,wall('F0'))}
  }
  let {cam,asp,isolated}=spec,W=Math.min(2040,renderer?.capabilities.maxTextureSize||2040),H=Math.round(W/asp)
  const src=document.createElement('canvas'),photo=document.createElement('canvas')
@@ -98,20 +99,20 @@ function mountRoomCamera(scene,viewer,mode,mini){
  ctx.drawImage(src,0,0,W,H);src.width=src.height=1
  finishRoomImage(photo,ctx,isolated)
  return photo
- }finally{hidden.forEach(m=>m.visible=true);scene.background=bg;scene.userData.renderPhoto=false;walls.forEach(m=>{scene.remove(m);m.geometry.dispose()})}
+ }finally{scene.userData.world=null;scene.userData.suite?.hide(false);hidden.forEach(m=>m.visible=true);scene.background=bg;scene.userData.renderPhoto=false;walls.forEach(m=>{scene.remove(m);m.geometry.dispose()})}
  }
 
  let poll,canQueue=false
  const request=get('.queueRender'),hint=get('.queueHint')
  async function renderAPI(body){
- let r=await fetch('/api/room-render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ let r=await fetch('./api/room-render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
  if(!r.ok)throw Error(String(r.status))
  return r.json()
  }
  function queueUI(){
  let a=album[idx];request.hidden=!canQueue||!a?.key||!!a.real||!!a.job
  hint.hidden=!a?.job||!!a.real
- if(!hint.hidden)hint.textContent='รอคำสั่งในแชต · พิมพ์ “เจนภาพห้อง #'+a.job+' ของ thefearturewood” ในแชตนี้ เมื่อเสร็จแล้วภาพจะแสดงที่นี่'
+ if(!hint.hidden)hint.textContent='รอคำสั่งในแชต · พิมพ์ “เจนภาพห้อง #'+a.job+' ของ TFW Furniture” ในแชตนี้ เมื่อเสร็จแล้วภาพจะแสดงที่นี่'
  }
  async function pollJobs(id){
  clearTimeout(poll)
@@ -184,7 +185,7 @@ function mountRoomCamera(scene,viewer,mode,mini){
  album.forEach((a,i)=>{files.push(['0'+(i+1)+'-model.png',a.file]);if(a.real)files.push(['0'+(i+1)+'-photo.png',a.real.file])})
  let zip=await roomArchive(files);if(id!==seq)return
  if(zipUrl)URL.revokeObjectURL(zipUrl)
- save.href=zipUrl=url(zip);save.download='thefearturewood-'+Date.now()+'.zip';save.textContent='ดาวน์โหลด '+files.length+' ภาพ · ZIP';save.hidden=false
+ save.href=zipUrl=url(zip);save.download='TFW-Furniture-'+Date.now()+'.zip';save.textContent='ดาวน์โหลด '+files.length+' ภาพ · ZIP';save.hidden=false
  }
  async function decoded(blob){
   let bmp=await createImageBitmap(blob)

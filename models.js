@@ -10,11 +10,16 @@ const products=[
 ['Tobira','ประตูบานเปิดเดี่ยว',10,90,10,205,8900,'door','#a8713f'],['Koshi','ประตูบานเกล็ด',10,90,10,205,9900,'door','#b98b63'],['Hikari','ประตูกระจกบานคู่',10,160,10,210,17900,'door','#8a5a38'],
 ['Shoji','ประตูบานเลื่อนโชจิ',10,240,12,205,19900,'door','#c69867'],['Kurado','ประตูแขวนรางเลื่อน',10,100,10,210,12900,'door','#976441'],['Genkan','ประตูบ้านบานแม่ลูก',10,150,12,215,24900,'door','#7a4a2c']
 ].map(([name,kind,room,w,d,h,price,type,color],id)=>({name,kind,room,w,d,h,price,type,color,id,mat:0,finish:0,surface:0,qty:1,...(type==='wall'?{opt:0}:{})}))
-const rooms=['ทั้งหมด','ห้องนอน','ห้องนั่งเล่น','ห้องครัว','ห้องน้ำ','ห้องทำงาน','สวน','DIY','หน้าต่าง','ของตกแต่ง','ประตู'],roomOrder=[0,1,2,3,4,5,6,7,8,10,9],woods=['ไม้โอ๊ค','ไม้ยางพาราประสาน','ไม้สน','ไม้ผสม','HMR'],coats=['ธรรมชาติ','ด้าน','เงา'],skins=['สีธรรมชาติ','สีพ่น','ลามิเนต','เมลามีน','สีทา'],skinOrder=[0,4,1,2,3],colors=['#c69867','#dbbd95','#e1c391','#a37350','#8a684e','#673b22','#eee6d9','#555e50','#32302e']
+const rooms=['ทั้งหมด','ห้องนอน','ห้องนั่งเล่น','ห้องครัว','ห้องน้ำ','ห้องทำงาน','สวน','DIY','หน้าต่าง','ของตกแต่ง','ประตู','เด็ก','สัตว์เลี้ยง','ใต้บันได'],roomOrder=[0,1,2,3,4,5,13,11,12,6,7,8,10,9],woods=['ไม้โอ๊ค','ไม้ยางพาราประสาน','ไม้สน','ไม้ผสม','HMR'],coats=['ธรรมชาติ','ด้าน','เงา'],skins=['สีธรรมชาติ','สีพ่น','ลามิเนต','เมลามีน','สีทา'],skinOrder=[0,4,1,2,3],colors=['#c69867','#dbbd95','#e1c391','#a37350','#8a684e','#673b22','#eee6d9','#555e50','#32302e']
 const full=o=>tidyItem({...products[o.id],...o}),money=n=>'฿'+Math.round(n).toLocaleString('th-TH')
-function cost(o){let p=products[o.id];return Math.round(p.price*(.38+.62*(o.w*o.h*o.d/(p.w*p.h*p.d))**.6)*[1,.8,.69,.74,.65][o.mat]*finishFactor(o)/10)*10+extraCost(o)-extraCost(p)}
-let renderer,T=window.THREE,thumbs=new Map(),grain
+function cost(o){let p=products[o.id];return Math.round(p.price*(.38+.62*(isCad(o)?cadWorth(o):(o.w*o.h*o.d/(p.w*p.h*p.d))**.6))*[1,.8,.69,.74,.65][o.mat]*finishFactor(o)/10)*10+extraCost(o)-extraCost(p)}
+let renderer,T=window.THREE,grain
 try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+// asking every new shader whether it went well makes the page wait for the graphics card
+renderer.debug.checkShaderErrors=false
+}catch{}
+// only drawn when the picture of the timber (textures/wood) could not be loaded
+function grainTex(){if(grain||!renderer)return grain
 let c=document.createElement('canvas');c.width=1024;c.height=512;let x=c.getContext('2d'),im=x.createImageData(1024,512)
 // straight-grained timber: slow colour drift, growth rings that wander, fine pores. Wraps in both directions.
 {let R=(a,b)=>{let v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)},N=(u,v,p,q)=>{let i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j;f*=f*(3-2*f);g*=g*(3-2*g);let a=(i%p+p)%p,b=(a+1)%p,m=(j%q+q)%q,n=(m+1)%q;return (R(a,m)*(1-f)+R(b,m)*f)*(1-g)+(R(a,n)*(1-f)+R(b,n)*f)*g}
@@ -23,12 +28,15 @@ let u=px/1024,v=py/512,w=N(u*3,v*5,3,5)*.9+N(u*7+9,v*11,7,11)*.35,ring=.5+.5*Mat
 let l=.985-.13*ring**3-.085*fine-.10*pore-.07*drift,k=(py*1024+px)*4;im.data[k]=255*Math.min(1,l+.012);im.data[k+1]=255*Math.min(1,l-.012);im.data[k+2]=255*(l-.045);im.data[k+3]=255}}
 x.putImageData(im,0,0)
 grain=new T.CanvasTexture(c);grain.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());grain.wrapS=grain.wrapT=T.RepeatWrapping
-}catch{}
+return grain}
 let meshes={},materials=new Map()
 // raise this whenever a file in /models changes, so nobody keeps an old copy
-const modelsV='?v=65'
+const modelsV='?v=91'
+// The files are .glb packed with gzip (tools/models/pack.py). Every file is fetched once, when something first needs it
+const assetLoads={},asset=name=>assetLoads[name]??=loadAsset(name).catch(e=>{delete assetLoads[name];throw e})
 async function loadAsset(name){
- const res=await fetch('./models/'+name+'.glb'+modelsV),buf=await res.arrayBuffer(),dv=new DataView(buf)
+ const res=await fetch('./models/'+name+'.bin'+modelsV);if(!res.ok)throw Error(name)
+ const buf=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),dv=new DataView(buf)
  if(dv.getUint32(0,true)!==0x46546c67)throw Error(name)
  const n=dv.getUint32(12,true),json=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n))),offset=n+28
  function read(i){let acc=json.accessors[i],v=json.bufferViews[acc.bufferView],type={5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5122:Int16Array,5120:Int8Array}[acc.componentType];return new type(buf,offset+v.byteOffset,v.byteLength/type.BYTES_PER_ELEMENT)}
@@ -45,6 +53,7 @@ async function loadAsset(name){
  // compact furniture files: tenth-millimetre positions, byte normals, 1/4096 uv
  let q=read(prim.attributes.POSITION),m=read(prim.attributes.NORMAL),w=read(prim.attributes.TEXCOORD_0),n=q.length/4,P=new Float32Array(n*3),M=new Float32Array(n*3),W=new Float32Array(n*2)
  for(let i=0;i<n;i++){for(let k=0;k<3;k++){P[i*3+k]=q[i*4+k]/1e4;M[i*3+k]=m[i*4+k]/127}W[i*2]=w[i*2]/4096;W[i*2+1]=w[i*2+1]/4096}
+ if(/wood/.test(node.extras?.tex)){let k=json.nodes.indexOf(node);for(let i=0;i<n;i++){W[i*2]+=k*.73;W[i*2+1]+=k*.62}} // every board from another part of the plank
  g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(M,3));g.setAttribute('uv',new T.BufferAttribute(W,2));g.setIndex(new T.BufferAttribute(read(prim.indices),1))
  return {g,col,...node.extras}
  }
@@ -58,7 +67,7 @@ async function loadAsset(name){
 }
 function mat(col,wood=false,finish=0,bright=false,metal=false){
  let key=[col,wood,finish,bright,metal].join()
- if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color:col,map:wood?grain:null,side:T.DoubleSide,roughness:[.6,.94,.16][finish],metalness:metal?.42:0,emissive:bright?0xffca82:0,emissiveIntensity:bright?1:0}))
+ if(!materials.has(key)){let o={color:col,map:wood?tx.wood||grainTex():null,side:T.DoubleSide,roughness:[.6,.94,.16][finish],metalness:metal?.42:0,emissive:bright?0xffca82:0,emissiveIntensity:bright?1:0};if(wood)surfaced(o,'wood',[1,1.55,.30][finish],[1.5,1.9,.35][finish]);else if(!bright)surfaced(o,'paint',[1.05,1.6,.3][finish],.4);materials.set(key,madeOf(o))}
  return materials.get(key)
 }
 // one look -> one material. Laminate and melamine come from the panel book, stain keeps the grain, paint covers it.
@@ -78,21 +87,24 @@ function coatMat(col,way,film){
   if(!brushTex){let c=document.createElement('canvas');c.width=c.height=256;let x=c.getContext('2d'),r=n=>{let v=Math.sin(n*78.23)*43758.5453;return v-Math.floor(v)};x.fillStyle='#808080';x.fillRect(0,0,256,256);for(let i=0;i<620;i++){let y=r(i)*256,l=40+r(i+.3)*190,a=r(i+.6)*256,h=.6+r(i+.8)*1.5,g=x.createLinearGradient(a,0,a+l,0),q=r(i+.1)<.5?'255,255,255':'0,0,0';g.addColorStop(0,'rgba('+q+',0)');g.addColorStop(.5,'rgba('+q+',.22)');g.addColorStop(1,'rgba('+q+',0)');x.fillStyle=g;for(let d of [-256,0,256])x.setTransform(1,0,0,1,d,0),x.fillRect(a,y,l,h);x.setTransform(1,0,0,1,0,0)}
    brushTex=new T.CanvasTexture(c);brushTex.wrapS=brushTex.wrapT=T.RepeatWrapping;brushTex.repeat.set(1.6,1.6);brushTex.anisotropy=4}
   Object.assign(o,{bumpMap:brushTex,bumpScale:.55})}
- let m=new T.MeshStandardMaterial(o);materials.set(key,m);return m
+ if(way==='stain')surfaced(o,'wood',.86,1.2,1);else{let b=o.bumpMap;surfaced(o,'paint',[.9,1.5,.24][film],[.45,.7,.16][film],1);if(b&&o.normalMap){delete o.normalMap;Object.assign(o,{bumpMap:b,bumpScale:.8})}}
+ let m=madeOf(o);materials.set(key,m);return m
 }
 // which part of the piece a mesh belongs to; null = it always keeps its own colour
 const homeColor=id=>{let p=products[id];return (p.like!=null&&p.room===1?products[p.like]:p).color.toLowerCase()}
+// the box behind the front of a drawer (a round wooden knob is not part of it)
+const trayKey=(p,tex,col)=>tex==='plainwood'&&col!=='#8a5a38'&&p.startsWith('drawer:')?'tray:'+p.slice(7):null
 function partKey(id,{col,tex,part}){
  let own=col==='#010203'||col.toLowerCase()===homeColor(id),p=part||''
  if(products[id].make){ // drawn from the pattern book: every part carries its name
   if(p.startsWith('pull:')||tex==='metal'&&/^(drawer|handle)/.test(p))return 'handle'
   if(tex==='metal')return p?'metal':null
-  if(/^(door|drawer):/.test(p))return tex==='wood'?p:null
-  return tex==='knit'||tex==='glass'||tex==='stone'||tex==='ceramic'||!p?null:p
+  if(/^(door|drawer):/.test(p))return tex==='wood'?p:trayKey(p,tex,col)
+  return tex==='knit'||tex==='cane'||tex==='glass'||tex==='stone'||tex==='ceramic'||!p?null:p
  }
  if(p.startsWith('head:'))return own?'head':tex==='fabric'?'pad':null
  if(p.startsWith('pull:'))return 'handle'
- if(/^(door|drawer):/.test(p))return tex==='wood'?p:null
+ if(/^(door|drawer):/.test(p))return tex==='wood'?p:trayKey(p,tex,col)
  if(/^(leg|top|board|slat|frame|seat|rest)(:|$)/.test(p))return p
  if(p)return null
  if(tex==='fabric')return id<2?'cushion':null
@@ -112,9 +124,12 @@ function partSkin(v,m,key){
  return dark?isPaint(look)?skinMat(look,.45):mat(col,true,0):skinMat(look)
 }
 // woven, knitted and stone surfaces drawn once and shared
+// painted steel stays painted; brass, steel and copper reflect in their own colour, which is much lighter than the shade on a card
+const metalTone=c=>{let q=new T.Color(c),h=q.getHSL({});return h.l<.10?q.lerp(new T.Color('#5a5653'),.35):q.lerp(new T.Color('#fff4e2'),.10)}
 const surfaceMaps={}
 function surfaceMap(kind){
  if(!renderer||!['fabric','knit','stone'].includes(kind))return null
+ let w=kind==='fabric'?'cloth':kind;if(tx[w])return {map:tx[w],normalMap:tx[w+'-n'],aoMap:tx[w+'-m']}
  if(surfaceMaps[kind])return surfaceMaps[kind]
  let S=256,make=(f,color)=>{let c=document.createElement('canvas');c.width=c.height=S;let x=c.getContext('2d'),d=x.createImageData(S,S);for(let i=0;i<S*S;i++){let l=255*Math.max(0,Math.min(1,f(i%S,i/S|0)));d.data.set([l,l,l,255],i*4)}x.putImageData(d,0,0);let t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());if(color)t.colorSpace=T.SRGBColorSpace;return t}
  let r=(a,b)=>{let v=Math.sin(a*12.99+b*78.23)*43758.55;return v-Math.floor(v)},n=6.2832/S
@@ -125,52 +140,76 @@ function surfaceMap(kind){
  for(let t of [out.map,out.bump])t.repeat.set(...rep)
  return surfaceMaps[kind]=out
 }
+// cloth, leather and stone are laid on from three sides at their real size (pictures per metre), whatever the shape or stretch of the part
+const triK={fabric:3.33,knit:5,leather:4.2,stone:1}
+// A part that is stretched keeps its grain: the picture moves on by exactly as much as each face grows
+const trueGeo=new WeakMap()
+function trueUV(g,S){
+ if(S.every(n=>Math.abs(n-1)<.015)||!g.attributes.uv)return g
+ let own=trueGeo.get(g),k=S.map(n=>n.toFixed(3)).join();if(!own)trueGeo.set(g,own=new Map());if(own.has(k))return own.get(k);if(own.size>6)own.delete(own.keys().next().value)
+ let p=g.attributes.position,U=g.attributes.uv,n=p.count,I=g.index?.array,N=I?I.length:n,G=new Float32Array(n*7),out=new Float32Array(n*2),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Vector3(),r=new T.Vector3()
+ for(let t=0;t<N;t+=3){let [i,j,l]=I?[I[t],I[t+1],I[t+2]]:[t,t+1,t+2];a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,j).sub(a);c.fromBufferAttribute(p,l).sub(a);let nn=q.crossVectors(b,c).lengthSq();if(nn<1e-16)continue
+  // how fast u and v run along x, y and z on this triangle
+  let e=r.crossVectors(c,q).divideScalar(nn).toArray(),f=r.crossVectors(q,b).divideScalar(nn).toArray(),w=Math.sqrt(nn)
+  for(let h=0;h<2;h++){let o=h?U.getY(i):U.getX(i),d1=(h?U.getY(j):U.getX(j))-o,d2=(h?U.getY(l):U.getX(l))-o;for(let m of [i,j,l])for(let x=0;x<3;x++)G[m*7+h*3+x]+=(e[x]*d1+f[x]*d2)*w}
+  for(let m of [i,j,l])G[m*7+6]+=w}
+ for(let i=0;i<n;i++){let w=G[i*7+6]||1,P=[p.getX(i)*(S[0]-1),p.getY(i)*(S[1]-1),p.getZ(i)*(S[2]-1)];for(let h=0;h<2;h++){let o=h?U.getY(i):U.getX(i);for(let x=0;x<3;x++)o+=G[i*7+h*3+x]/w*P[x];out[i*2+h]=o}}
+ let copy=new T.BufferGeometry();for(let k in g.attributes)copy.setAttribute(k,g.attributes[k]);if(g.index)copy.setIndex(g.index);copy.setAttribute('uv',new T.BufferAttribute(out,2));own.set(k,copy);return copy
+}
 function partMat(col,tex,finish){
  if(tex==='wood'||tex==='plainwood')return mat(col,true,finish)
  let key='part.'+col+tex;if(materials.has(key))return materials.get(key)
- let o={color:col,side:T.DoubleSide,roughness:.8},s=surfaceMap(tex)
- if(s)Object.assign(o,{map:s.map,bumpMap:s.bump,bumpScale:tex==='knit'?2.2:tex==='fabric'?1.1:.2,roughness:tex==='stone'?.42:.96})
+ let o={color:col,side:T.DoubleSide,roughness:.8},s=surfaceMap(tex),tri=null
+ if(s&&!s.normalMap)Object.assign(o,{map:s.map,...(s.bump?{bumpMap:s.bump,bumpScale:tex==='knit'?2.2:tex==='fabric'?1.1:.2}:{}),roughness:tex==='stone'?.42:.96})
  if(tex==='metal')Object.assign(o,{metalness:.35,roughness:.32});if(tex==='ceramic')o.roughness=.3;if(tex==='glass')o.roughness=.08
  if(tex==='glassjar')Object.assign(o,{transparent:true,opacity:.75,roughness:.1});if(tex==='glow')Object.assign(o,{emissive:0xffc27a,emissiveIntensity:.9})
- let m=new T.MeshStandardMaterial(o);materials.set(key,m);return m
+ let as={fabric:['cloth',1,2.2,.5],knit:['knit',1,3.4,.4],cane:['cane',1,2.4,.8],stone:['stone',1,.35,1],metal:['metal',1,.5,1.1],plain:['paint',1.15,.5,.9],ceramic:['paint',.2,.08,1],leather:['leather',.92,1,1]}[tex]
+ if(as&&triK[tex]&&tx[as[0]+'-m'])tri=as;else if(as)surfaced(o,...as);else if(tx.wood&&/^glass/.test(tex))Object.assign(o,{envMap:shine(),envMapIntensity:1.1,roughness:.04})
+ if(tex==='metal'&&tx.wood)Object.assign(o,{metalness:1,color:metalTone(col)})
+ if(tri)Object.assign(o,{roughness:tri[1],envMap:shine(),envMapIntensity:tri[3]})
+ let m=madeOf(o,{kind:tex,fuzz:tex==='fabric'||tex==='knit',...(tri?{tri:[tri[0],triK[tex],tri[2]/txDeep[tri[0]]]}:{})});materials.set(key,m);return m
 }
 function furniture(v,all=false){
  if(isProp(v))return propUnit(v)
  if(isWindow(v))return dressUp(windowUnit(v),v,[1,1,1],all)
- if(isDecor(v))return dressUp(decorUnit(v),v,[1,1,1],all)
+ if(products[v.id].type==='wall')return dressUp(decorUnit(v),v,[1,1,1],all)
  let base=products[v.id],bed=bedOf[v.id],S=sizeOf(v),group=new T.Group()
  function add(to,{g,col,tex,part}){
- let key=partKey(v.id,{col,tex,part}),m=partSkin(v,{col,tex},key),mesh=new T.Mesh(m.panel?ppMesh(g):g,m);if(key)mesh.userData.look=key
+ let key=partKey(v.id,{col,tex,part}),m=partSkin(v,{col,tex},key),K=to.userData.stretch||S,mesh=new T.Mesh(m.panel?ppMesh(g,K):m.normalMap&&/wood|metal|cane/.test(tex)?trueUV(g,K):g,m);if(key)mesh.userData.look=key
  mesh.receiveShadow=true;mesh.castShadow=tex!=='glow';mesh.userData.product=v.id;mesh.userData.tex=tex;if(part)mesh.userData.part=part;to.add(mesh)}
- for(let m of meshes[base.name]){
+ for(let m of trimmed(v,fronted(v,faced(v,leafList(v))))){
+ if(m.tex==='none')continue
+ if(all&&m.part?.startsWith('deco:'))continue // what stands on it comes from the list of props
  if(bed&&(/^(frame|leg)$/.test(m.part)&&v.box||m.part?.startsWith('deco:')||m.part?.startsWith('soft:')&&v.foam===0&&!all))continue
  add(group,m)}
  if(bed){
  let un=new T.Matrix4().makeScale(1/S[0],1/S[1],1/S[2]),sub=M=>{let g=new T.Group();g.matrixAutoUpdate=false;g.matrix.copy(un).multiply(M);group.add(g);return g}
  if(v.box){let b=boxBase(v);b.matrixAutoUpdate=false;b.matrix.copy(un);group.add(b)}
  if(v.head<9){
- let tall=v.h/heads[v.head][1],h=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200).multiply(new T.Matrix4().makeScale(v.w/170,tall,1)));h.userData.head=true
+ let tall=v.h/heads[v.head][1],h=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200).multiply(new T.Matrix4().makeScale(v.w/170,tall,1)));h.userData.head=true;h.userData.stretch=[v.w/170,tall,1]
  for(let m of meshes.Heads)if(m.part==='head:'+v.head)add(h,m)
  // books and a lamp on the bookcase headboard
- if(v.head===3&&(all||v.id===7)){let q=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200).multiply(new T.Matrix4().makeScale(v.w/180,tall,1)).multiply(new T.Matrix4().makeTranslation(0,0,1.05)));q.userData.example=true;for(let m of meshes.Yume)if(m.part?.startsWith('deco:'))add(q,m)}
+ if(v.head===3&&!all&&v.id===7){let q=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200).multiply(new T.Matrix4().makeScale(v.w/180,tall,1)).multiply(new T.Matrix4().makeTranslation(0,0,1.05)));q.userData.example=true;for(let m of meshes.Yume)if(m.part?.startsWith('deco:'))add(q,m)}
  }
  }
  group.scale.set(...S);return dressUp(group,v,S,all)
 }
 function lights(scene,inside){
- let key=new T.DirectionalLight(0xffedd2,inside?2.65:2)
+ let env=shine(),key=new T.DirectionalLight(env?inside?0xffffff:0xfff9f0:0xffedd2,env?inside?1.62:1.6:inside?2.65:2)
  key.position.set(-5,inside?3.65:8,inside?.9:4)
  key.castShadow=true;Object.assign(key.shadow.camera,{left:-4.7,right:4.7,top:4.7,bottom:-4.7,near:.15,far:18});key.shadow.camera.updateProjectionMatrix()
- key.shadow.mapSize.set(inside?2048:1024,inside?2048:1024);key.shadow.bias=-.00035;key.shadow.normalBias=.008;key.shadow.radius=3
- scene.add(key,new T.HemisphereLight(0xfffaf2,0xe3cbb1,inside?1.32:1.85))
- let fill=new T.DirectionalLight(0xf5f8ff,.64);fill.position.set(4,3,6);scene.add(fill)
+ key.shadow.mapSize.set(gfx.shadow,gfx.shadow);key.shadow.bias=-.00035;key.shadow.normalBias=.008;key.shadow.radius=inside?4.2:3.4 // how large the light is
+ scene.userData.envFill=inside?.86:.57;if(inside)scene.userData.aoGain=.62;scene.environment=env;scene.add(key)
+ if(!env)scene.add(new T.HemisphereLight(0xfffaf2,0xe3cbb1,inside?1.32:1.85))
+ let fill=new T.DirectionalLight(0xf5f8ff,env?inside?.92:.80:.64);fill.position.set(4,3,6);scene.add(fill)
  return key
 }
 function render3(canvas,scene,cam,w,h){
  if(!renderer){software(canvas,scene,cam,w,h);if(scene.userData.picked&&!scene.userData.renderPhoto)glowPicked(canvas,scene,cam,canvas.width,canvas.height);return}
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  if(renderer.domElement.width!==w||renderer.domElement.height!==h)renderer.setSize(w,h,false)
- gardenFrame(scene,cam,w,h);sunFrame(scene);renderer.render(scene,cam);sunU.sunOn.value=0
+ gfxWatch();gardenFrame(scene,cam,w,h);sunFrame(scene);if(surround(scene,cam,w,h)){let bg=scene.background,ac=renderer.autoClear;scene.background=null;renderer.autoClear=false;renderer.render(scene,cam);renderer.autoClear=ac;scene.background=bg}else renderer.render(scene,cam);sunU.sunOn.value=0
+ if(gfx.ao&&!scene.userData.noContact)contact(scene,cam,w,h)
  let ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);ctx.drawImage(renderer.domElement,0,0)
  if(scene.userData.picked&&!scene.userData.renderPhoto)glowPicked(canvas,scene,cam,w,h)
 }
@@ -254,10 +293,23 @@ function software(canvas,scene,cam,w,h){
  ctx.putImageData(frame,0,0)
 }
 function thumb(v){return '<wood-object data-spec="'+esc(JSON.stringify({...v,qty:1}))+'"></wood-object>'}
+// ---- what has to be here before something can be drawn. A page only waits for its own pieces; the rest follows while it is looked at
+const everything={done:false,tx:false}
+const modelNames=()=>['Props','Heads',...goods.filter(p=>!['window','wall','door'].includes(p.type)&&!p.make&&p.like==null).map(p=>p.name)]
+const assetsOf=v=>{let p=products[v.id];if(p.prop)return p.cool||p.stairs||p.kit?[]:['Props'];if(p.make||['window','wall','door'].includes(p.type))return [];let n=(p.like!=null?products[p.like]:p).name;return isBed(v)?[n,'Heads','Yume']:[n]}
+const withPanel=s=>/"panel":"/.test(s)
+const here=v=>everything.tx&&(everything.done||assetsOf(v).every(n=>Object.hasOwn(meshes,n)))&&(!!ppAtlas.naturalWidth||!withPanel(JSON.stringify(v)))
+const bring=(v,...more)=>Promise.all([txReady,withPanel(JSON.stringify(v))&&ppReady(),...assetsOf(v).concat(more).map(asset)]).then(()=>{everything.tx=true})
+let bringing
+function bringAll(){
+ let kept='';try{kept=Object.values(localStorage).join()}catch{}
+ let book=ppReady() // the pages of the panel book are only waited for when a room uses one
+ return bringing??=Promise.all([(user||withPanel(kept))&&book,txReady,timberReady(),loadResident(),...modelNames().map(asset)]).then(()=>{everything.tx=everything.done=true},e=>{bringing=null;throw e})
+}
 // pictures are drawn just before they come into view, a few per frame, and only the latest ones keep their pixels
 const drawnModels=new Set(),waiting=[],keepModels=matchMedia('(max-width:760px)').matches?36:70
 function drawWaiting(){
- let t=performance.now();while(waiting.length&&performance.now()-t<9){let el=waiting.shift();el.queued=false;if(el.seen&&el.isConnected)el.show(.56)}
+ let t=performance.now(),n=3;while(n--&&waiting.length&&performance.now()-t<9){let el=waiting.shift();el.queued=false;if(el.seen&&el.isConnected)el.show(.56)}
  for(let el of drawnModels){if(drawnModels.size<=keepModels)break;if(!el.seen){drawnModels.delete(el);el.c.width=18;el.c.height=13}}
  if(waiting.length)requestAnimationFrame(drawWaiting)
 }
@@ -275,6 +327,8 @@ customElements.define('wood-object',class extends HTMLElement{
  this.onpointermove=e=>{if(e.pointerType==='mouse'){let rect=this.getBoundingClientRect();this.show(.56+2*(.5-(e.clientX-rect.left)/rect.width))}}
  this.onpointerleave=()=>this.show(.56)
  }
- show(a,dressed){if(this.isConnected){model(this.item,this.c,a,.38,1,true,dressed);drawnModels.delete(this);drawnModels.add(this)}}
+ show(a,dressed){if(this.isConnected){
+ if(!here(this.item)){if(!this.wait){this.wait=true;bring(this.item).then(()=>{this.wait=false;if(this.seen&&this.isConnected&&!this.queued){this.queued=true;waiting.push(this);if(waiting.length===1)requestAnimationFrame(drawWaiting)}},()=>{this.wait=false})}return}
+model(this.item,this.c,a,.38,1,true,dressed);drawnModels.delete(this);drawnModels.add(this)}}
  disconnectedCallback(){observeModels.unobserve(this);drawnModels.delete(this)}
 })

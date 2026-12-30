@@ -73,7 +73,13 @@ vec3 sunlight(vec3 n){
  return total;
 }
 `
+ // The showroom picture gives the soft light (envFill, the same for everything in a scene) and the reflections (envMapIntensity,
+ // each surface for itself). In rooms it is a little darker near the floor and in the corners, where less of the room is seen
+ let soft=T.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );','iblIrradiance+=mix(getIBLIrradiance(geometryNormal)/max(envMapIntensity,.0001),vec3(PI*1.02),envEven)*envFill;')
  function sunny(shader){
+  Object.assign(shader.uniforms,envU)
+  if(this.isMeshBasicMaterial)shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>','') // painted pictures are shown as they are
+  else shader.fragmentShader='uniform float envFill;const float envEven='+(this.userData.room?'.82':'.34')+';\n'+shader.fragmentShader.replace('#include <lights_fragment_maps>',soft)
   if(this.userData.noSun||this.isMeshBasicMaterial&&!this.map)return
   Object.assign(shader.uniforms,sunU)
   shader.vertexShader='varying vec3 vSunW;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvec4 sunP=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nsunP=instanceMatrix*sunP;\n#endif\nvSunW=(modelMatrix*sunP).xyz;')
@@ -88,22 +94,44 @@ outgoingLight=diffuseColor.rgb*(room*mix(1.,sunAmb,step(.5,sunOn))*nearShade(sun
   let lit=this.isMeshBasicMaterial
   // baked surfaces already hold dim room light in their colour, so sunlight on them needs a stronger gain
   let add=lit?'vec3 sunN=normalize(cross(dFdx(vSunW),dFdy(vSunW)));outgoingLight=outgoingLight*mix(1.,sunAmb,step(.5,sunOn))*nearShade(sunN)+(diffuseColor.rgb*'+(this.userData.lawn?'vec3(1.25,1.15,1.2)':'2.7')+'+.02)*sunlight(sunN)+(diffuseColor.rgb*1.5+.012)*lampLight(sunN);'
-   :'vec3 sunN=inverseTransformDirection(normal,viewMatrix);outgoingLight=outgoingLight*mix(1.,sunAmb,step(.5,sunOn))*nearShade(sunN)+diffuseColor.rgb*(.62*sunlight(sunN)+.34*lampLight(sunN));'
-  shader.fragmentShader=head+shader.fragmentShader.replace('#include <opaque_fragment>',add+'\n#include <opaque_fragment>')
+   :'vec3 sunN=inverseTransformDirection(normal,viewMatrix);outgoingLight=outgoingLight*mix(1.,sunAmb,step(.5,sunOn))*nearShade(sunN)+diffuseColor.rgb*(.62*sunlight(sunN)+'+(this.userData.room?'.80':'.34')+'*lampLight(sunN));'
+  if(this.userData.fuzz)add+='outgoingLight+=diffuseColor.rgb*outgoingLight*1.1*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.5);' // the nap of cloth catches light at the edges
+  if(this.userData.fibre){ // close up: pores and fibres finer than the 2K picture can hold
+   shader.uniforms.fibreMap={value:tx.fibre};let at=(this.map&&!this.userData.pores?'vMapUv':'vNormalMapUv')+'*8.33'
+   shader.fragmentShader='uniform sampler2D fibreMap;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nvec3 fib=texture2D(fibreMap,'+at+').rgb;diffuseColor.rgb*=mix(1.,fib.b*2.,'+(this.userData.pores?'.55':'.95')+');')
+    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+tbn*vec3((fib.xy-.502)*vec2(2.,-2.)*normalScale.x*.8,0.));')}
+  if(this.userData.tri){let [n,k,deep]=this.userData.tri
+   Object.assign(shader.uniforms,{triC:{value:tx[n]},triN:{value:tx[n+'-n']},triM:{value:tx[n+'-m']},triK:{value:k},triD:{value:deep}})
+   shader.vertexShader='varying vec3 vTriP,vTriN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvec3 triS=vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vTriP=position*triS;vTriN=normal/triS;')
+   shader.fragmentShader='varying vec3 vTriP,vTriN;uniform sampler2D triC,triN,triM;uniform float triK,triD;uniform highp mat3 normalMatrix;\n'+shader.fragmentShader
+    .replace('#include <map_fragment>',`vec3 tw=pow(abs(normalize(vTriN)),vec3(7.));tw/=tw.x+tw.y+tw.z;vec2 tx1=vTriP.zy*triK,ty1=vTriP.xz*triK,tz1=vTriP.xy*triK;diffuseColor.rgb*=texture2D(triC,tx1).rgb*tw.x+texture2D(triC,ty1).rgb*tw.y+texture2D(triC,tz1).rgb*tw.z;vec3 triMask=texture2D(triM,tx1).rgb*tw.x+texture2D(triM,ty1).rgb*tw.y+texture2D(triM,tz1).rgb*tw.z;`)
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=roughness*triMask.g;')
+    .replace('#include <normal_fragment_maps>','vec2 na=(texture2D(triN,tx1).xy-.502)*vec2(2.,-2.)*tw.x,nb=(texture2D(triN,ty1).xy-.502)*vec2(2.,-2.)*tw.y,nc=(texture2D(triN,tz1).xy-.502)*vec2(2.,-2.)*tw.z;normal=normalize(normal+normalMatrix*vec3(nb.x+nc.x,na.y+nc.y,na.x+nb.y)*triD);')
+    .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=triMask.r;reflectedLight.indirectSpecular*=triMask.r;')}
+  if(this.userData.glass)add+='float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);diffuseColor.a=mix(diffuseColor.a,1.,clamp(rim*.75+dot(totalSpecular,vec3(.3)),0.,.85));'
+  if(this.userData.room){let R=this.userData.room;Object.assign(shader.uniforms,{roomBox:R.box,roomFloor:R.floor,roomSeat:R.seat})
+   // corners get less light, the lower part of a wall gets some colour back from the floor, plaster is never perfectly even
+   add+='vec3 inR=(roomSeat*vec4(vSunW,1.)).xyz,inN=mat3(roomSeat)*sunN;'+(this.userData.plaster?'float even=.985+.03*(.65*plasterNoise(inR*1.7)+.35*plasterNoise(inR*6.3));outgoingLight*=even;':'')+'outgoingLight*=roomShade(inR,inN);if(abs(inN.y)<.5)outgoingLight+=diffuseColor.rgb*roomFloor*.17*exp(-max(0.,inR.y)*1.5);'}
+  if(this.userData.pores)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=clamp(1.27-.52*texture2D(roughnessMap,vRoughnessMapUv).g,.6,1.15);')
+  shader.fragmentShader=head+(this.userData.room?`uniform vec3 roomBox,roomFloor;uniform mat4 roomSeat;
+float roomShade(vec3 p,vec3 n){vec3 d=max(vec3(0.),vec3(roomBox.x-abs(p.x),p.y,roomBox.y-abs(p.z)));vec3 k=exp(-d*vec3(2.3,2.9,2.3))*vec3(.17,.20,.17)*(1.-abs(n));float up=n.y>.5?0.:.10*exp(-max(0.,roomBox.z-p.y)*2.6);return (1.-k.x)*(1.-k.y)*(1.-k.z)*(1.-up);}
+float plasterHash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+float plasterNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(plasterHash(i),plasterHash(i+vec3(1,0,0)),f.x),mix(plasterHash(i+vec3(0,1,0)),plasterHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(plasterHash(i+vec3(0,0,1)),plasterHash(i+vec3(1,0,1)),f.x),mix(plasterHash(i+vec3(0,1,1)),plasterHash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`:'')+shader.fragmentShader.replace('#include <opaque_fragment>',add+'\n#include <opaque_fragment>')
  }
  for(let M of [T.MeshStandardMaterial,T.MeshBasicMaterial]){
   M.prototype.onBeforeCompile=sunny
-  M.prototype.customProgramCacheKey=function(){return this.userData.noSun||this.isMeshBasicMaterial&&!this.map?'plain':this.userData.cloth?this.userData.wall?'wall':'cloth':this.userData.lawn?'lawn':'sun'}
+  M.prototype.customProgramCacheKey=function(){return this.userData.noSun||this.isMeshBasicMaterial&&!this.map?'plain':this.userData.cloth?this.userData.wall?'wall':'cloth':(this.userData.lawn?'lawn':this.userData.fuzz?'fuzz':this.userData.pores?'pores':'sun')+(this.userData.fibre?'-fibre'+(this.map?'m':''):'')+(this.userData.glass?'-glass':'')+(this.userData.tri?'-tri':'')+(this.userData.room?this.userData.plaster?'-plaster':'-room':'')}
  }
 }
 let sunTarget,sunCam,sunDepth
 // called before every render: hands the room's windows to the shaders and redraws the sun's depth map
 function sunFrame(scene){
- let s=scene.userData.sun,fx=scene.userData.fx;sunU.sunOn.value=s?1:0
+ let s=scene.userData.sun,fx=scene.userData.fx;sunU.sunOn.value=s?1:0;envU.envFill.value=(scene.userData.envFill??.7)*(1-.52*(scene.userData.dim||0));envU.shadeFit.value.set(...(scene.userData.shadeFit||[1,1]))
  let fill=(U,occ,lamps)=>{U.occN.value=Math.min(MAXO,occ.length);U.lampN.value=Math.min(MAXL,lamps.length);U.lampGain.value=fx?fx.gain:1
-  occ.slice(0,MAXO).forEach((o,i)=>{U.occA.value[i].set(o.x,o.y,o.z,o.reach);U.occB.value[i].set(o.hx,o.hy,o.hz,o.dark);U.occC.value[i].set(Math.cos(o.a),Math.sin(o.a),o.round?1:0)})
+  occ.slice(0,MAXO).forEach((o,i)=>{U.occA.value[i].set(o.x,o.y,o.z,o.reach);U.occB.value[i].set(o.hx,o.hy,o.hz,o.dark*(shine()?gfx.ao?.38:.75:1));U.occC.value[i].set(Math.cos(o.a),Math.sin(o.a),o.round?1:0)})
   lamps.slice(0,MAXL).forEach((l,i)=>{U.lampP.value[i].set(l.x,l.y,l.z,l.power);let h=l.host;U.lampH.value[i].set(h?h.x:0,h?h.z:0,h?h.hx:0,h?h.hz:0);U.lampR.value[i].set(h?Math.cos(h.a):1,h?Math.sin(h.a):0,h?h.top:0)})}
- fill(sunU,fx?fx.occ:[],fx?fx.lamps:[]);fill(clothU,fx?.clothOcc||[],fx?.clothLamps||[]);fill(wallU,fx?.wallOcc||[],fx?.wallLamps||[])
+ let extra=scene.userData.fxMore?.();fill(sunU,[...fx?fx.occ:[],...extra?.occ||[]],[...fx?fx.lamps:[],...extra?.lamps||[]]);fill(clothU,fx?.clothOcc||[],fx?.clothLamps||[]);fill(wallU,fx?.wallOcc||[],fx?.wallLamps||[])
  if(!s)return
  let list=s.windows().filter(w=>w.open>.001).slice(0,MAXW),all=s.windows()
  let area=list.reduce((n,w)=>n+w.hw*w.hh*4*w.open,0)
@@ -118,9 +146,9 @@ function sunFrame(scene){
   sunCam=new T.OrthographicCamera(-1,1,1,-1,.1,30);sunCam.layers.set(5)
   sunDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
  }
- let r=Math.hypot(s.W,s.D,3)/2+.2
+ let [cx,cz,r]=s.reach||[0,0,Math.hypot(s.W,s.D,3)/2+.2]
  Object.assign(sunCam,{left:-r,right:r,top:r,bottom:-r,near:.1,far:r*2+2});sunCam.updateProjectionMatrix()
- sunCam.position.set(0,1.4,0).addScaledVector(sunDir,-(r+1));sunCam.lookAt(0,1.4,0);sunCam.updateMatrixWorld()
+ sunCam.position.set(cx,1.4,cz).addScaledVector(sunDir,-(r+1));sunCam.lookAt(cx,1.4,cz);sunCam.updateMatrixWorld()
  sunU.sunMat.value.multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse)
  let keep=[renderer.getRenderTarget(),renderer.getClearColor(new T.Color()),renderer.getClearAlpha(),renderer.shadowMap.autoUpdate,scene.background,scene.overrideMaterial]
  scene.background=null;scene.overrideMaterial=sunDepth;renderer.shadowMap.autoUpdate=false;sunU.sunOn.value=0
@@ -164,7 +192,7 @@ function windowUnit(v){
  function hub(x,y,z){let g=new T.Group();g.position.set(x,y,z);group.add(g);return g}
  let st=styleBits(v),iw=W-2*F,full=H-2*F,kind=styleOf(v),front=D/2,t=Math.min(.032,D*.3),topH=st.top?full*st.top:0,ih=full-topH,mid=F+ih/2
  // view, frame, sill
- let view=new T.Mesh(viewPlane,outside());view.scale.set(iw+.02,full+.02,1);view.position.set(0,H/2,-D/2+.006);view.userData.view=true;view.userData.product=v.id;group.add(view)
+ let view=new T.Mesh(viewPlane,outside());view.scale.set(iw+.02,full+.02,1);view.position.set(0,H/2,-D/2+.006);view.userData.view=view.userData.scenery=true;view.userData.product=v.id;group.add(view)
  for(let s of [-1,1])put(group,F,H,D,s*(W-F)/2,H/2,0)
  put(group,iw,F,D,0,H-F/2,0);put(group,iw,F,D,0,F/2,0);put(group,W+.09,.03,D+.07,0,-.012,.035,edge)
  let glassIn=(p,x,y,w,h)=>{let q=new T.Mesh(viewPlane,pane());q.scale.set(w,h,1);q.position.set(x,y,0);q.userData.view=true;q.userData.product=v.id;q.renderOrder=3;p.add(q)}

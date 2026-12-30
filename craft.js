@@ -7,7 +7,7 @@ class Maker{
  // raw triangles for one part
  put(part,tex,col,P,N,U,I){let k=[part||'',tex,col].join('|'),s=this.sets.get(k);if(!s)this.sets.set(k,s={part,tex,col,P:[],N:[],U:[],I:[]});let o=s.P.length/3;for(let x of P)s.P.push(x);for(let x of N)s.N.push(x);for(let x of U)s.U.push(x);if(I)for(let i of I)s.I.push(i+o);else for(let i=0;i<P.length/3;i++)s.I.push(i+o)}
  // chamfered bars [x,y,z centre,w,h,d,chamfer]
- bar(part,list,tex='wood',col=this.col){let g=bars(list),a=g.attributes;this.put(part,tex,col,a.position.array,a.normal.array,a.uv.array)}
+ bar(part,list,tex='wood',col=this.col){let g=bars(list),a=g.attributes;if(tex==='wood'){let u=a.uv.array,k=this.seed++;for(let i=0;i<u.length;i+=2){u[i]+=k*.73;u[i+1]+=k*.62}}this.put(part,tex,col,a.position.array,a.normal.array,a.uv.array)}
  // the same by its limits
  box(part,x0,x1,y0,y1,z0,z1,c=.004,tex,col){this.bar(part,[[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0,c]],tex,col)}
  // turned part: [radius,height] from the bottom up
@@ -34,6 +34,13 @@ class Maker{
   for(let [i,s] of [[0,-1],[V.length-1,1]]){let t=(V[1]||V[0]).clone().sub(V[0]);if(s>0)t=V[i].clone().sub(V[i-1]);t.normalize().multiplyScalar(s);let o=P.length/3;P.push(...V[i].toArray());N.push(...t.toArray());U.push(0,0);for(let j=0;j<=n;j++){let k=(i*(n+1)+j)*3;P.push(P[k],P[k+1],P[k+2]);N.push(...t.toArray());U.push(0,0)}for(let j=0;j<n;j++)I.push(...s>0?[o,o+1+j,o+2+j]:[o,o+2+j,o+1+j])}
   this.put(part,tex,col,P,N,U,I)
  }
+ // an upright board of any convex outline [[x,y]...], counterclockwise from the front, between two depths. along: the way the grain runs
+ plate(part,o,z0,z1,tex='wood',col=this.col,along=[0,1]){
+  let P=[],N=[],U=[],I=[],n=o.length,k=tex==='wood'?this.seed++:0,uv=(x,y)=>[x*along[0]+y*along[1]+k*.73,(x*along[1]-y*along[0])*2+k*.62]
+  for(let [z,s] of [[z1,1],[z0,-1]]){let c=P.length/3;for(let [x,y] of o){P.push(x,y,z);N.push(0,0,s);U.push(...uv(x,y))}for(let i=1;i<n-1;i++)I.push(...s>0?[c,c+i,c+i+1]:[c,c+i+1,c+i])}
+  for(let i=0;i<n;i++){let a=o[i],b=o[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-5)continue;let nx=(b[1]-a[1])/l,ny=-(b[0]-a[0])/l,c=P.length/3;for(let [q,z,t] of [[a,z0,0],[b,z0,l],[b,z1,l],[a,z1,0]]){P.push(q[0],q[1],z);N.push(nx,ny,0);U.push(t+k*.73,z*2+k*.62)}I.push(c,c+1,c+2,c,c+2,c+3)}
+  this.put(part,tex,col,P,N,U,I)
+ }
  // flat board of any outline [[x,z]...], edges eased by e; under pulls the lower edge in
  slab(part,o,y0,y1,e=.006,under=0,tex='wood',col=this.col){
   let n=o.length,P=[],N=[],U=[],I=[],cx=o.reduce((a,p)=>a+p[0],0)/n,cz=o.reduce((a,p)=>a+p[1],0)/n
@@ -51,7 +58,7 @@ class Maker{
   for(let k=0;k<3;k++)for(let s of [-1,1]){let a=(k+1)%3,b=(k+2)%3,A=marks(a),B=marks(b),o=P.length/3
    for(let v of B)for(let u of A){let q=[0,0,0];q[k]=s*h[k];q[a]=u;q[b]=v;let inn=q.map((x,j)=>Math.max(-(h[j]-r),Math.min(h[j]-r,x))),d=q.map((x,j)=>x-inn[j]),l=Math.hypot(...d)||1;d=d.map(x=>x/l)
     let f=(1-Math.abs(u/h[a])**2.6)*(1-Math.abs(v/h[b])**2.6),sw=puff*Math.max(0,f)**.8,p=inn.map((x,j)=>x+d[j]*(r+sw)),m=d.slice();m[a]+=puff*2.2*Math.sign(u)*Math.abs(u/h[a])**1.6/h[a]*.5;m[b]+=puff*2.2*Math.sign(v)*Math.abs(v/h[b])**1.6/h[b]*.5;l=Math.hypot(...m);m=m.map(x=>x/l)
-    p=p.map((x,j)=>x+c[j]);if(lean){p=lean(p);m=lean(m,true)}P.push(...p);N.push(...m);U.push(q[a]+c[a],q[b]+c[b])}
+    p=p.map((x,j)=>x+c[j]);if(lean){p=lean(p);m=lean(m,true)}P.push(...p);N.push(...m);U.push(q[a]+c[a],(q[b]+c[b])*2)}
    let n=A.length;for(let j=0;j<B.length-1;j++)for(let i=0;i<n-1;i++){let e=o+j*n+i;I.push(...s>0?[e,e+1,e+n,e+1,e+n+1,e+n]:[e,e+n,e+1,e+1,e+n,e+n+1])}}
   this.put(part,tex,col,P,N,U,I)
  }
@@ -86,7 +93,7 @@ function craftFace(m,part,x0,x1,y0,y1,z,style,t=.02){
  else if(style==='groove'){let n=Math.max(2,Math.round(w/.11)),e=w/n;for(let i=0;i<n;i++)list.push([x0+e*(i+.5),(y0+y1)/2,z-t/2,e-.003,h,t,.004])}
  else if(style==='line'){let n=Math.max(1,Math.round(h/.13)),e=h/n;for(let i=0;i<n;i++)list.push([(x0+x1)/2,y0+e*(i+.5),z-t/2,w,e-.003,t,.004])}
  else if(style==='glass'||style==='grid'){list=rim();if(style==='grid'){let c=w>.42?2:1,q=Math.max(2,Math.round(h/.34));for(let i=1;i<=(c>1?1:0);i++)list.push([(x0+x1)/2,(y0+y1)/2,z-t/2,.014,h-2*r,.012,.002]);for(let i=1;i<q;i++)list.push([(x0+x1)/2,y0+r+(h-2*r)*i/q,z-t/2,w-2*r,.014,.012,.002])}m.bar(part,[[(x0+x1)/2,(y0+y1)/2,z-t/2,w-2*r,h-2*r,.003,0]],'glass','#b9cdd0')}
- else if(style==='cane'){list=rim();m.bar(part,[[(x0+x1)/2,(y0+y1)/2,z-t+.005,w-2*r,h-2*r,.003,0]],'knit','#d9bd8b')}
+ else if(style==='cane'){list=rim();m.bar(part,[[(x0+x1)/2,(y0+y1)/2,z-t+.005,w-2*r,h-2*r,.003,0]],'cane','#d9bd8b')}
  else list=[[(x0+x1)/2,(y0+y1)/2,z-t/2,w,h,t,.003]]
  m.bar(part,list)
 }
@@ -124,7 +131,67 @@ function craftLegs(m,kind,w,d,y1,{r=.022,inset=.05,part='leg',spread=.035,xs=[-1
  else if(kind==='plinth')m.box('plinth',-w/2+.03,w/2-.03,0,y1,-d/2+.02,d/2-.045,.002,'plain',craftDark)
  else if(kind==='base')m.box('frame',-w/2,w/2,0,y1,-d/2,d/2-.002,.006)
 }
+const slopePitch=[35,30,40]
+// Under the stairs a space can be a slope, a slope with a square part, a full triangle, square, or go down in steps.
+// v.sl={f form, a angle in degrees, s 0 tall on the right / 1 on the left}; older pieces keep theirs in opt
+const slopeForms=[['slope','ลาดเอียง','M3 20V13L20 4v16z'],['cut','เหลี่ยม + ลาด','M3 20v-4L11 5h9v15z'],['tri','มุมสามเหลี่ยม','M3 20 20 4v16z'],['box','เหลี่ยม','M4 5h16v15H4z'],['step','ขั้นบันได','M3 20v-5h6v-5h6V4h5v16z']]
+// a triangle is closed at its sharp corner: where the first section begins, from the middle
+const slopeStart=(q,w,h,bh)=>{if(q.f!=='tri')return -w/2;let {lean,run}=slopeTop(q,w,h,bh);return Math.min(-w/2+w*.35,Math.max(-w/2,run-w/2-(h-.024*Math.hypot(1,lean)-bh-.13)/lean))}
+// the description of a piece with the parts the customer has changed: mk={g columns and rows, bh height of the base}
+const makeOf=v=>{let m=products[v.id].make,k=v.mk;return m&&k?{...(k.l&&legField[m.f]?legsIn(m,k.l):m),...(k.g?m.f==='slope'?{cols:k.g}:{grid:k.g}:{}),...(k.bh?{bh:k.bh}:{})}:m}
+const slopeOf=v=>{let o=v.opt||0,d=products[v.id].sl||{f:'slope',a:slopePitch[o>>1]??35,s:o&1};return v.sl?{...d,...v.sl}:d}
+// the angle it really has: a triangle always runs from corner to corner
+const slopeAngle=v=>{let q=slopeOf(v);return q.f==='tri'?Math.round(Math.atan((v.h-3)/v.w)*180/Math.PI):q.f==='box'?0:q.a}
+// height of the top, x measured from the low end, in metres
+function slopeTop(q,w,h,bh=.06){let run=q.f==='cut'?w*.6:w,lean=q.f==='box'?0:q.f==='tri'?(h-.03)/w:Math.min(Math.tan(q.a*Math.PI/180),(h-bh-.10)/run);return {run,lean,Y:x=>x>=run?h:h-(run-x)*lean}}
 const craftFold={
+ // Furniture under stairs: the top follows the slope of the steps. cols, from the low side to the high one, 'w:kind': D door, P tall pull-out,
+ // R3 three drawers, o open shelves, S sloping shelves for shoes, W pigeonholes for bottles, K desk, B bench, N empty place, H den with a cushion
+ slope(m,{w,d,h,cols,front='flat',pull='slot',bh=.06,t=.02,sl={f:'slope',a:35,s:0},pad='#d8cdbd',back=true}){
+  let form=sl.f,W=w/2,z0=-d/2,z1=d/2-t,{lean,run,Y:low}=slopeTop(sl,w,h,bh),xb=run-W,Y0=x=>low(x+W),tt=.024*Math.hypot(1,form==='step'?0:lean),y0=bh,list=cols.split('|').map(c=>{let [a,b]=c.includes(':')?c.split(':'):[1,c];return {w:+a,k:b[0],n:+b.slice(1)||0}}),sum=list.reduce((a,c)=>a+c.w,0),start=slopeStart(sl,w,h,bh,t),X=start+t/2,iw=W-t/2-X,z=z1+t,way=[1/Math.hypot(1,lean),lean/Math.hypot(1,lean)]
+  let free=k=>'NLK'.includes(k),last=list.length-1
+  // steps: every section is level, as high as its low side allows
+  let edge=[X];for(let c of list)edge.push(edge.at(-1)+iw*c.w/sum);let shift=form==='step'?W-edge[last]-t/2:0,steps=list.map((c,i)=>Math.max(bh+.18,Math.min(h,h-(edge[last]-edge[i])*lean))),Y=Y0
+  // the line under the top between two places, from right to left; hi: not above this height; off: distance below the top
+  let under=(p,q,hi,off)=>{let f=x=>Y(x)-off,xs=[p];if(xb>p+.004&&xb<q-.004)xs.push(xb);xs.push(q);let out=[];xs.forEach((x,i)=>{out.push([x,Math.min(hi,f(x))]);let n=xs[i+1];if(n!=null){let a=f(x)-hi,b=f(n)-hi;if(a*b<-1e-9)out.push([x+(n-x)*a/(a-b),hi])}});return out.reverse()}
+  let band=(part,p,q,off,high,a,b)=>{let l=under(p,q,9,off).reverse();for(let i=1;i<l.length;i++){let [x0,h0]=l[i-1],[x1,h1]=l[i],e=high*Math.hypot(1,(h1-h0)/(x1-x0));m.plate(part,[[x0,h0-e],[x1,h1-e],[x1,h1],[x0,h0]],a,b,'wood',m.col,Math.abs(h1-h0)>.002?way:[1,0])}}
+  if(form==='step')list.forEach((c,i)=>{let a=i?edge[i]-t/2:-W,b=i<last?edge[i+1]-t/2:W;m.box('top',a,b,steps[i]-.024,steps[i],z0,z1+t,.002)})
+  else{band('top',-W,W,0,.024,z0,z1+t)}
+  let up=(x,part='frame',top=Y(x-t/2))=>m.box(part,x-t/2,x+t/2,0,top-tt,z0,z1,.001);up(start+t/2,'frame',form==='step'?steps[0]:Y(start+.001));up(W-t/2,'frame',h)
+  if(start>-W+.02)m.plate('frame',[[-W+.004,.001],[start,.001],[start,Y(start)-tt],[-W+.004,Math.max(.003,Y(-W+.004)-tt)]],z1,z,'wood',m.col,way) // the sharp corner is closed
+  // one front with the slope on top, in the manner of the design
+  let face=(part,a,b,lo,hi,style)=>{a+=.0025;b-=.0025;lo+=.0025;let T=x=>Math.min(hi,Y(x)-tt-.003),cap=(p,q,l=lo,th=[z1,z],e=0)=>m.plate(part,[[p,l],[q,l],...under(p,q,hi-e,tt+.003+e)],...th)
+   if(style==='groove'||style==='flute'){let n=Math.max(2,Math.round((b-a)/(style==='groove'?.11:.034))),e=(b-a)/n;cap(a,b,lo,[z1,z1+.006],.004);for(let i=0;i<n;i++)cap(a+e*i+.0014,a+e*(i+1)-.0014,lo,[z1+.004,z])}
+   else if(style==='frame'&&b-a>.2&&T(a)-lo>.16){let r=Math.min(.055,(b-a)*.18);cap(a+.004,b-.004,lo+.004,[z1,z1+.009],.004);cap(a,a+r);cap(b-r,b);m.box(part,a+r,b-r,lo,lo+r,z1,z,.002);if(Y(a+r)-tt-.003>=hi)m.box(part,a+r,b-r,hi-r,hi,z1,z,.002);else band(part,a+r,b-r,tt+.003,r,z1,z)}
+   else cap(a,b);return T}
+  list.forEach((c,i)=>{
+   let a=X,b=X+iw*c.w/sum;X=b;Y=form==='step'?()=>steps[i]:Y0;let l=i?a:start,r=i<last?b:W,ya=Y(a+t/2)-tt,yb=Y(b-t/2)-tt,k=c.k,A=a+t/2,B=b-t/2,cw=B-A,cx=(A+B)/2,xAt=y=>form==='box'||form==='step'?(y<=Y(0)-tt+.001?-9:9):y>h-tt?9:xb-(h-tt-y)/lean // where the slope comes down to a height
+   if(i<last)up(b,/[oSWNHKB]/.test(k+list[i+1].k)||form==='step'?'frame':'inner',form==='step'?steps[i+1]:Y(b-t/2))
+   if(!free(k))m.box('frame',A,B,y0,y0+t,z0,z1,.001)
+   if(!free(k)&&bh>.02)m.box('plinth',l+.001,r-.001,0,y0,z1-.05,z1-.034,.001,'plain',craftDark)
+   if(back&&k!=='L'){let o=/[oSWHKB]/.test(k);m.plate(o?'slat':'inner',[[A,free(k)?0:y0],[B,free(k)?0:y0],...under(A,B,9,tt)],z0,z0+.008,o?'wood':'plainwood',o?m.col:craftInside)}
+   let fa=i?a:start,fb=i<last?b:W,bay=(p,q,lo,hi,deep=d-.05)=>{if(q-p>.1&&hi-lo>.08)m.zones.push(['f',p+.006,q-.006,lo+.002,hi-.012,z1-.012,'bay',Math.min(.6,deep)])}
+   if(k==='D'||k==='P'){
+    let part=k==='D'?'door:'+m.doors++:'drawer:'+m.drawers++,T=face(part,fa,fb,y0,9,front),tall=T(fb)-y0
+    if(k==='D'){craftPull(m,part.replace('door','pull'),pull,fb-.032,Math.max(y0+.09,Math.min(1.05,y0+tall*.58)),z,Math.min(.4,tall*.35),fb-fa);let n=Math.round((ya-y0)/.38);for(let j=1;j<n;j++)m.box('inner',A,B,y0+(ya-y0)*j/n,y0+(ya-y0)*j/n+.018,z0+.01,z1-.02,.001,'plainwood',craftInside)}
+    else{ // the whole section rolls out: a tray at the bottom, shelves with a rim, uprights at the back
+     let p=A+.014,q=B-.014,zb=z0+.05,zf=z1,n=Math.max(1,Math.round((ya-y0)/.36));for(let j=0;j<n;j++){let y=y0+.03+(ya-y0-.05)*j/n;m.box(part,p,q,y,y+.014,zb,zf,.001,'plainwood',craftInside);for(let s of [p,q-.010])m.box(part,s,s+.010,y+.014,y+.075,zb,zf,.001,'plainwood',craftInside)}m.box(part,p,q,y0+.03,Math.max(y0+.1,ya-.03),zb-.012,zb,.001,'plainwood',craftInside)
+     craftPull(m,part,pull==='slot'?'slot':pull.replace(/^(knob|wood|cup)/,'bar'),(fa+fb)/2+(fb-fa)*.18,Math.max(y0+.09,Math.min(1.0,y0+tall*.55)),z,Math.min(.3,tall*.35),fb-fa)}
+    m.zones.push(['f',fa+.004,fb-.004,y0+.004,Math.max(y0+.03,Y(fa)-tt-.01),z,'face',Math.min(.6,d-.06)])}
+   if(k==='R'){let n=c.n||2,hi=ya-.004,e=(hi-y0)/n,rest=yb-ya;for(let j=0;j<n;j++){let lo=y0+e*j,top=j===n-1&&rest<.30?9:lo+e;if(top===9){let L='drawer:'+m.drawers++;face(L,fa,fb,lo,9,front);let p=fa+.02,q=fb-.02,zb=z1-Math.max(.12,(d-.06)*.86),H=lo+(ya-lo)*.8;m.bar(L,[[p,(lo+.012+H)/2,(zb+z1)/2,.012,H-lo-.012,z1-zb,0],[q,(lo+.012+H)/2,(zb+z1)/2,.012,H-lo-.012,z1-zb,0],[(p+q)/2,(lo+.012+H)/2,zb+.006,q-p,H-lo-.012,.012,0],[(p+q)/2,lo+.018,(zb+z1)/2,q-p,.008,z1-zb-.012,0]],'plainwood',craftInside);craftPull(m,L,pull,(fa+fb)/2,pull==='slot'?Math.min(lo+e-.014,ya-.02):lo+Math.min(e,ya-lo)/2,z,0,fb-fa)}else craftDrawer(m,fa,fb,lo,lo+e,z,Math.max(.12,(d-.06)*.86),front,pull)
+     m.zones.push(['f',fa+.004,fb-.004,lo+.004,lo+e-.004,z,'face',Math.min(.6,d-.06)])}
+    if(rest>=.30){m.box('frame',A,B,hi,hi+.018,z0,z1,.001);let part='door:'+m.doors++;face(part,fa,fb,hi+.002,9,front);craftPull(m,part.replace('door','pull'),pull,fb-.03,hi+Math.min(.2,rest*.42),z,Math.min(.16,rest*.4),fb-fa)}}
+   if(k==='o'){let n=c.n||Math.max(1,Math.round((yb-y0)/.36)),e=(yb-y0-t)/n;for(let j=1;j<=n;j++){let y=y0+t+e*(j-1),hi=j===n?yb:y0+e*j+t-.018;if(j>1){let p=Math.max(A,xAt(y+.02));if(p<B-.06)m.box('board',p,B,y-.018,y,z0+.008,z1-.012,.002)}let p=Math.max(A,xAt(Math.min(hi,y+.24)));bay(p,B,y,Math.min(hi,Y(p)-tt))}}
+   if(k==='S'){let s=.185,n=Math.max(1,Math.floor((yb-y0-.06)/s)),deep=z1-z0-.03;for(let j=0;j<n;j++){let y=y0+t+.02+s*j,p=Math.max(A,xAt(y+.17));if(B-p<.12)break;for(let q=0;q<4;q++){let f=q/3;m.bar('board',[[(p+B)/2,y+.10*(1-f)+.012,z0+.03+deep*f,B-p,.018,deep/4.6,.003]])}m.bar('board',[[(p+B)/2,y+.030,z1-.008,B-p,.034,.012,.002]])}}
+   if(k==='W'){let s=.115,n=Math.max(1,Math.round(cw/s)),e=cw/n,rows=Math.floor((yb-y0-t)/e);for(let j=1;j<=rows;j++){let y=y0+t+e*j,p=Math.max(A,xAt(y));if(B-p>.05)m.box('board',p,B,y-.010,y,z0+.008,z1-.012,.001)}for(let j=1;j<n;j++){let x=A+e*j;m.box('board',x-.005,x+.005,y0+t,Y(x)-tt-.002,z0+.008,z1-.014,.001)}}
+   if(k==='K'){let y=Math.min(.75,yb-.35);m.box('board',A,B,y-.03,y,z0+.008,z+.0,.004);let p=Math.max(A,xAt(y+.52));if(B-p>.25)m.box('board',p,B,y+.42,y+.438,z0+.008,z0+.26,.002);bay(A,B,y,Math.min(ya,y+.40)>y+.09?Math.min(ya,y+.40):y+.02,d-.05)}
+   if(k==='B'){let y=.40;m.box('frame',A,B,y-.022,y,z0,z,.003);let n=cw>.95?2:1,e=(b-a)/n;for(let j=0;j<n;j++)craftDrawer(m,a+e*j+(j?0:t/2),a+e*(j+1)-(j===n-1?t/2:0),y0,y-.024,z,d*.8,front,pull);m.box('frame',A,B,y0,y0+t,z0,z1,.001);m.soft('pad',A+.012,B-.012,y,y+.075,z0+.02,z-.006,.03,.010,pad)
+    let q=Math.min(yb-.06,y+.62),p=xAt(q+.05);m.soft('pad',Math.max(A+.03,p),B-.02,y+.10,q,z0+.012,z0+.075,.028,.010,pad)}
+   if(k==='H'){m.soft('pad',A+.02,B-.02,y0+t,y0+t+.07,z0+.03,z1-.03,.03,.012,pad);let r=Math.min(.05,cw*.1),T=x=>Y(x)-tt-.003;m.plate('frame',[[fa,y0],[fa+r,y0],[fa+r,T(fa+r)],[fa,T(fa)]],z1,z);m.plate('frame',[[fb-r,y0],[fb,y0],[fb,T(fb)],[fb-r,T(fb-r)]],z1,z);band('frame',fa+r,fb-r,tt+.003,.05,z1,z);m.box('frame',fa+r,fb-r,y0,y0+.055,z1,z,.003)}
+   if(k==='N')bay(A,B,0,ya)
+  })
+  if(sl.s){for(let s of m.sets.values()){for(let i=0;i<s.P.length;i+=3){s.P[i]*=-1;s.N[i]*=-1}for(let i=0;i<s.I.length;i+=3)[s.I[i+1],s.I[i+2]]=[s.I[i+2],s.I[i+1]]}for(let q of m.zones)[q[1],q[2]]=[-q[2],-q[1]]}
+ },
  // o: top shape, t thickness, legs, apron, shelf (height share), drawers, lip
  table(m,{w,d,h,top='rect',t=.03,legs='taper',r=.024,inset,apron,shelf,drawers=0,under=0,pull='bar',front='flat',two,hutch,side}){
   if(hutch)h-=hutch
@@ -202,7 +269,7 @@ const craftFold={
   if(back==='ladder'){let k=n||4;for(let i=0;i<k;i++)row('slat',sh+.10+(h-sh-.13)*i/(k-1),.048,.016)}
   if(back==='cross'){row('frame',h-.035,.055,.024,2*bx+.05);row('frame',sh+.11,.034);for(let s of [-1,1])m.tube('slat',[P(-bx+.01,s>0?sh+.12:h-.06),P(bx-.01,s>0?h-.06:sh+.12)],.011,'wood',m.col,6)}
   if(back==='panel')m.bar('slat',[[0,(sh+.12+h)/2,lean((sh+.12+h)/2),2*bx+.03,h-sh-.12,.018,.006]])
-  if(back==='cane'){row('frame',h-.03,.05,.024,2*bx+.03);row('frame',sh+.12,.04,.02);let y=(sh+.14+h-.05)/2;row('pad',y,h-.05-sh-.14,.005,2*bx-.01,'knit','#d9bd8b')}
+  if(back==='cane'){row('frame',h-.03,.05,.024,2*bx+.03);row('frame',sh+.12,.04,.02);let y=(sh+.14+h-.05)/2;row('pad',y,h-.05-sh-.14,.005,2*bx-.01,'cane','#d9bd8b')}
   if(back==='curve'){let R=W/2-.02,k=n||7,ring=y=>Array.from({length:17},(_,i)=>{let a=Math.PI+i/16*Math.PI;return [Math.cos(a)*R,y,zc+.02+Math.sin(a)*(sd/2-.02)*.98-(y-sh)*.10]});m.tube('frame',ring(h-.02),.017,'wood',m.col,10);for(let i=0;i<k;i++){let a=Math.PI+(i+.5)/k*Math.PI,x=Math.cos(a)*R*.94,z=zc+.02+Math.sin(a)*(sd/2-.04);m.tube('slat',[[x*.93,yb-.01,z],[Math.cos(a)*R,h-.02,zc+.02+Math.sin(a)*(sd/2-.02)*.98-(h-.02-sh)*.10]],.0085,'wood',m.col,8)}}
   if(arm&&back!=='curve'){let ay=sh+.21,ax=W/2+.006;for(let s of [-1,1]){m.bar('frame',[[s*ax,ay,zc+.005,.046,.022,sd-.03,.006]]);m.tube('frame',[[s*(ax-.008),y0,zc+sz-.01],[s*ax,ay,zc+sz-.035]],r*.85,'wood',m.col,8);m.bar('frame',[[s*(ax-.022),ay,lean(ay),.05,.022,.03,.004]])}}
  },
@@ -270,19 +337,25 @@ function craftTrue(list,zones,w,h,d){
  for(let {g} of list){let p=g.attributes.position.array;for(let i=0;i<p.length;i++)p[i]=(p[i]+b[i%3])*k[i%3]}
  for(let z of zones){z[1]=(z[1]+b[0])*k[0];z[2]=(z[2]+b[0])*k[0];z[3]=(z[3]+b[1])*k[1];z[4]=(z[4]+b[1])*k[1];z[5]*=k[2]}
 }
+// Storage and tables are drawn again for every size, so boards, legs and handles keep their real thickness. Far from the size the
+// design was made for (under half, over 2.2 times) the rest is stretched, as all other designs are
+const sizeKey=p=>{let b=products[p.id],o='';if(b.make?.f==='slope'){let q=slopeOf(p),z=slopeOf(b);o=q.f+(q.f==='tri'||q.f==='box'?'':q.a)+q.s;if(o===z.f+(z.f==='tri'||z.f==='box'?'':z.a)+z.s)o=''}if(p.mk)o+=JSON.stringify(p.mk);return p.w===b.w&&p.d===b.d&&p.h===b.h?o?p.id+'/'+o:p.id:[p.id,p.w,p.d,p.h,...(o?[o]:[])].join()}
+function builtOf(v){let p=products[v.id];if(v.mk?.l&&/^(chair|sofa|pouf)$/.test(p.make?.f))return {...p,mk:{l:v.mk.l},make:makeOf({id:v.id,mk:{l:v.mk.l}})};if(!/^(cabinet|table|rack|crate|slope)$/.test(p.make?.f))return p;let low=p.make.f==='crate'?.75:.5,near=k=>Math.max(p[k]*low,Math.min(p[k]*2.2,v[k]));let o=p.make.f==='slope'&&(v.sl||v.opt),mk=/^(slope|cabinet|table)$/.test(p.make.f)&&v.mk;return v.w===p.w&&v.d===p.d&&v.h===p.h&&!o&&!mk?p:{...p,...(mk?{mk,make:makeOf(v)}:{}),w:near('w'),d:near('d'),h:near('h'),...(o?{opt:v.opt||0,...(v.sl?{sl:v.sl}:{})}:{})}}
 // built the first time it is needed; the last ninety are kept
 function craftBuild(p){
- let old=craftBooks.get(p.id);if(old){craftBooks.delete(p.id);craftBooks.set(p.id,old);return old}
- let m=new Maker(p.color),{w,d,h}=p;craftFold[p.make.f](m,{...p.make,w:w/100,d:d/100,h:h/100});let list=m.done();craftTrue(list,m.zones,w/100,h/100,d/100);craftZones.set(p.id,m.zones);craftBooks.set(p.id,list)
- if(craftBooks.size>90){let [k,gone]=craftBooks.entries().next().value;craftBooks.delete(k);gone.forEach(q=>q.g.dispose())}
+ let key=sizeKey(p),old=craftBooks.get(key);if(old){craftBooks.delete(key);craftBooks.set(key,old);return old}
+ let m=new Maker(p.color),{w,d,h}=p;craftFold[p.make.f](m,{...p.make,w:w/100,d:d/100,h:h/100,...(p.make.f==='slope'?{sl:slopeOf(p)}:{})});let list=m.done();craftTrue(list,m.zones,w/100,h/100,d/100);craftZones.set(key,m.zones);craftBooks.set(key,list)
+ if(craftZones.size>900)craftZones.delete(craftZones.keys().next().value)
+ if(craftBooks.size>110){let [k,gone]=craftBooks.entries().next().value;craftBooks.delete(k);gone.forEach(q=>q.g.dispose())}
  return list
 }
 // the colour a part has before anybody paints it
-const craftTone=(v,k)=>products[v.id].make&&craftBuild(products[v.id]).find(q=>partKey(v.id,q)?.split(':')[0]===k.split(':')[0])?.col
+const craftTone=(v,k)=>products[v.id].make&&(isCad(v)?cadList(v):craftBuild(products[v.id])).find(q=>partKey(v.id,q)?.split(':')[0]===k.split(':')[0])?.col
 // the door a person opens: hinged on the right, its pull on the left and within reach. -1 when there is none
-const craftMain=new Map(),mainDoor=v=>{let p=products[v.id];if(!p.make)return mainLeaf[p.name]??0;if(craftMain.has(v.id))return craftMain.get(v.id)
- let box=new Map();for(let {g,part} of craftBuild(p)){if(!/^(door|pull):/.test(part||''))continue;g.computeBoundingBox();box.has(part)?box.get(part).union(g.boundingBox):box.set(part,g.boundingBox.clone())}
+const craftMain=new Map(),mainDoor=v=>{let p=products[v.id];if(!p.make)return mainLeaf[p.name]??0;let cad=isCad(v),key=cad?cadSpec(v).key:sizeKey(builtOf(v));if(craftMain.has(key))return craftMain.get(key)
+ let box=new Map();for(let {g,part} of cad?cadList(v):craftBuild(builtOf(v))){if(!/^(door|pull):/.test(part||''))continue;g.computeBoundingBox();box.has(part)?box.get(part).union(g.boundingBox):box.set(part,g.boundingBox.clone())}
  let best=-1,far=9;for(let [k,a] of box){if(k[0]!=='d')continue;let n=+k.slice(5),b=box.get('pull:'+n),y=b&&(b.min.y+b.max.y)/2,w=a.max.x-a.min.x;if(!b||b.min.x+b.max.x>=a.min.x+a.max.x-.04||y<.25||y>1.6||w<.2||w>.75)continue;let e=Math.abs(y-1);if(e<far){far=e;best=n}}
- craftMain.set(v.id,best);return best}
-const craftRows=id=>{if(!products[id].make)return [];if(!craftZones.has(id))craftBuild(products[id]);return craftZones.get(id)}
+ craftMain.set(key,best);return best}
+const craftRows=v=>{if(!products[v.id].make)return [];let p=builtOf(v),k=sizeKey(p);if(!craftZones.has(k)){craftBooks.delete(k);craftBuild(p)}return craftZones.get(k)}
 for(let p of products)if(p.make)Object.defineProperty(meshes,p.name,{get:()=>craftBuild(p)});else if(p.like!=null&&p.room===1)Object.defineProperty(meshes,p.name,{get:()=>meshes[products[p.like].name]})
+const slopeText=v=>{let q=slopeOf(v),a=slopeAngle(v);return 'ทรง'+slopeForms.find(f=>f[0]===q.f)[1]+(a?' '+a+'°':'')+(q.f==='box'?'':q.s?' ด้านสูงอยู่ซ้าย':' ด้านสูงอยู่ขวา')}

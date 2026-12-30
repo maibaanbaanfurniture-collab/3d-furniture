@@ -1,11 +1,13 @@
 // Things that hang on a wall: slat panels, picture frames, small shelves, a mirror, hooks and a lamp.
 // Built from the size the customer picks, so slats keep their real width and only their number changes.
-const isDecor=v=>products[v.id].type==='wall',onWall=v=>isWindow(v)||isDecor(v),isSlat=v=>['Tate','Yoko'].includes(styleOf(v))
+// v.up: a thing that usually stands somewhere, hung on the wall by the customer. Light and shallow things can be
+const canHang=v=>{let p=products[v.id];return p.type!=='wall'&&!isWindow(v)&&!p.drape&&!p.ceil&&!p.stairs&&(p.prop?!p.solid&&v.h>=4&&v.d<=62:v.d<=46&&v.h<=170&&/ตู้|ชั้น|กระจก|กล่อง|แขวน/.test(p.kind))}
+const isDecor=v=>products[v.id].type==='wall'||v.up===1,onWall=v=>isWindow(v)||isDecor(v),isSlat=v=>['Tate','Yoko'].includes(styleOf(v))
 const decorOptions={slat:['สีแผ่นรองหลัง',['ดำ','เทา','ครีม','เขียวเข้ม']],art:['ภาพในกรอบ',['ภูเขาหมอก','ดวงอาทิตย์','ใบไม้','เรขาคณิต','ลายคลื่น','ทะเลสาบ']],shelf:['ของบนชั้น',['มีของโชว์','ชั้นเปล่า']],hook:['สีตะขอ',['ทองเหลือง','ดำ']],lamp:['แสงไฟ',['เปิดไฟ','ปิดไฟ']]}
 const decorKind={Tate:'slat',Yoko:'slat',Oru:'slat',Gaku:'art',Mitsu:'art',Tana:'shelf',Hako:'shelf',Kake:'hook',Akari:'lamp'}
-const optionOf=v=>isDecor(v)?decorOptions[decorKind[styleOf(v)]]:null
+const optionOf=v=>isDecor(v)?decorOptions[decorKind[styleOf(v)]]:products[v.id].opts||(products[v.id].stairs&&stairTurns(v)?['ทิศทาง',['เลี้ยวซ้าย','เลี้ยวขวา']]:null)
 // how high the bottom edge starts when the piece is first placed
-const hangAt=v=>({Tate:.02,Yoko:.85,Oru:.8,Tana:1.35,Hako:1.25,Kake:1.6,Akari:1.5})[styleOf(v)]??Math.max(.3,1.55-v.h/200)
+const hangAt=v=>({Tate:.02,Yoko:.85,Oru:.8,Tana:1.35,Hako:1.25,Kake:1.6,Akari:1.5})[styleOf(v)]??products[v.id].hang??Math.max(.3,1.55-v.h/200)
 const decorCache=new Map()
 function cached(key,make){
  if(decorCache.has(key)){let g=decorCache.get(key);decorCache.delete(key);decorCache.set(key,g);return g}
@@ -14,15 +16,17 @@ function cached(key,make){
 }
 // many bars in one mesh. bar=[x,y,z centre, w,h,d, chamfer]; the grain follows the longer side
 function bars(list){
- let P=[],N=[],U=[],seed=0
+ let P=[],N=[],U=[],seed=0,nth=0
  for(let [x,y,z,w,h,d,c=.003] of list){
   if(w<=0||h<=0||d<=0)continue
-  let up=h>=w,a=(up?w:h)/2,L=(up?h:w)/2,b=d/2;c=Math.min(c,a*.5,d*.5);seed+=.37
+  let up=h>=w,a=(up?w:h)/2,L=(up?h:w)/2,b=d/2;c=Math.min(c,a*.5,d*.5);nth++;seed=(nth*nth*.617+nth*.37)%8 // no two neighbours from the same spot
   let ring=[[-a,-b],[a,-b],[a,b-c],[a-c,b],[-a+c,b],[-a,b-c]],to=([s,q],l)=>up?[x+s,y+l,z+q]:[x+l,y-s,z+q],way=([s,q])=>up?[s,0,q]:[0,-s,q]
   let quad=(p,n,u)=>{for(let i of [0,1,2,0,2,3]){P.push(...p[i]);N.push(...n);U.push(...u[i])}}
+  // a board that is longest from front to back carries its grain that way
+  let deep=d>Math.max(w,h)*1.02,skin=(p,l)=>[p[1]+seed,(l+p[0])*2+seed]
   let run=0
-  ring.forEach((p,i)=>{let r=ring[(i+1)%6],l=Math.hypot(r[0]-p[0],r[1]-p[1]),n=[(r[1]-p[1])/l,-(r[0]-p[0])/l],e=run+l;quad([to(p,-L),to(p,L),to(r,L),to(r,-L)].reverse(),way(n),[[-L+seed,e*2+seed],[L+seed,e*2+seed],[L+seed,run*2+seed],[-L+seed,run*2+seed]]);run=e})
-  for(let s of [-1,1]){let o=ring.map(p=>to(p,s*L)),n=up?[0,s,0]:[s,0,0];for(let i=1;i<5;i++)for(let k of (s>0)===up?[0,i+1,i]:[0,i,i+1]){P.push(...o[k]);N.push(...n);U.push(ring[k][0]*2+seed,ring[k][1]*2)}}
+  ring.forEach((p,i)=>{let r=ring[(i+1)%6],l=Math.hypot(r[0]-p[0],r[1]-p[1]),n=[(r[1]-p[1])/l,-(r[0]-p[0])/l],e=run+l;quad([to(p,-L),to(p,L),to(r,L),to(r,-L)].reverse(),way(n),deep&&Math.abs(r[1]-p[1])>Math.abs(r[0]-p[0])?[skin(r,-L),skin(r,L),skin(p,L),skin(p,-L)]:[[-L+seed,e*2+seed],[L+seed,e*2+seed],[L+seed,run*2+seed],[-L+seed,run*2+seed]]);run=e})
+  for(let s of [-1,1]){let o=ring.map(p=>to(p,s*L)),n=up?[0,s,0]:[s,0,0];for(let i=1;i<5;i++)for(let k of (s>0)===up?[0,i+1,i]:[0,i,i+1]){P.push(...o[k]);N.push(...n);U.push(...deep?[ring[k][1]+seed,ring[k][0]*2+seed]:[ring[k][0]*2+seed,ring[k][1]*2])}}
  }
  for(let i=0;i<P.length;i+=9){let e=k=>P[i+3+k]-P[i+k],f=k=>P[i+6+k]-P[i+k],dot=(e(1)*f(2)-e(2)*f(1))*N[i]+(e(2)*f(0)-e(0)*f(2))*N[i+1]+(e(0)*f(1)-e(1)*f(0))*N[i+2];if(dot<0){for(let k=0;k<3;k++)[P[i+3+k],P[i+6+k]]=[P[i+6+k],P[i+3+k]];let j=i/9*6;for(let k=0;k<2;k++)[U[j+2+k],U[j+4+k]]=[U[j+4+k],U[j+2+k]]}}
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));return g
@@ -64,7 +68,7 @@ function halo(){
 function decorUnit(v){
  let name=styleOf(v),st=styleBits(v),W=v.w/100,H=v.h/100,D=v.d/100,back=-D/2,group=new T.Group(),opt=v.opt||0,key=[products[v.id].name,v.w,v.d,v.h].join()
  let wood=skinMat(lookFor(v,'frame')),hang=lookFor(v,'metal'),metalSkin=hang&&skinMat(hang,1,true)
- function show(g,m,cast=true){let part=m==='wood'?'frame':m.metalness===.35?'metal':'';if(part==='metal'&&metalSkin&&!loose)m=metalSkin;if(m==='wood')m=wood;let mesh=new T.Mesh(m.panel?ppMesh(g):g,m);if(part&&!loose)mesh.userData.look=part;mesh.castShadow=cast;mesh.receiveShadow=true;mesh.userData.product=v.id;if(loose)mesh.userData.part='deco:item';group.add(mesh);return mesh}
+ function show(g,m,cast=true){let part=m==='wood'?'frame':m.userData.kind==='metal'?'metal':'';if(part==='metal'&&metalSkin&&!loose)m=metalSkin;if(m==='wood')m=wood;let mesh=new T.Mesh(m.panel?ppMesh(g):g,m);if(part&&!loose)mesh.userData.look=part;mesh.castShadow=cast;mesh.receiveShadow=true;mesh.userData.product=v.id;if(loose)mesh.userData.part='deco:item';group.add(mesh);return mesh}
  let loose=false,asItem=f=>(...a)=>{loose=true;try{return f(...a)}finally{loose=false}}
  let wooden=(id,list)=>show(cached(key+id,()=>bars(list())),'wood')
  let plain=(id,col,tex,list)=>show(cached(key+id,()=>bars(list())),partMat(col,tex,0))

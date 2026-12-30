@@ -130,7 +130,7 @@ function mountDesign(){
  // while one part is being sized the camera comes closer to it; for a distance to the edge the whole piece stays in view
  function closer(){let q=siz&&siz.tab!=='all'&&siz.tab!=='piece'&&siz.m==='size'&&!stepBox&&sizeNow();if(!q)return [0,0,0,1];let [a,b,l,h]=q.key?[q.x0,q.x1,q.y0,q.y1]:q.rect,k=q.key&&/^([lrbt]|hy)$/.test(siz.f)?1:Math.max(.42,Math.min(1,Math.max((b-a)/(o.w/100),(h-l)/(o.h/100),Math.max(b-a,h-l)*1.9/Math.max(o.w/100,o.h/100))));let m=1-k;return k>.93?[0,0,0,1]:[(a+b)/2*Math.min(1,m*1.9),((l+h)/2-o.h/200)*Math.min(1,m*1.9),(q.key?q.z:o.d/200)*Math.min(1,m*1.5),k]}
  function draw(){
-  let W=c.clientWidth||1,H=c.clientHeight||1,r=gfxRatio(Math.min(devicePixelRatio||1,2)),{dist,h,pad}=fit(W,H),p=view.pitch,[nx,ny,nz,nk]=nearNow;dist*=nk
+  let W=c.clientWidth||1,H=c.clientHeight||1,r=gfxRatio(Math.min(devicePixelRatio||1,2),W,H),{dist,h,pad}=fit(W,H),p=view.pitch,[nx,ny,nz,nk]=nearNow;dist*=nk
   cam.aspect=W/H;cam.setViewOffset(W,H,-(pad[0]-pad[1])/2-view.x,-(pad[2]-pad[3])/2-view.y,W,H)
   cam.position.set(Math.sin(view.yaw)*Math.cos(p)*dist,h/2+Math.sin(p)*dist,Math.cos(view.yaw)*Math.cos(p)*dist);if(stepBox){let q=stepBox.getCenter(new T.Vector3());cam.position.x+=q.x;cam.position.z+=q.z;cam.lookAt(q.x,h/2,q.z)}else{cam.position.x+=nx;cam.position.y+=ny;cam.position.z+=nz;cam.lookAt(nx,h/2+ny,nz)}cam.updateProjectionMatrix();cam.updateMatrixWorld()
   if(isDecor(o)){floor.position.set(0,0,-o.d/200-.001);floor.rotation.x=0;key.position.set(-1.6,4.2,10)}else{floor.position.set(0,-.002,0);floor.rotation.x=-Math.PI/2;key.position.set(-2.7,9,3.6);floor.visible=p>.02}

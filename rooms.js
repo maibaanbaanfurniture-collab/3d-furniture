@@ -310,13 +310,13 @@ function previewPlan(walk,only,within=false){
  let m=scene.cutMark;if(!m){m=scene.cutMark=new T.Mesh(own(new T.PlaneGeometry(1,1)),own(new T.MeshBasicMaterial({color:'#ff6a2b',transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide})));m.rotation.x=-Math.PI/2;m.renderOrder=6;scene.add(m)}
  m.visible=!!cut;if(cut){m.scale.set(cut.w,cut.d,1);m.position.set(cut.x+cut.w/2-v.w/2,-.17,cut.z+cut.d/2-v.d/2)}}
  let W=c.clientWidth,H=c.clientHeight;if(!W||!H)return
- if(walk){walk.aim(W,H);let k=gfxRatio(Math.min(2.1,Math.max(1.4,devicePixelRatio),2200/Math.max(W,H)));scene.userData.turf?.step();scene.userData.world=aroundRoom(v,suite?.list);return render3(c,scene,cam,Math.round(W*k),Math.round(H*k))}
+ if(walk){walk.aim(W,H);let k=gfxRatio(Math.min(2.1,Math.max(1.4,devicePixelRatio),2200/Math.max(W,H)),W,H);scene.userData.turf?.step();scene.userData.world=aroundRoom(v,suite?.list);return render3(c,scene,cam,Math.round(W*k),Math.round(H*k))}
  let w=v.w+.12,d=v.d+.12,r=W/H
  let ca=Math.abs(Math.cos(a)),sa=Math.abs(Math.sin(a)),span=Math.max((w*ca+d*sa)/r,(w*sa+d*ca)*Math.sin(e)+(wallHigh(v)+.25)*Math.cos(e))*.58*z
  let fit=suite?.frame(a,e,r,[0,mid*Math.cos(e),span/z]),mx=fit?.[0]||0,my=fit?fit[1]-mid*Math.cos(e):0;if(fit)span=fit[2]*z // joined rooms: the whole of them in the middle
  cam.left=mx-span*r;cam.right=mx+span*r;cam.bottom=my-span;cam.top=my+span
  cam.position.set(170*Math.sin(a)*Math.cos(e),mid+170*Math.sin(e),170*Math.cos(a)*Math.cos(e));cam.lookAt(0,mid,0);cam.updateProjectionMatrix()
- scene.userData.turf?.step();let ratio=gfxRatio(Math.min(2.1,Math.max(1.4,devicePixelRatio),2200/Math.max(W,H))),paint=q=>render3(q,scene,cam,Math.round(W*ratio),Math.round(H*ratio));if(suite)suite.draw(c,cam,W,H,paint);else paint(c)
+ scene.userData.turf?.step();let ratio=gfxRatio(Math.min(2.1,Math.max(1.4,devicePixelRatio),2200/Math.max(W,H)),W,H),paint=q=>render3(q,scene,cam,Math.round(W*ratio),Math.round(H*ratio));if(suite)suite.draw(c,cam,W,H,paint);else paint(c)
  if(openNext){let u=openNext;openNext=null;studio?.open?.(u)}
  }
  function refresh(){if(!frame)frame=requestAnimationFrame(draw)}

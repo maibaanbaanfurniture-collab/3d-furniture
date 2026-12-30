@@ -105,5 +105,6 @@ function sendOrder(){
  if(bad.length){$('orderTell').textContent=bad[0][1];let e=$(bad[0][0])||document.querySelector('[data-ship='+bad[0][0]+']');e.scrollIntoView({block:'center',behavior:'smooth'});if(e.matches('input,textarea'))e.focus({preventScroll:true});return}
  if(!user)return login(()=>{location.hash='order';if(page==='order')orderPage();notify('ตรวจรายการแล้วกดส่งคำสั่งซื้อได้เลย')})
  let [lat,lng]=ship.at,data={lat,lng,km:Math.round(shipWay.km)};for(let k of ['name','phone','country','address','district','province','zip','note'])data[k]=String(ship[k]||'').trim()
+ if(user){$('orderTell').textContent='เว็บนี้ยังไม่เปิดรับคำสั่งซื้อออนไลน์';return}
  let b=$('orderSend');b.disabled=true;safe(async()=>{try{await sync({items:cart});await sync({items:cart,send:true,ship:data,...(couponOn()?{coupon:couponOn().code}:{})});useCoupon('');edit=-1;orderDone=orders[0].id;orderPage();scrollTo(0,0)}finally{if(b.isConnected)b.disabled=false}})
 }

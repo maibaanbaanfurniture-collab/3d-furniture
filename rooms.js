@@ -20,7 +20,7 @@ function cancelPlan(){if(location.hash==='#myrooms'&&!working){location.hash=roo
 function refreshIntro(){releaseStage();hideRooms();intro()}
 function roomList(){
  let row=v=>{let i=plans.indexOf(v);return '<div class="saved"><button class="planItem '+(chosen?.id===v.id?'current':'')+'" onclick="chooseRoom('+i+')">'+shotBox(v.id)+'<span>'+esc(v.name)+'<small>'+v.w+' × '+v.d+' ม. · '+sizeText(v)+(openRoom(v)?' · '+roomKinds.find(k=>k[0]===v.kind)[1]:'')+(v.cuts?.length?' · '+shapeLabel(v):'')+'</small></span></button><a class="link" href="'+walkHash(v)+'">เดินชม</a><button class="link" onclick="editRoom('+i+')">แก้ไข</button><button class="link binRoom" aria-label="ลบ '+esc(v.name)+'" title="ลบห้อง" onclick="askDelete('+i+')">'+glyph(binPath)+'</button></div>'},saved=houses().map(h=>h.length>1?'<section class="house"><h4>'+esc(houseName(h))+'<small>'+h.length+' ห้องเชื่อมกัน · '+areaText(h)+'</small></h4>'+h.map(row).join('')+'</section>':row(h[0])).join('')
- dock('รูปแบบห้อง','<div class="dockBody"><button id="createRoom" class="cta" onclick="editRoom(-1)">＋ สร้างห้องใหม่</button><h3>ห้องของฉัน</h3>'+(saved||'<small>ยังไม่มีห้องที่บันทึก</small>')+'<p class="sub">'+(user?'บันทึกในบัญชีของคุณ':'บันทึกในเบราว์เซอร์นี้ · เข้าสู่ระบบก่อนสร้างหากต้องการเก็บไว้ในบัญชี')+'</p></div>')
+ dock('รูปแบบห้อง','<div class="dockBody"><button id="createRoom" class="cta" onclick="editRoom(-1)">＋ สร้างห้องใหม่</button><h3>ห้องของฉัน</h3>'+(saved||'<small>ยังไม่มีห้องที่บันทึก</small>')+'<p class="sub">'+(user?'บันทึกแยกตามบัญชีในเบราว์เซอร์นี้':'บันทึกในเบราว์เซอร์นี้ · เข้าสู่ระบบก่อนสร้างหากต้องการเก็บไว้ในบัญชี')+'</p></div>')
  fillShots()
 }
 const binPath='M4 6.500h16M9.500 6.500V4h5v2.500M6 6.500l1 13.500h10l1-13.500M10 10.500v6M14 10.500v6'

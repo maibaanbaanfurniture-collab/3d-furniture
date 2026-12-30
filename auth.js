@@ -1,0 +1,65 @@
+// Public Firebase Web config only. Never add service account credentials here.
+const storeFirebaseConfig = {apiKey:"AIzaSyCuZxrO2pOyrCMo8oB0UknjoOc7kvKI5ic",authDomain:"tfw-furniture-storefront.firebaseapp.com",projectId:"tfw-furniture-storefront",appId:"1:907397134994:web:d275da73fe62c04c54844b"}
+let storeAuthTask
+function storeAuth(){
+ if(!storeFirebaseConfig)return Promise.reject(new Error('missing-app'))
+ return storeAuthTask??=Promise.all([
+  import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
+  import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js')
+ ]).then(async ([apps,sdk])=>{
+  const app=apps.getApps().find(a=>a.name==='tfw-store')||apps.initializeApp(storeFirebaseConfig,'tfw-store')
+  const auth=sdk.getAuth(app)
+  auth.languageCode='th'
+  await sdk.setPersistence(auth,sdk.browserSessionPersistence)
+  await auth.authStateReady()
+  const profile=u=>u&&u.emailVerified?{id:u.uid,email:u.email}:null
+  return {
+   current:()=>profile(auth.currentUser),
+   logout:()=>sdk.signOut(auth),
+   reset:email=>sdk.sendPasswordResetEmail(auth,email),
+   async google(){
+    const provider=new sdk.GoogleAuthProvider()
+    provider.setCustomParameters({prompt:'select_account'})
+    const result=await sdk.signInWithPopup(auth,provider)
+    if(!profile(result.user)){await sdk.signOut(auth);throw Error('verify')}
+    return profile(result.user)
+   },
+   async password(email,password,register){
+    const action=register?sdk.createUserWithEmailAndPassword:sdk.signInWithEmailAndPassword
+    const {user}=await action(auth,email,password)
+    if(user.emailVerified)return profile(user)
+    try{await sdk.sendEmailVerification(user)}finally{await sdk.signOut(auth)}
+    return null
+   }
+  }
+ }).catch(e=>{storeAuthTask=null;throw e})
+}
+function authMessage(e){
+ return ({
+ 'auth/popup-blocked':'อนุญาตหน้าต่างป๊อปอัปแล้วลองอีกครั้ง',
+ 'auth/popup-closed-by-user':'ยกเลิกการเข้าสู่ระบบแล้ว',
+ 'auth/too-many-requests':'ลองหลายครั้งเกินไป กรุณารอสักครู่',
+ 'auth/network-request-failed':'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง',
+ 'auth/email-already-in-use':'ลองเข้าสู่ระบบหรือขอเปลี่ยนรหัสผ่าน',
+ 'auth/invalid-credential':'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+ 'auth/weak-password':'กรุณาตั้งรหัสผ่านที่เดายากขึ้น',
+ 'auth/unauthorized-domain':'ยังไม่ได้เปิดใช้บัญชีสำหรับเว็บไซต์นี้',
+ 'auth/operation-not-allowed':'ยังไม่ได้เปิดใช้วิธีเข้าสู่ระบบนี้'
+ })[e.code]||'เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง'
+}
+function deviceAccountData(path,data){
+ if(!user||!['cart','rooms'].includes(path))throw Error('401')
+ const key='tfw.device.v1.'+user.id+'.'+path
+ const rows=JSON.parse(localStorage.getItem(key)||'[]')
+ if(path==='cart'){
+  if(data?.send)throw Error('offline')
+  if(data)localStorage.setItem(key,JSON.stringify(data.items))
+  return {cart:data?.items||rows,orders:[]}
+ }
+ if(!data)return rows.filter(roomValid)
+ const rest=rows.filter(p=>p.id!==data.id)
+ if(!data.remove&&rest.some(p=>roomKey(p.name)===roomKey(data.name)))throw Error('409')
+ const v={...data,id:data.id||crypto.randomUUID()}
+ localStorage.setItem(key,JSON.stringify(data.remove?rest:[v,...rest]))
+ return v
+}

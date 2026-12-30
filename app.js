@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),app=$('app'),panel=$('panel')
 let page,room=0,kind='ทั้งหมด',o,edit=-1,angle=.58,tilt=.39,zoom=1,slide=0,user=null,cart=[],orders=[],busy=false,timer
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
-function notify(s){let sign=$('signin')?.querySelector('.signMsg');if(sign){sign.textContent=s;return}if(panel.open){$('msg').textContent=s;return}$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3200)}
+function notify(s){let sign=$('signin')?.querySelector('.signMsg');if(sign){sign.textContent=s;return}if(panel.open&&$('msg')){$('msg').textContent=s;return}$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3200)}
 function dialog(title,body){panel.innerHTML='<div class="row"><h2>'+title+'</h2><button style="font-size:27px" aria-label="ปิด" onclick="panel.close()">×</button></div>'+body+'<p id="msg" role="alert"></p>';if(!panel.open)panel.showModal();panel.scrollTop=0}
 // waits with the usual line in the middle of the page and goes on by itself
 let waitingFor=0
@@ -49,9 +49,7 @@ const least=v=>isDecor(v)||isProp(v)?2:10
 function lookSpec(v){let l=lookLines(v);return l.length===1?l[0][1]:l.map(([a,b])=>a+' '+b).join(' · ')}
 function spec(v){return v.w+' × '+v.d+' × '+v.h+' ซม. · '+woods[v.mat]+' · '+lookSpec(v)+(optionOf(v)&&decorKind[styleOf(v)]!=='shelf'?' · '+optionOf(v)[0]+' '+optionOf(v)[1][v.opt||0]:'')+(products[v.id].room===13?' · '+slopeText(v):'')+(modSpec(v)?' · '+modSpec(v):'')}
 async function api(path,data){
-let r=await fetch('./api/'+path,{headers:{'Content-Type':'application/json','Accept':'application/json'},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,cache:'no-store'})
-if(!r.ok)throw Error(String(r.status))
-return r.json()
+return deviceAccountData(path,data)
 }
 const guestKey='tfw.cart.1'
 function guestCart(){try{let v=JSON.parse(localStorage.getItem(guestKey));return Array.isArray(v)?v.filter(i=>products[i?.id]).map(full):[]}catch{return []}}
@@ -74,8 +72,8 @@ app.innerHTML='<div class="wrap">กำลังตรวจสอบสิท�
 try{let rows=await api('inbox',id?{id,status}:null);if(page==='inbox')app.innerHTML='<div class="wrap"><h1>คำสั่งซื้อจากลูกค้า</h1>'+(rows.map(v=>historyCard(v,true)).join('')||'<p class="section">ยังไม่มีคำขอ</p>')+'</div>'}catch{if(page==='inbox')app.innerHTML='<div class="wrap">เปิดหน้านี้ด้วยบัญชีผู้ดูแล Hatchable ของร้านเท่านั้น</div>'}}
 function account(){if(!user)return login()
 dialog('บัญชีของฉัน','<p>'+esc(user.email)+'</p><button class="link" onclick="logout()">ออกจากระบบ</button><a class="accountOrders" href="#order/mine" onclick="panel.close()"><b>คำสั่งซื้อของฉัน</b><span>'+(orders.length?orders.length+' รายการ':'ยังไม่มีรายการ')+'</span></a>')}
-function logout(){safe(async()=>{await window.hatchable.auth.signOut();chosen=working=backup=null;user=null;plans=localRooms();filterRoom=0;if($('intro'))refreshIntro();user=null;cart=[];orders=[];edit=-1;$('count').hidden=true;$('userLabel').textContent='เข้าสู่ระบบ';panel.close();location.hash='home';notify('ออกจากระบบแล้ว')})}
-function add(){let next=cart.slice();if(edit>=0&&next[edit])next[edit]={...o};else next.push({...o});save(next)}
+function logout(){safe(async()=>{await (await storeAuth()).logout();chosen=working=backup=null;user=null;plans=localRooms();filterRoom=0;if($('intro'))refreshIntro();user=null;cart=[];orders=[];edit=-1;$('count').hidden=true;$('userLabel').textContent='เข้าสู่ระบบ';panel.close();location.hash='home';notify('ออกจากระบบแล้ว')})}
+function add(){if(!user&&storeFirebaseConfig)return login(add);let next=cart.slice();if(edit>=0&&next[edit])next[edit]={...o};else next.push({...o});save(next)}
 function save(next){if(!user){if(next.length>60)return notify('ตะกร้าเต็มแล้ว (60 รายการ)');cart=next;edit=-1;try{localStorage.setItem(guestKey,JSON.stringify(cart))}catch{notify('เบราว์เซอร์นี้เก็บตะกร้าไม่ได้ รายการจะหายเมื่อปิดหน้า')}countCart();if($('settings'))settings();return basket()}safe(async()=>{await sync({items:next});edit=-1;if($('settings'))settings();basket()})}
 function change(i,n){let next=cart.map(v=>({...v}));if(!n||next[i].qty+n<1)next.splice(i,1);else next[i].qty=Math.min(99,next[i].qty+n);save(next)}
 function revise(i){if(!here(cart[i])||!meshes.Props)return void bring(cart[i],'Props').then(()=>revise(i))
@@ -96,7 +94,7 @@ app.innerHTML='<div class="loader">กำลังโหลดโมเดล 3D
 try{
  plans=localRooms();cart=guestCart();countCart()
  pageNeeds()?.catch(()=>{}) // on its way while the account is asked
- try{let session=await window.hatchable?.auth?.getSession();if(session?.user){user=session.user;plans=[];await Promise.all([sync().then(mergeGuest),api('rooms').then(v=>plans=v)])}}catch{notify('โหลดข้อมูลบัญชีไม่สำเร็จ')}
+ try{const profile=storeFirebaseConfig&&(await storeAuth()).current();if(profile){user=profile;plans=[];await Promise.all([sync().then(mergeGuest),api('rooms').then(v=>plans=v)])}}catch{notify('โหลดข้อมูลบัญชีไม่สำเร็จ')}
  window.addEventListener('hashchange',route)
  route()
  // the first page is there; now the rest, so every other page opens without waiting. The full size of the surfaces comes last
@@ -119,7 +117,7 @@ function slideNav(){
  let n=$('count').textContent;new MutationObserver(()=>{let t=$('count').textContent;if(t!==n&&+t>+n){let b=bar.querySelector('.bag');b.classList.remove('nod');void b.offsetWidth;b.classList.add('nod')}n=t}).observe($('count'),{childList:true,characterData:true,subtree:true})
  slideNav()
  // small screens: the menu comes down from the top bar
- let burger=bar.querySelector('.burger'),me=nav.querySelector('.menuMe'),name=()=>{me.querySelector('b').textContent=user?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัครสมาชิก';me.querySelector('small').textContent=user?.email||'เก็บแบบและห้องไว้ในบัญชี'}
+ let burger=bar.querySelector('.burger'),me=nav.querySelector('.menuMe'),name=()=>{me.querySelector('b').textContent=user?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัครสมาชิก';me.querySelector('small').textContent=user?.email||'เก็บห้องแยกตามบัญชีในเครื่องนี้'}
  let small=matchMedia('(max-width:900px)'),set=on=>{on=on&&small.matches;name();bar.classList.toggle('menuOpen',on);burger.setAttribute('aria-expanded',on);burger.setAttribute('aria-label',on?'ปิดเมนู':'เปิดเมนู');nav.inert=small.matches&&!on;document.documentElement.classList.toggle('menuLock',on)}
  shutMenu=()=>set(false);burger.onclick=()=>set(!bar.classList.contains('menuOpen'))
  nav.addEventListener('click',e=>{if(e.target.closest('a'))set(false)});bar.querySelector('.menuShade').onclick=shutMenu;small.addEventListener('change',shutMenu);addEventListener('hashchange',shutMenu)

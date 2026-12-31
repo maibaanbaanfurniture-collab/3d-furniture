@@ -8,7 +8,7 @@ const cloth=['#d8cdbd','#b9b2a4','#8f9488','#6f7560','#a9552f','#c9a878','#7b8a8
 const first=['Aka','Ao','Asa','Fuji','Hama','Hoshi','Ishi','Iwa','Kawa','Kaze','Kino','Kiri','Kuro','Matsu','Mizu','Naga','Naka','Nishi','Oto','Saka','Shima','Shira','Sugi','Taka','Take','Tani','Tsuki','Uchi','Wata','Yama'],second=['be','da','gi','hara','ki','ko','ma','mi','mo','ne','no','ra','ri','se','to','wa','ya'],used=new Set(products.map(p=>p.name))
 let at=0,nameNow=null;const nameNext=()=>{if(nameNow)return nameNow();for(;;){let i=at++,n=first[(i*7)%30]+second[(i+Math.floor(i/510)+Math.floor(i/30))%17];if(!used.has(n)){used.add(n);return n}}}
 function put(room,kind,type,rows,extra={}){
- for(let [w,d,h,price,c,make,more] of rows){if(make?.bowl)h+=24;products.push({name:nameNext(),kind,room,w,d,h,price,type,color:typeof c==='string'?c:wood[c],id:products.length,mat:0,finish:0,surface:0,qty:1,...(type==='wall'?{opt:0}:{}),...extra,...(make?{make}:{}),...more})}
+ for(let [w,d,h,price,c,make,more] of rows){if(make?.bowl)h+=24;products.push({name:nameNext(),kind,room,w,d,h,price,type,color:typeof c==='string'?c:wood[c],id:products.length,mat:1,finish:0,surface:0,qty:1,...(type==='wall'?{opt:0}:{}),...extra,...(make?{make}:{}),...more})}
 }
 const T_=(o={})=>({f:'table',...o}),C=(grid,o={})=>({f:'cabinet',grid,...o}),R=(o={})=>({f:'rack',...o}),S=(o={})=>({f:'chair',...o}),F=(o={})=>({f:'sofa',...o}),P=(o={})=>({f:'pouf',...o}),X=(o={})=>({f:'crate',...o}),Q=(kind,o={})=>({f:'stand',kind,...o})
 const seat=h=>({seat:h/100}),ex=n=>({ex:n})

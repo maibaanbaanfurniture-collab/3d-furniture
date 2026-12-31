@@ -33,7 +33,7 @@ function takeCut(q,tilt){
  let hollow=t>.058&&w>.19;return {t,w,l,stick:!hollow&&(slim||t>.026&&w<.115&&l>w*2.2||t>.058&&w<.19),hollow,bent}
 }
 function takeOff(v,cuts){
- let body=furniture(isWindow(v)?{...v,open:0}:showcase(v),true),rows=new Map(),Q={r:[],x:{},n:{part:0,door:[],drawer:0,hand:0,leaf:0,lamp:0},b:[v.w,v.d,v.h]};body.updateMatrixWorld(true)
+ flushOff=true;let body;try{body=furniture(isWindow(v)?{...v,open:0}:showcase(v),true)}finally{flushOff=false}let rows=new Map(),Q={r:[],x:{},n:{part:0,door:[],drawer:0,hand:0,leaf:0,lamp:0},b:[v.w,v.d,v.h]};body.updateMatrixWorld(true)
  let shown=m=>{for(;m;m=m.parent)if(!m.visible)return false;return true},fx=m=>{for(;m;m=m.parent)if(typeof m.userData.fx==='number')return true;return false},head=m=>{for(;m;m=m.parent)if(m.userData.head)return true;return false},add=(k,n)=>Q.x[k]=(Q.x[k]||0)+n,doors=new Map()
  body.traverse(m=>{
   if(takeSkip(m)||!shown(m)||fx(m))return;let u=m.userData,part=u.part||'',g=m.geometry;if(exampleOnly(part)||part==='soft:mattress')return
@@ -103,7 +103,7 @@ async function loadPrices(){
  try{setBook(JSON.parse(localStorage.getItem('tfw.rates')),false)}catch{}
  let [t,b]=await Promise.all([takes?null:get('takes.json'+takesV),get('book.json')]);if(t)takes=t;if(b)setBook(typeof bookMine==='function'&&bookDemo()?bookMine(b):b);repriced()
 }
-const takesV='?v=117'
+const takesV='?v=120'
 // what is on the screen learns the new price
 function repriced(){
  clearTimeout(repriced.wait);repriced.wait=setTimeout(()=>{priceIn.clear();try{if(page==='design'&&$('price')&&o)refreshPrices();else if(page==='design'&&$('grid')&&market.list)filter(Math.max(24,market.n));if(page==='order'){orderItems();orderBill()}if($('decorDock'))studio?.redraw?.();if(page==='home')retitle()}catch(e){console.warn('reprice',e)}},60)
@@ -123,7 +123,8 @@ const rawSkin={surface:0,finish:0,color:'#ffffff'}
 function skinOf(v,look){
  let l=lookFor(v,look)||(upholstered(v)?rawSkin:v),f=l.finish||0
  if(l.surface===5)return {none:true};if(l.surface===2||l.surface===3)return {film:l.surface===3?'mel':/^ลาย/.test(ppFor(l)?.category||'')?'hpl.wood':'hpl.plain'}
- return {fin:l.surface===0?f===2?'fin.lacquer':'fin.clear':l.surface===4?'fin.stain':isStain(l)?'fin.lacquer':f===2?'fin.gloss':'fin.solid'}
+ // clear on timber in its own colour; any other tone of the catalogue is a stain
+ return {fin:l.surface===0?f===2?'fin.lacquer':realWood(l)===undefined&&!(upholstered(v)&&!v.tint?.[look])?'fin.stain':'fin.clear':l.surface===4?'fin.stain':isStain(l)?'fin.lacquer':f===2?'fin.gloss':'fin.solid'}
 }
 const finShare=(look,t)=>look==='inner'?t<=10?rate('n.back'):rate('n.inner'):/^tray/.test(look)?rate('n.tray'):1
 // has the drawing been changed so that the machine needs a new file? A new size alone does not

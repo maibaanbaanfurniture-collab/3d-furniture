@@ -29,7 +29,7 @@ if(r==='login'){history.replaceState(null,'','#home');setTimeout(()=>user?accoun
 page=['design','inbox','about','coupon','order','guide','prices'].includes(r)?r:'home'
 document.body.className=page
 document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page));slideNav()
-if(page==='home'){roomEdit=null;if(r==='room')walkIn(chosen);else{intro();if(r==='myrooms'){roomList();if(id==='recover')scanRooms()}}}
+if(page==='home'){roomEdit=null;if(r==='room')walkIn(chosen);else{intro();if(r==='plan'&&id)importOutline(id);if(r==='myrooms'){roomList();if(id==='recover')scanRooms()}}}
 else if(page==='inbox')inbox()
 else if(page==='prices')booksPage(id)
 else if(page==='about')about()
@@ -130,3 +130,34 @@ function slideNav(){
  shutMenu=()=>set(false);burger.onclick=()=>set(!bar.classList.contains('menuOpen'))
  nav.addEventListener('click',e=>{if(e.target.closest('a'))set(false)});bar.querySelector('.menuShade').onclick=shutMenu;small.addEventListener('change',shutMenu);addEventListener('hashchange',shutMenu)
  addEventListener('keydown',e=>{if(e.key==='Escape'&&bar.classList.contains('menuOpen')){set(false);burger.focus()}});set(false)}
+
+// Compact import link: centimetres, front-left recess, finishes and corner columns.
+function importOutline(code){
+ const parts=code.split('-')
+ if(!/^([0-9]{1,5}-){5}([a-f0-9]{6}-){3}([0-9]{1,3}-){4}[0-9]{1,3}$/i.test(code))return notify('ลิงก์แบบห้องไม่ถูกต้อง')
+ const [w,d,a,b,h,,,,pw,pd,qw,qd]=parts.map(n=>+n/100)
+ const wall='#'+parts[5],green='#'+parts[6],floor='#'+parts[7]
+ const spec={name:'ห้องใหม่',w,d,h,set:0,wall,paint:{L0:green},floor,pattern:+parts[12],skirt:0,
+  cuts:[{x:0,z:Math.round((d-b)*100)/100,w:a,d:b}],
+  posts:[{x:pw/2,z:pd/2,w:pw,d:pd,c:green,at:'00'},{x:w-qw/2,z:qd/2,w:qw,d:qd,c:wall,at:'20'}]}
+ if(a>=w||b>=d||pw+qw>=w||Math.max(pd,qd)>=d-b||!roomValid(spec))return notify('ขนาดห้องไม่ถูกต้อง')
+ const same=plans.find(v=>v.outline===code)
+ dialog('ห้องใหม่ · '+sizeText(spec),'<p>กว้าง '+w+' ม. × ลึก '+d+' ม. · เว้ามุมซ้าย '+a+' × '+b+' ม.</p><p class="sub">'+(same?'เพิ่มแบบนี้ไว้แล้ว':user?'บันทึกแยกจากห้องเดิมในเครื่องนี้ · '+esc(user.email):'บันทึกในเบราว์เซอร์นี้ เมื่อเข้าสู่ระบบห้องจะย้ายเข้าบัญชี')+'</p><button id="useOutline" class="cta">'+(same?'เปิดห้องที่บันทึกไว้':'เพิ่มในห้องของฉัน')+'</button>')
+ $('useOutline').onclick=()=>{
+  if(same){panel.close();location.hash='#home/'+same.id;return}
+  const key=user?'tfw.device.v1.'+user.id+'.rooms':localKey
+  try{
+   const rows=JSON.parse(localStorage.getItem(key)||'[]')
+   if(!Array.isArray(rows))throw Error()
+   let v=rows.find(r=>r?.outline===code&&roomValid(r))
+   if(!v){
+    let name=spec.name,i=1
+    while(rows.some(r=>roomKey(String(r?.name))===roomKey(name)))name=spec.name+' '+(++i)
+    v={...spec,id:crypto.randomUUID(),name,outline:code}
+    localStorage.setItem(key,JSON.stringify([v,...rows]))
+   }
+   plans=[v,...plans.filter(r=>r.id!==v.id)]
+   panel.close();location.hash='#home/'+v.id
+  }catch{$('msg').textContent='บันทึกไม่ได้ โปรดตรวจสอบพื้นที่ว่างในเครื่อง'}
+ }
+}

@@ -48,9 +48,17 @@ function authMessage(e){
  })[e.code]||'เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง'
 }
 function deviceAccountData(path,data){
- if(!user||!['cart','rooms'].includes(path))throw Error('401')
+ if(!user||!['cart','rooms','saves'].includes(path))throw Error('401')
  const key='tfw.device.v1.'+user.id+'.'+path
  const rows=JSON.parse(localStorage.getItem(key)||'[]')
+ if(path==='saves'){
+  if(!data)return rows
+  const prior=rows.find(x=>x.name===data.name)
+  if((prior?.rev||0)!==data.rev)return {rev:0,data:{},...prior,clash:true}
+  const row={...data,rev:data.rev+1}
+  localStorage.setItem(key,JSON.stringify([...rows.filter(x=>x.name!==data.name),row]))
+  return row
+ }
  if(path==='cart'){
   if(data?.send)throw Error('offline')
   if(data)localStorage.setItem(key,JSON.stringify(data.items))

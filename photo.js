@@ -8,15 +8,15 @@ function mountRoomCamera(scene,viewer,mode,mini){
  box.className='photoLab';box.setAttribute('aria-label','ภาพถ่ายห้อง')
  box.innerHTML='<div class="photoBar"><strong>ภาพถ่ายห้อง</strong><button class="dismiss" aria-label="ปิดภาพตัวอย่าง"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>'+
  '<div class="proof"><img hidden alt="ภาพถ่ายห้อง"><div role="status" class="scanState">กำลังจัดมุมกล้อง…</div><button class="step before" aria-label="ภาพก่อนหน้า">‹</button><button class="step after" aria-label="ภาพถัดไป">›</button></div>'+
- '<div class="film"></div><div class="photoBar result"><div><strong class="resolution"></strong><small role="status"></small></div><div class="photoActions"><button class="queueRender" hidden title="บันทึกภาพมุมนี้ใน Hatchable เพื่อสั่งเจนผ่านแชต">ส่งมุมนี้ไปรอ GPT</button><button class="freeAI" hidden>นำภาพเข้าเอง</button><button class="compareRoom" hidden></button><a class="savePhoto" hidden>ดาวน์โหลดทั้งหมด</a></div></div><div class="photoNote queueHint" hidden role="status"></div><div class="photoNote manual" hidden></div>'
+ '<div class="film"></div><div class="photoBar result"><div><strong class="resolution"></strong><small role="status"></small></div><div class="photoActions"><button class="queueRender" hidden title="บันทึกภาพมุมนี้ใน Hatchable เพื่อสั่งเจนผ่านแชต">ส่งมุมนี้ไปรอ GPT</button><button class="compareRoom" hidden></button><button type="button" class="savePhoto" hidden></button></div></div><div class="photoNote queueHint" hidden role="status"></div>'
  document.body.append(box)
- const get=s=>box.querySelector(s),proof=get('img'),status=get('.scanState'),save=get('.savePhoto'),compare=get('.compareRoom'),note=get('.manual'),film=get('.film')
+ const get=s=>box.querySelector(s),proof=get('img'),status=get('.scanState'),save=get('.savePhoto'),compare=get('.compareRoom'),film=get('.film')
  const next=()=>new Promise(r=>requestAnimationFrame(r))
- let seq=0,urls=[],album=[],idx=0,ai=true,zipUrl
+ let seq=0,urls=[],album=[],idx=0,ai=true,files=[]
  function url(blob){let u=URL.createObjectURL(blob);urls.push(u);return u}
  function close(){
   clearTimeout(poll);seq++;scene.userData.capturing=false;take.disabled=false
-  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];album=[];film.replaceChildren();proof.removeAttribute('src');save.removeAttribute('href');zipUrl=null
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];album=[];film.replaceChildren();proof.removeAttribute('src');files=[]
  }
  box.onclose=close;get('.dismiss').onclick=()=>box.close()
  box.onclick=e=>{if(e.target===box){let r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close()}}
@@ -105,7 +105,7 @@ function mountRoomCamera(scene,viewer,mode,mini){
  let poll,canQueue=false
  const request=get('.queueRender'),hint=get('.queueHint')
  async function renderAPI(body){
- let r=await fetch('./api/room-render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ let r=await fetch('/api/room-render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
  if(!r.ok)throw Error(String(r.status))
  return r.json()
  }
@@ -135,7 +135,7 @@ function mountRoomCamera(scene,viewer,mode,mini){
  }
  }
  queueUI()
- if(updated){ai=true;show(idx);save.hidden=true;await pack(id)}
+ if(updated){ai=true;show(idx);pack()}
  }catch(e){if(id===seq&&e.message==='403')canQueue=false}
  if(id===seq&&album.some(a=>a.job&&!a.real))poll=setTimeout(()=>pollJobs(id),12000)
  }
@@ -166,9 +166,6 @@ function mountRoomCamera(scene,viewer,mode,mini){
  if(!album.length)return
  idx=(i+album.length)%album.length
  queueUI();let item=album[idx],real=ai&&item.real
- single.href=item.url;single.download='room-0'+(idx+1)+'.png'
- get('.angleName').textContent='มุมที่ '+(idx+1)+' · '+item.name
- feedback.textContent=''
  proof.src=real?item.real.url:item.url;proof.hidden=false;status.hidden=true
  get('.resolution').textContent=(idx+1)+' / 6　'+item.name+' · '+(real?'AI':'3D')
  compare.hidden=!item.real;compare.textContent=real?'ดูต้นแบบ 3D':'ดูภาพสมจริง'
@@ -180,12 +177,25 @@ function mountRoomCamera(scene,viewer,mode,mini){
  let start=0
  proof.onpointerdown=e=>{start=e.clientX;proof.setPointerCapture(e.pointerId)}
  proof.draggable=false;proof.onpointerup=e=>{let dx=e.clientX-start;if(Math.abs(dx)>36)show(idx+(dx<0?1:-1))}
- async function pack(id){
- let files=[]
- album.forEach((a,i)=>{files.push(['0'+(i+1)+'-model.png',a.file]);if(a.real)files.push(['0'+(i+1)+'-photo.png',a.real.file])})
- let zip=await roomArchive(files);if(id!==seq)return
- if(zipUrl)URL.revokeObjectURL(zipUrl)
- save.href=zipUrl=url(zip);save.download='TFW-Furniture-'+Date.now()+'.zip';save.textContent='ดาวน์โหลด '+files.length+' ภาพ · ZIP';save.hidden=false
+ // ---- the pictures go onto the device one by one, as pictures. On a phone or tablet through its own share sheet, where
+ // “save 6 images” puts them all into the album at once; on a computer they are downloaded
+ const handheld=matchMedia('(pointer:coarse)').matches
+ function pack(){
+ let room=(custom?mode.name:bed?'ห้องนอน':'ห้องนั่งเล่น').replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').slice(0,40);files=[]
+ album.forEach((a,i)=>{files.push(new File([a.file],'TFW-'+room+'-'+(i+1)+'.png',{type:'image/png'}));if(a.real)files.push(new File([a.real.file],'TFW-'+room+'-'+(i+1)+'-สมจริง.png',{type:'image/png'}))})
+ save.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 20h14"/></svg><span>บันทึก '+files.length+' ภาพ'+(handheld?'ลงอัลบั้ม':'ลงเครื่อง')+'</span>';save.hidden=!files.length
+ }
+ save.onclick=async()=>{
+ let id=seq,info=get('small'),n=files.length;save.disabled=true
+ try{
+ if(handheld&&navigator.canShare?.({files})){
+ info.textContent='เลือก “บันทึก '+n+' ภาพ” เพื่อเก็บเข้าอัลบั้ม'
+ try{await navigator.share({files});if(id===seq)info.textContent='ส่ง '+n+' ภาพแล้ว';return}catch(e){if(e.name==='AbortError'){if(id===seq)info.textContent='ยังไม่ได้บันทึก กดอีกครั้งได้';return}}}
+ for(let i=0;i<n;i++){
+ info.textContent='กำลังบันทึก '+(i+1)+' / '+n;let a=document.createElement('a');a.href=url(files[i]);a.download=files[i].name;document.body.append(a);a.click();a.remove()
+ await new Promise(r=>setTimeout(r,450));if(id!==seq)return}
+ info.textContent='บันทึก '+n+' ภาพแล้ว ดูได้ใน'+(handheld?'อัลบั้มหรือไฟล์':'โฟลเดอร์ดาวน์โหลด')
+ }finally{save.disabled=false}
  }
  async function decoded(blob){
   let bmp=await createImageBitmap(blob)
@@ -199,31 +209,9 @@ function mountRoomCamera(scene,viewer,mode,mini){
  }
 
 
- const free=get('.freeAI')
- note.innerHTML='<strong class="angleName"></strong><p>แนบภาพมุมนี้ใน ChatGPT แล้ววางคำสั่งเพื่อสร้างภาพสมจริง ใช้โควตาตามบัญชีของคุณ เว็บไม่ส่งภาพอัตโนมัติ</p><div class="freeSteps"><a class="single">บันทึกภาพมุมนี้</a><button class="copyText">คัดลอกคำสั่ง</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">เปิด ChatGPT ↗</a><button class="bring">นำภาพกลับมาเทียบ</button></div><input hidden type="file" accept="image/png,image/jpeg,image/webp"><textarea aria-label="คำสั่งสร้างภาพ" readonly hidden></textarea><div class="feedback" role="status"></div>'
- const single=get('.single'),feedback=get('.feedback'),picker=get('input'),field=get('textarea')
- free.onclick=()=>{note.hidden=!note.hidden;free.setAttribute('aria-expanded',String(!note.hidden));if(!note.hidden)note.scrollIntoView({block:'nearest'})}
- field.value='สร้างภาพถ่ายสถาปัตยกรรมที่สมจริงจากภาพห้อง 3D ที่แนบ รักษามุมกล้อง อัตราส่วนภาพ สัดส่วน สี ผังห้อง ตำแหน่งและจำนวนเฟอร์นิเจอร์ทุกชิ้นตามต้นฉบับ เปลี่ยนวัสดุให้เหมือนไม้จริง ผ้าจริง และของใช้จริง ใช้แสงธรรมชาติ เงาสัมผัสและแสงสะท้อนที่สมจริง ไม่เพิ่มหรือลบวัตถุ ห้ามใส่ข้อความ ลายน้ำ หรือกรอบ ส่งเฉพาะภาพถ่าย'
- get('.copyText').onclick=async()=>{try{await navigator.clipboard.writeText(field.value);feedback.textContent='คัดลอกแล้ว · แนบภาพและวางคำสั่งใน ChatGPT'}catch{field.hidden=false;field.focus();field.select();feedback.textContent='เลือกคัดลอกข้อความด้านบน'}}
- get('.bring').onclick=()=>picker.click()
- picker.onchange=async()=>{
- let f=picker.files[0],id=seq,i=idx,item=album[i];picker.value=''
- if(!f||!item)return
- if(!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>20*1024*1024){feedback.textContent='เลือก PNG, JPG หรือ WebP ขนาดไม่เกิน 20 MB';return}
- get('.bring').disabled=true
- try{
- let result=await decoded(f)
- if(id!==seq)return
- if(item.real)URL.revokeObjectURL(item.real.url)
- item.real={file:result.file,url:url(result.file)};ai=true;show(i)
- save.hidden=true;await pack(id)
- if(id===seq)feedback.textContent='เพิ่มภาพมุมนี้ใน ZIP แล้ว · กดดูต้นแบบ 3D เพื่อเปรียบเทียบ'
- }catch{if(id===seq)feedback.textContent='นำเข้าภาพไม่สำเร็จ ลองเลือกไฟล์อีกครั้ง'}
- finally{get('.bring').disabled=false}
- }
  async function capture(){
  let id=++seq;idx=0;ai=true;canQueue=false;hint.hidden=request.hidden=true
- free.hidden=true;proof.hidden=save.hidden=compare.hidden=note.hidden=true;status.hidden=false;status.textContent='กำลังจัดมุมกล้อง…'
+ proof.hidden=save.hidden=compare.hidden=true;status.hidden=false;status.textContent='กำลังจัดมุมกล้อง…'
  let info=get('small');info.textContent='';get('.resolution').textContent='ภาพถ่ายห้อง'
  let poses=[...frames(),null],names=custom||scene.userData.edited?['มุมหลัก','ด้านหน้า','ด้านข้าง','มุมเฉียง','มุมย้อน','ผังห้อง']:bed?['มุมหลัก','มุมทำงาน','มุมพักผ่อน','โต๊ะทำงาน','ข้างเตียง','ผังห้อง']:['หน้าตรง','มุมหน้าต่าง','มุมโคมไฟ','โต๊ะกลาง','มุมพักผ่อน','ผังห้อง']
  for(let i=0;i<6;i++){
@@ -240,10 +228,10 @@ function mountRoomCamera(scene,viewer,mode,mini){
  album.push({file,width:c.width,height:c.height,url:url(file),name:names[i]});c.width=c.height=1
  if(!i)show(0)
  }
- await pack(id)
- }catch(e){if(id!==seq)return;info.textContent='ถ่ายภาพไม่ครบ กรุณาปิดแล้วลองใหม่';if(album.length)await pack(id);return}
+ pack()
+ }catch(e){if(id!==seq)return;info.textContent='ถ่ายภาพไม่ครบ กรุณาปิดแล้วลองใหม่';pack();return}
  info.textContent='ถ่ายครบ 6 มุม · ฟรีบนอุปกรณ์นี้'
- free.hidden=false;free.setAttribute('aria-expanded','false');field.hidden=true;queueInit(id)
+ queueInit(id)
  }
  take.onclick=()=>{if(box.open||studio?.moving)return;scene.userData.capturing=true;take.disabled=true;box.showModal();capture()}
  return ()=>{close();take.remove();box.remove()}
@@ -288,17 +276,3 @@ function finishRoomImage(canvas,ctx,isolated){
  ctx.fillStyle=grad;ctx.fillRect(0,0,w,h)
 }
 
-async function roomArchive(files){
-let parts=[],central=[],offset=0,total=0
-function block(n){let buf=new Uint8Array(n),v=new DataView(buf.buffer);return [buf,(i,x)=>v.setUint16(i,x,true),(i,x)=>v.setUint32(i,x,true)]}
-let table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i})
-for(let [name,file] of files){
-let path=new TextEncoder().encode(name),bytes=new Uint8Array(await file.arrayBuffer()),crc=-1
-for(let i=0;i<bytes.length;i++)crc=table[(crc^bytes[i])&255]^(crc>>>8)
-let [local,u,w]=block(30);w(0,0x04034b50);u(4,20);u(12,33);w(14,~crc);w(18,bytes.length);w(22,bytes.length);u(26,path.length)
-let [entry,s,t]=block(46);t(0,0x02014b50);s(4,20);entry.set(local.subarray(4),6);t(42,offset)
-parts.push(local,path,bytes);central.push(entry,path);offset+=30+path.length+bytes.length;total+=46+path.length
-}
-let [end,s,t]=block(22);t(0,0x06054b50);s(8,files.length);s(10,files.length);t(12,total);t(16,offset)
-return new Blob([...parts,...central,end],{type:'application/zip'})
-}

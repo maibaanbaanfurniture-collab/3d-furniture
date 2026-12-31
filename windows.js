@@ -162,7 +162,7 @@ const plankCache=new Map()
 function plank(w,h,d){
  let k=[w,h,d].map(x=>x.toFixed(3)).join();if(plankCache.has(k))return plankCache.get(k)
  let g=new T.BoxGeometry(w,h,d),p=g.attributes.position,n=g.attributes.normal,uv=[],flat=w>h
- for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.abs(n.getX(i))>.5?z:x;uv.push(...(flat?[x+z,y*2]:[y,a*2+z*.4]))}
+ for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i),side=Math.abs(n.getX(i))>.5,cap=Math.abs(n.getY(i))>.5;uv.push(...(flat?side?[z+w/2,y*2]:[x,(cap?z+h/2:y)*2]:cap?[z+h/2,x*2]:[y,(side?z+w/2:x)*2]))}
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));plankCache.set(k,g);return g
 }
 let viewMat

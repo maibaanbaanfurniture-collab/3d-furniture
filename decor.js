@@ -1,7 +1,7 @@
 // Things that hang on a wall: slat panels, picture frames, small shelves, a mirror, hooks and a lamp.
 // Built from the size the customer picks, so slats keep their real width and only their number changes.
 // v.up: a thing that usually stands somewhere, hung on the wall by the customer. Light and shallow things can be
-const canHang=v=>{let p=products[v.id];return p.type!=='wall'&&!isWindow(v)&&!p.drape&&!p.ceil&&!p.stairs&&(p.prop?!p.solid&&v.h>=4&&v.d<=62:v.d<=46&&v.h<=170&&/ตู้|ชั้น|กระจก|กล่อง|แขวน/.test(p.kind))}
+const canHang=v=>{let p=products[v.id];return p.type!=='wall'&&!isWindow(v)&&!p.drape&&!p.ceil&&!p.stairs&&(p.prop?!isBin(p.prop)&&!p.solid&&v.h>=4&&v.d<=62:v.d<=46&&v.h<=170&&/ตู้|ชั้น|กระจก|กล่อง|แขวน/.test(p.kind))}
 const isDecor=v=>products[v.id].type==='wall'||v.up===1,onWall=v=>isWindow(v)||isDecor(v),isSlat=v=>['Tate','Yoko'].includes(styleOf(v))
 const decorOptions={slat:['สีแผ่นรองหลัง',['ดำ','เทา','ครีม','เขียวเข้ม']],art:['ภาพในกรอบ',['ภูเขาหมอก','ดวงอาทิตย์','ใบไม้','เรขาคณิต','ลายคลื่น','ทะเลสาบ']],shelf:['ของบนชั้น',['มีของโชว์','ชั้นเปล่า']],hook:['สีตะขอ',['ทองเหลือง','ดำ']],lamp:['แสงไฟ',['เปิดไฟ','ปิดไฟ']]}
 const decorKind={Tate:'slat',Yoko:'slat',Oru:'slat',Gaku:'art',Mitsu:'art',Tana:'shelf',Hako:'shelf',Kake:'hook',Akari:'lamp'}

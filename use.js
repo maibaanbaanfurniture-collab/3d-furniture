@@ -1,18 +1,19 @@
 // Putting the set dressing to use: people walk up, reach out with a real hand, and open, switch on, pick up, drink, read or load
 // what stands there. actor.js owns the body and calls this with A, the few things of the body that are needed here.
 const useKinds={tablelamp:'light',floorlamp:'light',candle:'flame',tv:'tv',computer:'screen',laptop:'screen',speaker:'music',aircon:'cool',airtower:'cool',mug:'drink',glass:'drink',teapot:'pour',fruit:'eat',smallplant:'water',bigplant:'water',flowers:'water',bookrow:'read',bookstack:'read',photo:'admire',deskclock:'admire',frontwasher:'wash',topwasher:'wash'}
-const useOf=v=>{let p=products[v.id];return p.prop?p.prop.startsWith('fridge')||p.prop==='freezer_chest'?'fridge':useKinds[p.prop]||'':p.type==='wall'&&styleOf(v)==='Akari'&&!v.opt?'light':''}
+const useOf=v=>{let p=products[v.id];return p.prop?p.prop.startsWith('fridge')||p.prop==='freezer_chest'?'fridge':useKinds[p.prop]||(isBin(p.prop)||isDryer(p.prop)?'laundry':''):p.type==='wall'&&styleOf(v)==='Akari'&&!v.opt?'light':''}
 const useOn=it=>it.rec.power!==0
 // what can be asked for right now
 function useTasks(it){
- let k=useOf(it.rec.v),on=useOn(it),y=(it.rec.y||0)+(k==='water'?it.rec.v.h/100*(products[it.rec.v.id].prop==='bigplant'?.24:1)+.25:0)
+ let k=useOf(it.rec.v);if(k==='wash'||k==='laundry')return laundryTasks(it)
+ let on=useOn(it),y=(it.rec.y||0)+(k==='water'?it.rec.v.h/100*(products[it.rec.v.id].prop==='bigplant'?.24:1)+.25:0)
  if(y>1.75&&k!=='cool'||k==='screen'&&y>1.25||k==='eat'&&!fruitLeft(it))return []
  if(k==='screen'&&y<.35)return [on?'poweroff':'poweron']
- return {light:[on?'lightoff':'lighton'],flame:[on?'flameoff':'flameon'],tv:['watch',on?'poweroff':'poweron'],screen:['type',on?'poweroff':'poweron'],cool:[on?'cooloff':'coolon'],music:['dance'],wash:[it.wash?'washoff':'wash']}[k]||(k?[k]:[])
+ return {light:[on?'lightoff':'lighton'],flame:[on?'flameoff':'flameon'],tv:['watch',on?'poweroff':'poweron'],screen:['type',on?'poweroff':'poweron'],cool:[on?'cooloff':'coolon'],music:['dance']}[k]||(k?[k]:[])
 }
 // what is not for a child: fire, a hot pot, and what stands too high; the reason is told
-function useGrown(it){let p=products[it.rec.v.id].prop;return p==='candle'?'เรื่องไฟให้ผู้ใหญ่ทำนะ':p==='teapot'?'กาน้ำร้อน ให้ผู้ใหญ่รินนะ':/^(topwasher|freezer_chest|fridge_two_l|fridge_low|fridge_side|fridge_four|fridge_glass)$/.test(p)?'สูงเกินไปสำหรับเด็ก ให้ผู้ใหญ่ใช้แทน':''}
-const useVerbs={fridge:['เปิดตู้เย็น','กำลังหยิบของในตู้เย็น'],wash:['ซักผ้า','กำลังเอาผ้าไปซัก'],washoff:['หยุดเครื่อง','กำลังหยุดเครื่องซักผ้า'],read:['หยิบมาอ่าน','กำลังอ่านหนังสือ'],lighton:['เปิดไฟ','กำลังไปเปิดไฟ'],lightoff:['ปิดไฟ','กำลังไปปิดไฟ'],flameon:['จุดเทียน','กำลังไปจุดเทียน'],flameoff:['ดับเทียน','กำลังไปดับเทียน'],watch:['ดูทีวี','กำลังดูทีวี'],poweron:['เปิดเครื่อง','กำลังไปเปิดเครื่อง'],poweroff:['ปิดเครื่อง','กำลังไปปิดเครื่อง'],type:['ใช้คอม','กำลังใช้คอม'],coolon:['เปิดแอร์','กำลังเปิดแอร์'],cooloff:['ปิดแอร์','กำลังปิดแอร์'],dance:['เปิดเพลงเต้น','กำลังเต้น'],drink:['หยิบมาดื่ม','กำลังดื่ม'],pour:['รินชา','กำลังรินชา'],eat:['หยิบผลไม้กิน','กำลังกินผลไม้'],water:['รดน้ำ','กำลังรดน้ำต้นไม้'],admire:['หยิบมาดู','กำลังหยิบมาดู']}
+function useGrown(it){let p=products[it.rec.v.id].prop;return isWasher(p)||isBin(p)||isDryer(p)?'งานซักผ้าให้ผู้ใหญ่ทำนะ':p==='candle'?'เรื่องไฟให้ผู้ใหญ่ทำนะ':p==='teapot'?'กาน้ำร้อน ให้ผู้ใหญ่รินนะ':/^(freezer_chest|fridge_two_l|fridge_low|fridge_side|fridge_four|fridge_glass)$/.test(p)?'สูงเกินไปสำหรับเด็ก ให้ผู้ใหญ่ใช้แทน':''}
+const useVerbs={fridge:['เปิดตู้เย็น','กำลังหยิบของในตู้เย็น'],wash:['ซักผ้า','กำลังเอาผ้าไปซัก'],washoff:['หยุดเครื่อง','กำลังหยุดเครื่องซักผ้า'],launder:['เอาผ้าไปซัก','กำลังเอาผ้าไปซัก'],washdry:['ซักแล้วนำมาตาก','กำลังเอาผ้าไปซัก'],hang:['เอาผ้าไปตาก','กำลังเอาผ้าไปตาก'],takein:['เก็บผ้า','กำลังเก็บผ้า'],read:['หยิบมาอ่าน','กำลังอ่านหนังสือ'],lighton:['เปิดไฟ','กำลังไปเปิดไฟ'],lightoff:['ปิดไฟ','กำลังไปปิดไฟ'],flameon:['จุดเทียน','กำลังไปจุดเทียน'],flameoff:['ดับเทียน','กำลังไปดับเทียน'],watch:['ดูทีวี','กำลังดูทีวี'],poweron:['เปิดเครื่อง','กำลังไปเปิดเครื่อง'],poweroff:['ปิดเครื่อง','กำลังไปปิดเครื่อง'],type:['ใช้คอม','กำลังใช้คอม'],coolon:['เปิดแอร์','กำลังเปิดแอร์'],cooloff:['ปิดแอร์','กำลังปิดแอร์'],dance:['เปิดเพลงเต้น','กำลังเต้น'],drink:['หยิบมาดื่ม','กำลังดื่ม'],pour:['รินชา','กำลังรินชา'],eat:['หยิบผลไม้กิน','กำลังกินผลไม้'],water:['รดน้ำ','กำลังรดน้ำต้นไม้'],admire:['หยิบมาดู','กำลังหยิบมาดู']}
 // what somebody may do of their own accord; switches and laundry are left to the visitor
 const useFree=['fridge','read','drink','eat','water','admire','type']
 // ---- how a thing looks when it is off
@@ -41,7 +42,7 @@ function leafOf(it){
   pivot=[-.205,0,.266];far=-1.95;grip=[.186,.395,.305]
  }else if(key==='topwasher'){
   for(let m of [...g.children]){let c=m.userData.col;if(c==='#29343a')list.push(m);else if(c==='#c4c8ca')take(m,(x,y,z)=>z>-.09&&Math.abs(x)<.25)}
-  pivot=[0,.893,-.088];axis='x';far=-1.25;grip=[0,.905,.20];inner=new T.Group();let hole=(r,y,m)=>{let q=new T.Mesh(new T.CircleGeometry(r,40),m);q.rotation.x=-Math.PI/2;q.position.set(0,y,.07);inner.add(q)};hole(.150,.9040,partMat('#9aa0a3','metal'));hole(.134,.9046,coolMat('well',{color:'#0f1213',roughness:.7}));g.add(inner)
+  pivot=[0,.893,-.088];axis='x';far=-1.25;grip=[0,.905,.20]
  }else{
   let q=fridgeKinds[key],s=fridgeLeaf(q);if(!s)return null;box=g.children.find(c=>c.isGroup)||g
   for(let m of box.children){if(m.userData.use==='leaf')list.push(m);if(m.userData.use==='shut')shut.push(m)}
@@ -115,9 +116,9 @@ function gripWith(A,s,g,w){
  // where in the hand the thing sits: at a finger tip, in the crook of the fingers or in the palm
  let shape,at,r=(g.r||0)/z;if(g.tip){shape=handShapes[g.tip===2?'type':'point'];let W=palmWay(A.who),f=g.tip===2?2:1,q=fingerAt(A.who,f,shape[f])[3];at=[q.dot(W.f)+.002,q.dot(W.n)+.004,q.dot(W.t)]}
  else{let f=g.hook?M.hook:M.f,n=M.n+r+(g.hook?.006:0),d=(g.axis||Tw).clone().normalize();shape=closeRound(A.who,r,f,n,g.only??4,[d.dot(F),d.dot(N),d.dot(Tw)],g.up||0);at=[f,n,g.up||0]}
- let wrist=g.p.clone().addScaledVector(F,-at[0]*z).addScaledVector(N,-at[1]*z).addScaledVector(Tw,-at[2]*z),a=b['arm'+s],f=b['fore'+s],h=b['hand'+s],keep=[a,f,h].map(q=>q.quaternion.clone()),L=new T.Quaternion(),fq=new T.Quaternion(),best=null,near=A.hands.trial?[]:A.stiffNear(),el=new T.Vector3(),mid=new T.Vector3()
+ let wrist=g.p.clone().addScaledVector(F,-at[0]*z).addScaledVector(N,-at[1]*z).addScaledVector(Tw,-at[2]*z),a=b['arm'+s],f=b['fore'+s],h=b['hand'+s],keep=[a,f,h].map(q=>q.quaternion.clone()),L=new T.Quaternion(),fq=new T.Quaternion(),best=null,near=A.hands.trial?[]:A.stiffNear(),tight=near.length||!A.hands.trial&&A.nearWall(),el=new T.Vector3(),mid=new T.Vector3()
  // the elbow swings until the wrist is bent the least and it is clear of what stands there
- for(let sw=-.35;sw<=2.3;sw+=.15){armTo(b,s,wrist,1,sw);a.updateWorldMatrix(false,true);f.getWorldQuaternion(fq);L.copy(fq).invert().multiply(Q);let bend=2*Math.acos(Math.min(1,Math.abs(L.w))),cost=bend+.22*Math.abs(sw);if(near.length){f.getWorldPosition(el);if(A.inStiff(near,el))cost+=1.6;if(A.inStiff(near,mid.setFromMatrixPosition(a.matrixWorld).lerp(el,.6)))cost+=1;if(A.inStiff(near,mid.copy(wrist).lerp(el,.6)))cost+=1}if(!best||cost<best[0])best=[cost,sw];[a,f,h].forEach((q,i)=>q.quaternion.copy(keep[i]))}
+ for(let sw=-.35;sw<=2.3;sw+=.15){armTo(b,s,wrist,1,sw);a.updateWorldMatrix(false,true);f.getWorldQuaternion(fq);L.copy(fq).invert().multiply(Q);let bend=2*Math.acos(Math.min(1,Math.abs(L.w))),cost=bend+.22*Math.abs(sw);if(tight){f.getWorldPosition(el);if(A.inStiff(near,el))cost+=1.6;if(A.inStiff(near,mid.setFromMatrixPosition(a.matrixWorld).lerp(el,.6)))cost+=1;if(A.inStiff(near,mid.copy(wrist).lerp(el,.6)))cost+=1}if(!best||cost<best[0])best=[cost,sw];[a,f,h].forEach((q,i)=>q.quaternion.copy(keep[i]))}
  let U=A.hands,k='sw'+s;U[k]=U[k]==null||w<.15?best[1]:U[k]+(best[1]-U[k])*.2
  armTo(b,s,wrist,w,U[k]);a.updateWorldMatrix(false,true);f.getWorldQuaternion(fq);L.copy(fq).invert().multiply(Q);if(L.w<0)L.set(-L.x,-L.y,-L.z,-L.w);let bend=2*Math.acos(Math.min(1,L.w)),most=1.55;if(bend>most)L.slerp(new T.Quaternion(),1-most/bend)
  if(w>.99){let at=h.getWorldPosition(new T.Vector3()),e=at.distanceTo(wrist);U.slip=at.sub(wrist);if(e>(U.miss||0)){U.miss=e;let S=A.state;U.missAt=['gr','gl','rc','tk','dk','lean','crouch'].map(k=>k+S[k].toFixed(1)).join()+' L'+(U.lean||0).toFixed(2)+' D'+(U.dip||0).toFixed(2)+' s'+s}}
@@ -141,7 +142,7 @@ function useHands(A){
   G.position.copy(P.p);G.quaternion.copy(P.q);H.extra?.(G,P);G.updateMatrixWorld(true)
   for(let g of H.grips){let l=typeof g.f==='function'?g.f():g.f,q=P.q;grips[g.s]={p:new T.Vector3(...(typeof g.at==='function'?g.at():g.at)).applyMatrix4(G.matrixWorld),r:g.r,hook:g.hook,only:g.only,up:g.up,axis:g.axis&&new T.Vector3(...g.axis).applyQuaternion(q),t:g.t&&new T.Vector3(...(typeof g.t==='function'?g.t():g.t)).applyQuaternion(q),f:l&&new T.Vector3(...l).applyQuaternion(q)}}
  }
- let short=-9,arm=0,moved=false;for(let [s,w] of [[-1,S.gr],[1,S.gl]]){if(w<=.001){curlHand(A,s,null);continue}let g=(H&&!(U.free===s)&&grips[s])||U.reach?.[s]?.();if(g){let gap=gripWith(A,s,g,w)*w;if(H&&g===grips[s]&&w>.99&&(S.rc>0||S.tk>0||S.rm>0)&&!moved){moved=true;H.G.position.add(U.slip)}if(H&&g===grips[s]){if(!H.home||S.rm>0)gap=-.1;else gap*=H.work&&S.tk>0?S.tk:1-S.rc}if(gap>short){short=gap;arm=s}}}
+ let short=-9,arm=0,moved=false;for(let [s,w] of [[-1,S.gr],[1,S.gl]]){if(w<=.001){curlHand(A,s,null);continue}let g=(H&&!(U.free===s)&&grips[s])||U.reach?.[s]?.();if(g){let gap=gripWith(A,s,g,w)*w;if(H&&g===grips[s]&&w>.99&&(S.rc>0||S.tk>0||S.rm>0)&&!moved){moved=true;H.G.position.add(U.slip)}if(H&&g===grips[s]){if(!H.home||S.rm>0||H.easy&&S.rc>.98&&!(S.tk>0))gap=-.1;else gap*=H.work&&S.tk>0?S.tk:1-S.rc}if(gap>short){short=gap;arm=s}}}
  let need=Math.max(0,short);U.lean=need>.002?Math.min(.16,U.lean+Math.min(.03,need*.6+.002)):short<-.05||short===-9?Math.max(0,U.lean-.035):U.lean
  U.dip=need>.002&&U.lean>.10&&U.low?Math.min(.12,U.dip+Math.min(.015,need*.3)):short<-.07||short===-9?Math.max(0,U.dip-.02):U.dip;let turn=S.gr>.3&&S.gl>.3?0:-arm*Math.min(.38,U.lean*1.1);U.side+=(turn-U.side)*.12
  if(U.lean>.01&&!U.trial&&A.hits(/hip|spine|head/).length){U.lean=Math.max(0,U.lean-.06);U.dip=Math.max(0,U.dip-.03)}
@@ -151,7 +152,7 @@ const mouthOf=A=>A.who==='man'?new T.Vector3(0,.048,.118).applyMatrix4(A.bones.h
 // lets go of everything at once, whatever was going on
 function useDrop(A){
  let U=A.hands,H=U.hold;if(H){H.G.removeFromParent();if(H.back)H.back();U.hold=null}if(U.leaf){U.leaf.move(0);U.leaf=null}
- U.reach={};U.turn=null;U.low=false;U.free=0;U['sw-1']=U.sw1=null;for(let k of ['gr','gl','rc','lc','rm','tp','dk','nod','tk','bk'])A.state[k]=0;curlHand(A,-1,null);curlHand(A,1,null);A.using=null
+ U.reach={};U.turn=null;U.low=false;U.free=0;U['sw-1']=U.sw1=null;for(let k of ['gr','gl','rc','lc','rm','tp','dk','nod','tk','bk'])A.state[k]=0;curlHand(A,-1,null);curlHand(A,1,null);A.using=null;let tidy=U.tidy;U.tidy=null;tidy?.()
 }
 // something to water with, a basket with laundry, a cup next to the pot: what a deed needs has to be in the room
 const nearThing=(A,test,at,far=99)=>[...(A.scene.userData.items?.values()||[])].filter(t=>isProp(t.rec.v)&&test(products[t.rec.v.id].prop,t)).map(t=>[t,at?t.root.getWorldPosition(new T.Vector3()).distanceTo(at):0]).filter(q=>q[1]<far).sort((a,b)=>a[1]-b[1])[0]?.[0]
@@ -160,7 +161,7 @@ const fruitLeft=it=>it.root.children[0]?.children.filter(m=>m.visible&&['#8fa04a
 function* useProp(A,item,action,ask,blocked){
  let S=A.state,U=A.hands,K=A.K,z=A.size(),t=A.tween,k=useOf(item.rec.v),v=item.rec.v,{w,d,h}=A.dims(item),V=(...a)=>new T.Vector3(...a),stop=()=>A.pending(),toes=.065,reach=(K.hip+K.shoulder+toes+.52)*z,shoulder=(K.hip+K.shoulder)*z
  if(A.who==='kid'&&useGrown(item))return blocked(useGrown(item))
- useDrop(A);A.using=item.uid;let hold=H=>{if(U.hold)U.hold.G.removeFromParent();U.hold=H;if(H)A.scene.add(H.G);return H}
+ useDrop(A);A.using=item.uid;A.quit=false;let hold=H=>{if(U.hold)U.hold.G.removeFromParent();U.hold=H;if(H)A.scene.add(H.G);return H}
  let base=item.root.children[0],Yof=it=>it.root.getWorldPosition(V()).y,Y=()=>Yof(item),worldYaw=()=>A.root.rotation.y,ahead=(turn=0)=>V(Math.sin(worldYaw()+turn),0,Math.cos(worldYaw()+turn))
  let around=(front,far=[.42,.48,.56,.64,.74,.86,.98])=>far.flatMap(D=>(front?[0,.35,-.35]:[0,.5,-.5,1,-1,1.57,-1.57,2.2,-2.2,Math.PI]).map(a=>[Math.sin(a)*D,Math.cos(a)*D,a+Math.PI,D]))
  let low=y=>Math.max(0,Math.min(y<.36*z?.56:.42,(.80*z-y)*.80/z)),flip=p=>{if(p)delete item.rec.power;else item.rec.power=0;dressPower(item);A.scene.backdrop=null;A.scene.userData.keep?.(item)}
@@ -171,7 +172,7 @@ function* useProp(A,item,action,ask,blocked){
  // back and knees it takes: only one where no part of the body ends up in a piece of furniture is used. want: a way to look that is liked
  let stoop=0
  function plan(it,y,front,far,near=0,want){
-  let l=[],r=it.rec,turn=r.deg*Math.PI/180,at=it.root.position;for(let o of around(front,far)){let [x,q]=A.spin(r,o[0],o[1]);if(A.solid(x,q,.04+.07*z))continue;let tight=A.solid(x,q,.17)?.06:0
+  let l=[],r=it.rec,turn=r.deg*Math.PI/180,at=it.root.position;for(let o of around(front,far)){let [x,q]=A.spin(r,o[0],o[1]);if(A.solid(x,q,.04+.07*z)||A.walled(x,q,x+(r.x-x)*.9,q+(r.z-q)*.9))continue;let tight=A.solid(x,q,.17)?.06:0
    for(let c of new Set([0,.10,.20,.30,low(y)*.5,low(y)].filter(c=>c<=.31||c===low(y)).concat(y>shoulder-.12||A.who==='kid'&&it.rec.on?[-.03,-toes]:[]))){let a=bend(o[3]-near,y,c);if(a!=null&&it.rec.on&&y>.55*z&&y<shoulder-.04&&(K.hip-c+K.shoulder*Math.cos(a))*z<y+.005)a=null   // the shoulder stays above the table
     if(a!=null)l.push({o:[...o,a,c],s:{x,z:q,yaw:o[2]+turn,lean:a,crouch:c},cost:a+Math.abs(c)*(c<0?(y>shoulder+.06?1.4:5):y>.72*z?2.6:.6)+Math.abs(o[2]-Math.PI)*.05+tight+(want?want(o[2]+turn):0)})}}
   l.sort((a,b)=>a.cost-b.cost);let good=[],near2=[];for(let q of l.slice(0,90)){let n=A.wouldHit(q.s,/hip|spine|head|thigh|calf|arm/);if(!n){good.push(q.o);if(good.length>5)break}else if(n<3)near2.push(q.o)}
@@ -186,9 +187,9 @@ function* useProp(A,item,action,ask,blocked){
  const span=(()=>{let L=K.layout,d=(a,b)=>Math.hypot(...L[a][1].map((v,i)=>v-L[b][1][i]))/100;return (d('arm1','fore1')+d('fore1','hand1')+palms[A.who].f-.022)*z})(),tipOn=.07*z
  function bend(D,y,c=stoop){let arm=span,s=K.shoulder*z,hip=(K.hip-c)*z;for(let a=.04;a<(c>.4?1.16:1);a+=.02){let dy=hip+s*Math.cos(a)-y,dx=D-s*Math.sin(a);if(Math.hypot(dx,dy)<arm)return a}return null}
  // at the thing itself, facing it: how close, how low and how far over to reach a point (in the room) from the place x along its front
- function fit(p,x,outs,cs=[0,.12,.24,.36,.46],near=0){
-  let q=item.root.worldToLocal(p.clone()),turn=item.rec.deg*Math.PI/180,l=[];for(let o of outs)for(let c of cs){let a=bend(Math.hypot(q.x-x,q.z-o)-near,p.y,c);if(a!=null)l.push([a+c*.6,o,a,c])}
-  l.sort((a,b)=>a[0]-b[0]);let best=null;for(let [,o,a,c] of l.slice(0,90)){let [X,Z]=A.spin(item.rec,x,o),n=A.wouldHit({x:X,z:Z,yaw:turn+Math.PI,lean:a,crouch:c},/hip|spine|head|thigh|calf/);if(!best||n<best.n)best={n,z:o,lean:a,crouch:c};if(!n)break}
+ function fit(p,x,outs,cs=[0,.12,.24,.36,.46],near=0,at=item,face=Math.PI,knees=.6,close=0){
+  let q=at.root.worldToLocal(p.clone()),turn=at.rec.deg*Math.PI/180,l=[];outs.forEach((o,i)=>{for(let c of cs){let a=bend(Math.hypot(q.x-x,q.z-o)-near,p.y,c);if(a!=null)l.push([a+c*knees+i*close,o,a,c])}})
+  l.sort((a,b)=>a[0]-b[0]);let best=null;for(let [,o,a,c] of l.slice(0,90)){let [X,Z]=A.spin(at.rec,x,o),n=A.wouldHit({x:X,z:Z,yaw:turn+face,lean:a,crouch:c},/hip|spine|head|thigh|calf/);if(!best||n<best.n)best={n,z:o,lean:a,crouch:c};if(!n)break}
   return best||{z:outs[0],lean:.4,crouch:cs[0]}
  }
  let done=function*(){yield t(.4,{lean:0,crouch:0,look:0,nod:0});useDrop(A);if(A.inside())A.leave()}
@@ -299,11 +300,13 @@ function* useProp(A,item,action,ask,blocked){
   for(let i=0;!stop()&&(ask?i<44:i<16);i++){let q=i%8,s=i%2?1:-1;to=[[-.27,q<4?.30+.22*(i%2):.62,.22],[.27,q<4?.52-.22*(i%2):.62,.22]];yield t(.42,{gr:.92,gl:.92,crouch:i%2?.02:.085,yaw:y0+s*(q<4?.34:.18)+(q>5?(q-5)*2.09:0),look:s*.16,lean:.05*s,walk:.28});if(q===7)S.yaw=y0+s*.18}
   yield t(.5,{gr:0,gl:0,walk:0,crouch:0,yaw:y0});item.play=false;yield* done();return
  }
+ let step=q=>.26+(q-.26)*z
+ if(k==='laundry'||k==='wash'&&action!=='washoff'){yield* useLaundry({A,item,action,blocked,S,U,z,t,V,stop,off,come,bend,fit,press,step,Yof,worldYaw,ahead,done,get stoop(){return stoop}});return}
  let leaf=leafOf(item);if(!leaf)return blocked();let P0=products[v.id],Hd=leaf.grip,L=leaf.side>0,gx=Hd[0]*w/(P0.w/100),face=d/2
  // an upright bar on a door, or the front edge of a lid, taken from below
  let bar=s=>()=>{let p=leaf.at(),q=p.clone().sub(inChest(A,[s*.17,.3,0]));q.y=0;q.normalize();return {p,r:.009,t:V(0,1,0),f:q.add(ahead(-s*Math.PI/2).multiplyScalar(.35))}},edge=s=>()=>({p:leaf.at(),r:.008,f:leaf.way(0,.12,-1),t:leaf.way(-s*-1,0,0)})
  let inside=(s,x,y)=>()=>{let p=leaf.on(x,y,leaf.pivot[2]-.004);return {p,tip:1,f:p.clone().sub(inChest(A,[s*.17,.30,0])),t:V(0,1,0)}}
- let step=q=>.26+(q-.26)*z; if(k==='fridge'){
+ if(k==='fridge'){
   let q=fridgeKinds[P0.prop],chest=!!q.chest,hy=Hd[1]*h/(P0.h/100),stand=chest?0:Math.max(-w/2+.1,Math.min(w/2-.05,gx-(L?1:-1)*.12)),out=step(chest?.36:.60),s=L||chest?-1:1,g=s<0?'gr':'gl'
   let o=yield* walkTo(item,[[stand,face+out],[stand,face+out+.12],[stand+(L?.15:-.15),face+out]]);if(!o)return stop()||blocked();A.enter(item);U.leaf=leaf;let c=low(hy),mid=(L?1:-1)*(chest?0:.06)
   // a bottle has its own place on the shelf at the height of the hand
@@ -321,18 +324,8 @@ function* useProp(A,item,action,ask,blocked){
   let g2=L?'gl':'gr',s2=L?1:-1;U.reach[s2]=inside(s2,Hd[0]-Math.sign(Hd[0]-leaf.pivot[0])*.03,Math.min(Hd[1],1.05));yield t(.6,{[g2]:1,x:mid+(L?.06:-.06),z:face+step(.60),crouch:c});yield t(.85,{dk:.30,lean:.12,x:stand});yield t(.45,{dk:0,[g2]:0,lean:0,crouch:0});yield* done();return
  }
  if(k==='wash'){
-  let front=P0.prop==='frontwasher',btn=front?[.03,.77,.287]:[.17,.978,-.166],push=press(()=>leaf.spot(...btn)),x=front?.02*w:0,out=step(front?.46:.40)
-  if(action==='washoff'){let lean=yield* come(item,Y()+btn[1]*h/(P0.h/100),true,[d/2+.30,d/2+.36,d/2+.42,d/2+.5]);if(lean==null)return;U.reach[-1]=push;yield t(.6,{gr:1,lean:fit(leaf.spot(...btn),S.x,[S.z],[stoop]).lean});yield t(.2,{});item.wash=null;yield t(.3,{});yield t(.45,{gr:0,lean:0});yield* done();return}
-  // laundry is fetched from a basket, when there is one; the drum is never quite empty
-  let bin=nearThing(A,p=>p==='basket'),drum=front?[0,.395,.12]:[0,.80,.07],H=null
-  if(bin&&Yof(bin)<.5&&plan(bin,Yof(bin)+bin.rec.v.h/100).length){let by=Yof(bin)+bin.rec.v.h/100,lean=yield* come(bin,by);if(lean==null){if(off()||stop())return}else{let G=heldThing('cloth');H={G,grips:[-1,1].map(s=>({s,at:[s*.10,-.075,-.02],r:.01,f:[-s*.35,0,.95],t:[s,0,0]})),home:()=>({o:bin.root.getWorldPosition(V()).add(V(0,bin.rec.v.h/100-.04,0)),yaw:worldYaw()}),carry:()=>({at:inChest(A,[0,.15,.265]),of:[0,0,0]}),work:()=>({o:leaf.spot(...drum),yaw:worldYaw()}),extra:G=>G.scale.setScalar(.95-.4*S.tk)};G.scale.setScalar(.5);yield* pickCloth(lean);A.leave();if(off())return}}
-  function* pickCloth(lean){H.G.visible=false;hold(H);S.rc=0;yield t(.8,{gr:1,gl:1,lean});H.G.visible=true;yield t(.8,{rc:1,lean:0,crouch:0})}
-  let o=yield* walkTo(item,[[x,face+out],[x,face+out+.12],[x+.15,face+out]]);if(!o){useDrop(A);return stop()||blocked()}
-  A.enter(item);U.leaf=leaf;let outs=[0,.05,.10,.15].map(o=>face+out-o),grab=fit(leaf.at(),o[0],outs,front?[.12,.24,.36,.44]:[0]),c=grab.crouch;U.reach[-1]=front?bar(-1):edge(-1);yield t(.6,{x:o[0],z:face+out,yaw:Math.PI,look:0,crouch:c,...(H?{gr:0}:{})});U.free=-1;yield t(.6,{gr:1,lean:grab.lean,z:grab.z});if(front){let pull=fit(leaf.far(.5),S.x,[0,.08,.16,-.06].map(o=>face+out+o),[c]);yield t(.8,{dk:.5,lean:pull.lean,z:pull.z});yield t(.6,{dk:1,gr:0,lean:.12,z:face+out})}else{yield t(.8,{dk:.6,lean:.05});yield t(.4,{dk:1,gr:0})}
-  if(H){yield t(.35,{gr:0});U.free=0;yield t(.4,{gr:1});let put=fit(leaf.spot(drum[0],drum[1],drum[2]+(front?.10:0)),S.x,outs,front?[.12,.24,.36,.44]:[0]);yield t(1.0,{tk:1,lean:put.lean,z:put.z,crouch:put.crouch});hold(null);U.reach={};yield t(.6,{gr:0,gl:0,lean:.12,z:face+out})}else{yield t(.5,{gr:0});yield t(.9,{nod:.12,look:.12})}
-  U.free=0;if(front){U.reach={1:inside(1,.17,.395)};yield t(.6,{gl:1,lean:.2,nod:0,look:0,crouch:c});yield t(.85,{dk:.30,lean:grab.lean*.7});yield t(.4,{dk:0,gl:0})}
-  else{U.reach={[-1]:()=>({p:leaf.on(0,.91,.17),tip:1,f:leaf.on(0,.91,.17).sub(inChest(A,[-.17,.34,0])),t:ahead(Math.PI/2)})};yield t(.6,{gr:1,lean:.14,nod:0,look:0});yield t(1.0,{dk:0,lean:.16});yield t(.3,{gr:0})}
-  U.reach[-1]=push;let tap=fit(leaf.spot(...btn),S.x,outs,front?[.06,.12]:[0]);yield t(.6,{gr:1,crouch:tap.crouch,lean:tap.lean,z:tap.z});yield t(.2,{});item.wash={t:60,a:0};yield t(.3,{});yield t(.5,{gr:0,lean:0,crouch:0});yield t(1.2,{nod:.10,look:.05});yield* done();return
+  let btn=P0.prop==='frontwasher'?[.03,.77,.287]:[.17,.978,-.166],push=press(()=>leaf.spot(...btn)),lean=yield* come(item,Y()+btn[1]*h/(P0.h/100),true,[d/2+.30,d/2+.36,d/2+.42,d/2+.5]);if(lean==null)return
+  U.reach[-1]=push;yield t(.6,{gr:1,lean:fit(leaf.spot(...btn),S.x,[S.z],[stoop]).lean});yield t(.2,{});if(item.wash?.load)item.clean=true;item.wash=null;yield t(.3,{});yield t(.45,{gr:0,lean:0});yield* done()
  }
 }
 // one book leaves the shelf: its cover and its pages. Returns what puts it back
@@ -347,9 +340,9 @@ function useTick(scene,dt,items){
  for(let it of items){
   let g=it.root.children[0];if(!g)continue
   if(it.wash||g.userData.hum){
-   let W=it.wash;if(W){W.t-=dt;W.a+=dt*(W.t<14?Math.min(16,4+(14-W.t)*3):3.4*Math.sin(W.t*.7));if(W.t<=0){it.wash=null;if(typeof notify==='function')notify('ซักผ้าเสร็จแล้ว')}}
+   let W=it.wash;if(W){W.t-=dt;W.a+=dt*(W.t<14?Math.min(16,4+(14-W.t)*3):3.4*Math.sin(W.t*.7));if(W.t<=0){it.wash=null;if(W.load)it.clean=true;if(!W.watch&&typeof notify==='function')notify(W.load?'ซักผ้าเสร็จแล้ว กดที่เครื่องแล้วเลือก “เอาผ้าไปตาก”':'ซักผ้าเสร็จแล้ว')}}
    let on=!!it.wash,shake=on?(W.t<14?.0022:.0009):0;g.userData.hum=on;g.position.set(shake*Math.sin(W?W.t*61:0),0,shake*.6*Math.sin(W?W.t*47:0));scene.backdrop=null
-   if(products[it.rec.v.id].prop==='frontwasher')for(let m of g.children)if(m.userData.tex==='knit'||m.userData.col==='#23282b'||m.userData.col==='#4b5256'){m.userData.resident=true;let a=on?W.a:0;m.rotation.z=a;m.position.set(.395*Math.sin(a),.395*(1-Math.cos(a)),0)}
+   turnDrum(it,on?W.a:0,on)
   }
   if(it.play||it.notes){
    noteMats??=['♪','♫','♩'].map((n,i)=>{let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d');x.font='bold 54px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle=['#ff6a2b','#ffffff','#ff9b5c'][i];x.strokeStyle='#14141455';x.lineWidth=3;x.strokeText(n,32,34);x.fillText(n,32,34);return new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false})})

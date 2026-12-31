@@ -19,9 +19,15 @@ const houseOf=(v,list=houses())=>list.find(h=>h.some(p=>p.id===v?.id))||[v]
 const houseName=h=>h.slice(0,2).map(v=>v.name).join(' + ')+(h.length>2?' และอีก '+(h.length-2)+' ห้อง':'')
 const areaText=h=>h.reduce((a,v)=>a+roomShape(v).area,0).toLocaleString('th-TH',{maximumFractionDigits:2})+' ตร.ม.'
 const penPath='M3 21l1-5L17 3l4 4L8 20zM14 6l4 4'
+// what the furniture of these rooms comes to: pieces of the shop only, so no props, doors or windows
+function roomSum(h){
+let sum=0,n=0;for(let v of h)for(let r of v.set&&v===chosen&&studio?.pieces?.()||Object.values(readLayout(layoutKey(v)))){if(!r?.v||r.removed||!products[r.v.id]||isProp(r.v)||isWindow(r.v)||asleep(v,r))continue;let q=full(r.v);sum+=cost(q)*(q.qty||1);n++}
+return {sum,n}
+}
+const sumHTML=h=>{let {sum,n}=roomSum(h);return n?'<span class="roomSum" title="ราคาประเมินรวม ไม่รวมประตู หน้าต่าง และพล็อพ">รวมเฟอร์นิเจอร์ <b>'+money(sum)+'</b><i>'+n+' ชิ้น</i></span>':''}
 function titleHTML(list=houses()){
 let h=houseOf(chosen,list),n=list.indexOf(h)
-return '<small>'+String(n+1).padStart(2,'0')+'　/　'+String(list.length).padStart(2,'0')+'</small><strong>'+esc(houseName(h))+'</strong><span class="roomSize">'+(h.length>1?h.length+' ห้องเชื่อมกัน · '+areaText(shownOf(h)):sizeText(chosen))+'</span><a href="'+walkHash(chosen)+'">'+(h.length>1?'เดินชมทุกห้อง ↗':'เดินชมห้อง ↗')+'</a>'+(h.length>1?pickButton(h):'')
+return '<small>'+String(n+1).padStart(2,'0')+'　/　'+String(list.length).padStart(2,'0')+'</small><strong>'+esc(houseName(h))+'</strong><span class="roomSize">'+(h.length>1?h.length+' ห้องเชื่อมกัน · '+areaText(shownOf(h)):sizeText(chosen))+'</span>'+sumHTML(shownOf(h))+'<a href="'+walkHash(chosen)+'">'+(h.length>1?'เดินชมทุกห้อง ↗':'เดินชมห้อง ↗')+'</a>'+(h.length>1?pickButton(h):'')
 }
 const slidesHTML=n=>(n>1?[-1,1]:[]).map(n=>'<button class="slideBtn glass" aria-label="'+(n<0?'ห้องก่อนหน้า':'ห้องถัดไป')+'" onclick="slideRoom('+n+')">'+glyph(n<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'</button>').join('')
 // a door was joined or taken away: the counter, the names and the arrows follow
@@ -53,7 +59,8 @@ old.animate([{transform:'translateX(0)'},{transform:'translateX('+(-step*100)+'%
 $('space').animate([{transform:'translateX('+(step*100)+'%)'},{transform:'translateX(0)'}],opts)
 }
 function readLayout(key){try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}}
-function persist(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true}catch{notify('บันทึกผังห้องไม่สำเร็จ');return false}}
+let sumWait=0
+function persist(key,data){try{localStorage.setItem(key,JSON.stringify(data));touchSaves();clearTimeout(sumWait);sumWait=setTimeout(retitle,90);return true}catch{notify('บันทึกผังห้องไม่สำเร็จ');return false}}
 function applyPiece(){
 let {key,uid,rec,back}=roomEdit,data=readLayout(key)
 data[uid]={...rec,v:{...o}}
@@ -428,7 +435,7 @@ fx.occ=[];fx.lamps=[];fx.clothOcc=[];fx.clothLamps=[];fx.wallOcc=bed?[{x:-2.57,y
 let soft=['Kumo','Lounge'].map(k=>items.get(k)?.rec).filter(Boolean),byCloth=(x,z)=>Math.min(9,...soft.map(q=>Math.hypot(q.x-x,q.z-z)))
 for(let it of items.values()){
 let r=it.rec,v=r.v,p=products[v.id],home=bed&&!r.added&&atHome(it.uid),w=v.w/200,d=v.d/200,h=v.h/100,a=r.deg*Math.PI/180,y=onWall(v)||isLoose(v)?r.y||0:0
-dressPower(it);let lamp=it.rec.power===0?null:p.lamp||lampKinds[p.prop]||(p.type==='wall'&&styleOf(v)==='Akari'&&!v.opt?[.55,.8]:null)
+dressPower(it);dressLaundry(it);let lamp=it.rec.power===0?null:p.lamp||lampKinds[p.prop]||(p.type==='wall'&&styleOf(v)==='Akari'&&!v.opt?[.55,.8]:null)
 if(lamp&&(!home||soft.length)){let t=items.get(r.on),host=t&&!onWall(t.rec.v)&&y>.15?{x:t.rec.x,z:t.rec.z,hx:t.rec.v.w/200,hz:t.rec.v.d/200,a:t.rec.deg*Math.PI/180,top:y}:null,off=p.type==='wall'&&styleOf(v)==='Akari'?.06:0,L={x:r.x+Math.sin(a)*off,y:y+h*lamp[0],z:r.z+Math.cos(a)*off,power:lamp[1],host};fx.clothLamps.push(L);fx.wallLamps.push(L);if(!home)fx.lamps.push(L)}
 if(bed&&it.uid==='shelf')for(let q of [-.66,0,.66])(home?[fx.wallLamps]:[fx.wallLamps,fx.lamps]).forEach(l=>l.push({x:r.x+Math.cos(a)*w*q+Math.sin(a)*d*.2,y:(r.y||0)+h*.80,z:r.z-Math.sin(a)*w*q+Math.cos(a)*d*.2,power:.42,host:{x:0,z:0,hx:-1,hz:0,a:0,top:0}}))
 let painted=home||bed&&things.has(it.uid)&&!r.added&&atHome(it.uid,1);if(!bed&&(isLoose(v)&&v.w*v.d<900||onWall(v))||it.uid==='window0'||isWindow(v)||isSlat(v)||v.h<3||p.drape&&!r.src)continue
@@ -637,8 +644,8 @@ scene.userData.showWall=it=>{let k=wallOf(it.rec).k,rad=v=>v*Math.PI/180;if(over
 range.querySelector('.corners').onclick=e=>{let b=e.target.closest('[data-turn]');if(b&&+b.dataset.turn!==aimed)glide(+b.dataset.turn)}
 $('resetTurn').onclick=()=>{overhead=false;glide(homeTurn,homeTilt,true)}
 $('perspective').onclick=()=>{gliding++;azimuth=aimed;overhead=!overhead;camera()}
-apiState.settled=()=>{let q=scene.userData.person?.crew;return !q||!q.shown||q.list.some(o=>o.shown)&&(!q.pets||!q.pets.want.length||q.pets.list.some(o=>o.on))};apiState.zoom=()=>scene.userData.zoom?.();apiState.suiteIds=()=>scene.userData.suite?.list.map(r=>r.v.id)||[];apiState.refilter=()=>{close();scene.userData.suite?.filter()};apiState.suiteTurns=()=>Object.fromEntries((scene.userData.suite?.list||[]).map(r=>[r.v.id,r.turn]));apiState.open=uid=>{let it=items.get(uid);if(it)menu(it)}
-scene.userData.anchor=()=>{if(active&&!apiState.moving)anchor()};camera();ro=new ResizeObserver(()=>{stageResize();if(active)anchor()});ro.observe(c)
+apiState.pieces=()=>[...items.values()].map(t=>t.rec);apiState.settled=()=>{let q=scene.userData.person?.crew;return !q||!q.shown||q.list.some(o=>o.shown)&&(!q.pets||!q.pets.want.length||q.pets.list.some(o=>o.on))};apiState.zoom=()=>scene.userData.zoom?.();apiState.suiteIds=()=>scene.userData.suite?.list.map(r=>r.v.id)||[];apiState.refilter=()=>{close();scene.userData.suite?.filter()};apiState.suiteTurns=()=>Object.fromEntries((scene.userData.suite?.list||[]).map(r=>[r.v.id,r.turn]));apiState.open=uid=>{let it=items.get(uid);if(it)menu(it)}
+scene.userData.anchor=()=>{if(active&&(prior||!apiState.moving))anchor()};camera();ro=new ResizeObserver(()=>{stageResize();if(active)anchor()});ro.observe(c)
 let joinWait=0;function joinSoon(){clearTimeout(joinWait);joinWait=setTimeout(()=>{scene.userData.suite?.sync();retitle()},60)}
 function repaint(){healMarks();scene.backdrop=null;refresh()}
 scene.userData.keep=it=>{data[it.uid]=it.rec;scene.userData.edited=true;persist(key,data);repaint()}
@@ -651,6 +658,7 @@ if(isSlat(it.rec.v))for(let t of items.values())if(onWall(t.rec.v))position(t)}
 // orange outline on the floor under the piece being dragged
 let mark
 function footprint(it){
+if(!it&&!prior)showGaps()
 if(!it||onWall(it.rec.v)){mark?.removeFromParent();return}
 if(!mark){mark=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:'#ff6a2b',transparent:true,opacity:.34,depthWrite:false}));mark.geometry.rotateX(-Math.PI/2);owned.push(mark.geometry);mark.userData.beam=true}
 let r=it.rec,p=it.root.position;mark.scale.set(r.v.w/100+.1,1,r.v.d/100+.1);mark.position.set(p.x,isLoose(r.v)||r.on?p.y+.006:.03,p.z);mark.rotation.y=it.root.rotation.y;scene.add(mark)
@@ -681,17 +689,40 @@ scene.userData.person?.release(t.uid);n.added=true;delete n.removed;there[id]=n;
 for(let w of Object.keys(data))if(w.startsWith(mine)&&!items.has(w)){there[name===id?id+'/'+w.slice(mine.length):w]=data[w];delete data[w]}}
 persist(k,there);persist(key,data);landed={room:to,uid:name};prior=active=null;enterRoom(to,q.turn,name);notify('ย้ายไป '+q.v.name+' แล้ว')
 }
+// ---- how far the piece in hand is from what stands around it (gaps.js)
+function showGaps(it){
+let layer=$('gaps'),pad=prior&&wheel.querySelector('.mvWays');if(!it||it.guest||!it.root.visible){if(layer){layer.innerHTML='';layer.key=null}if(pad){fillPad(pad,[],[],()=>0);if(it?.guest)wheel.querySelector('.mvHead small').textContent='กด “วาง” เพื่อย้ายไป'+it.guest.q.v.name}return}
+if(pad)wheel.querySelector('.mvHead small').textContent=padHint
+let k=solidOf(it);if(!k){if(pad)padOf(it,pad,[]);return}if(!layer){layer=document.createElement('div');layer.id='gaps';layer.setAttribute('aria-hidden','true');host.append(layer)}
+let own=family(it),flat=onWall(it.rec.v),others=[...items.values()].filter(t=>!own.has(t)&&!products[t.rec.v.id].drape&&!(isLoose(t.rec.v)&&t.rec.v.h<4)&&!(flat&&isSlat(t.rec.v))&&solidOf(t)).map(t=>({k:solidOf(t),at:poseOf(t),name:t.rec.v.kind}))
+let sides=(shape?[...shape.walls,...shape.open]:walls).map(w=>({k:w.k,p:w.p,a:w.a,b:w.b,name:custom?(q=>q==='wall'?'ผนัง':q==='open'||q==='none'?'ขอบห้อง':'ราวกันตก')(sideOf(mode,w.key)):'ผนัง'})),blocks=(custom&&mode.posts||[]).map(p=>[p.x-W/2-p.w/2,p.x-W/2+p.w/2,p.z-D/2-p.d/2,p.z-D/2+p.d/2,'เสา'])
+let q=c.getBoundingClientRect(),o=host.getBoundingClientRect(),V=new T.Vector3(),X=q.left-o.left,Y=q.top-o.top,pal=$('decorDock')?.getBoundingClientRect(),free=[Math.max(6,X+4),Math.max(6,Y+4),Math.min(o.width-6,X+q.width-4),Math.min(o.height-6,Y+q.height-4)],b=wheel.hidden?null:wheel.getBoundingClientRect()
+if(pal?.width){if(pal.width>q.width*.7)free[3]=Math.min(free[3],pal.top-o.top-4);else if(pal.left>q.left+q.width/2)free[2]=Math.min(free[2],pal.left-o.left-6);else free[0]=Math.max(free[0],pal.right-o.left+6)}
+cam.updateMatrixWorld();let list=gapsOf({k,at:poseOf(it),hung:flat},others,{walls:sides,blocks,H:roomH});if(pad)padOf(it,pad,list);drawGaps(layer,list,p=>{V.set(...p).project(cam);return [X+(V.x+1)/2*q.width,Y+(1-V.y)/2*q.height]},free,b?.width?[[b.left-o.left-4,b.top-o.top-4,b.right-o.left+4,b.bottom-o.top+4]]:[],!!pad)
+}
+// the panel for moving on a phone: which way every side lies on the screen, and one step that way
+function padOf(it,pad,list){
+let v=it.rec.v,way=gapWays(it.rec.deg),at=it.root.position.clone(),V=new T.Vector3(),q=c.getBoundingClientRect(),px=(d,n)=>{V.copy(at).add(new T.Vector3(...way[d]).multiplyScalar(n)).project(cam);return [V.x*q.width,-V.y*q.height]};it.gaps=list;cam.updateMatrixWorld()
+fillPad(pad,list,onWall(v)?isDoor(v)?['L','R']:['L','R','U','D']:['L','R','F','B'],d=>{let [x0,y0]=px(d,0),[x1,y1]=px(d,1);return Math.hypot(x1-x0,y1-y0)<2?(d==='D'?90:-90):Math.atan2(y1-y0,x1-x0)*180/Math.PI})
+}
+function push(it,dir){
+let r=it.rec,v=r.v,n=gapStep(it.gaps?.find(g=>g.dir===dir)?.d),d=gapWays(r.deg)[dir].map(k=>k*n),was={...r},back=()=>{Object.assign(r,was);for(let k of ['on','at','da','hs'])if(was[k]===undefined)delete r[k];return false};if(it.guest||n<.0004)return false
+if(onWall(v)){r.u+=alongX(wallOf(r).k)?d[0]:d[2];if(!isDoor(v))r.y+=d[1];hang(r);if(!isSlat(v)&&meets(it,r,obstacles(it))){back();hang(r);return false}}
+else if(softFlat(v))bound(r,r.x+d[0],r.z+d[2])
+else if(!fit(it,r.x+d[0],r.z+d[2],0))return back()
+if(r.on)tie(it);it.good={x:r.x,y:r.y,z:r.z,on:r.on,u:r.u,wall:r.wall,line:r.line};position(it);footprint(it);anchor();repaint();return true
+}
 // put the middle of a piece under the pointer
 function carry(it,e){
-let r=it.rec,over=onWall(r.v)?{x:0,z:0}:floor(e);if(over&&visit(it,over.x,over.z,e))return
+let r=it.rec,over=onWall(r.v)?{x:0,z:0}:floor(e);if(over&&visit(it,over.x,over.z,e))return showGaps()
 if(onWall(r.v)){let q=wallAt(e);if(!q)return;r.wall=q.wall;r.line=q.line;r.u=q.u;r.y=q.y-r.v.h/200}
 else if(isLoose(r.v))lay(it,e)
 else{let p=ray(e).ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-Math.min(.6,r.v.h/200)),new T.Vector3());if(!p)return;bound(r,p.x,p.z)}
-keepClear(it);position(it);footprint(it);repaint()
+keepClear(it);position(it);footprint(it);showGaps(it);repaint()
 }
 // while something is dragged it stays at the last free place when there is none near the pointer
 function keepClear(it){let r=it.rec,free=onWall(r.v)?fit(it):fit(it,r.x,r.z,.9);if(free)it.good={x:r.x,y:r.y,z:r.z,on:r.on,u:r.u,wall:r.wall,line:r.line};else if(it.good){Object.assign(r,it.good);if(r.on===undefined)delete r.on}}
-function close(undo=true){if(active)active.guest=null;if(scene.userData.picked){scene.userData.picked=null;refresh()}if(prior&&undo){Object.assign(active.rec,prior);position(active);repaint()}prior=active=null;apiState.moving=false;wheel.hidden=true;host.classList.remove('moving')}
+function close(undo=true){if(active)active.guest=null;if(scene.userData.picked){scene.userData.picked=null;refresh()}if(prior&&undo){Object.assign(active.rec,prior);position(active);repaint()}prior=active=null;apiState.moving=false;wheel.hidden=true;host.classList.remove('moving');showGaps();scene.userData.near?.(false)}
 function ray(e){let r=c.getBoundingClientRect(),a=new T.Raycaster();cam.updateMatrixWorld();a.setFromCamera(new T.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),cam);return a}
 function floor(e){return ray(e).ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())}
 // how far a prop reaches beyond the size it is sold by: a leaf of a plant, the spout of a pot
@@ -709,12 +740,13 @@ if(shape?.cut)[r.x,r.z]=shape.fit(r.x,r.z,W/2-X,D/2-Z)
 }
 // the box goes beside the piece or above it, wherever it covers the least of it; the arrow points back at the piece
 function anchor(){
+if(sheeted()){let q=c.getBoundingClientRect(),top=wheel.getBoundingClientRect().top;wheel.style.left=wheel.style.top='';wheel.dataset.side='none';if(!document.body.classList.contains('decorating')){let box=screenBox(active.root,cam),free=Math.min(1,(top-10-q.top)/q.height);if(prior||scene.userData.near?.on||box&&box[3]>free)scene.userData.near?.(true,[prior?.05:.1,free-.03])}else if(prior)scene.userData.near?.(true,[.06,.94]);return prior?showGaps(active):0}
 let box=screenBox(active.root,cam),q=c.getBoundingClientRect(),o=host.getBoundingClientRect(),X=q.left-o.left,Y=q.top-o.top;if(!box)return
 let R=[X+Math.max(0,box[0])*q.width,Y+Math.max(0,box[1])*q.height,X+Math.min(1,box[2])*q.width,Y+Math.min(1,box[3])*q.height],mx=(R[0]+R[2])/2,my=(R[1]+R[3])/2
 let foot=$('controls')?.getBoundingClientRect(),area=[X+10,Y+10,X+q.width-10,Math.min(Y+q.height,foot?.height?foot.top-o.top:1e9)-10]
 let pal=$('decorDock')?.getBoundingClientRect();if(pal?.width){if(pal.width>q.width*.7)area[3]=Math.min(area[3],pal.top-o.top-10);else if(pal.left>q.left+q.width/2)area[2]=Math.min(area[2],pal.left-o.left-10);else area[0]=Math.max(area[0],pal.right-o.left+10)}
 if(prior){ // ✓ and ✕ stay clear of the piece that is being dragged
-let above=R[1]-34>area[1]+23;wheel.style.left=Math.max(area[0]+55,Math.min(area[2]-55,mx))+'px';wheel.style.top=Math.max(area[1]+23,Math.min(area[3]-23,above?R[1]-34:R[3]+34))+'px';return}
+let above=R[1]-34>area[1]+23;wheel.style.left=Math.max(area[0]+55,Math.min(area[2]-55,mx))+'px';wheel.style.top=Math.max(area[1]+23,Math.min(area[3]-23,above?R[1]-34:R[3]+34))+'px';return showGaps(active)}
 let w=wheel.offsetWidth,h=wheel.offsetHeight,gap=q.width<760?13:20,fit=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v)),best=null,roomR=mx>=(area[0]+area[2])/2,hit=(l,t,r)=>Math.max(0,Math.min(l+w,r[2])-Math.max(l,r[0]))*Math.max(0,Math.min(t+h,r[3])-Math.max(t,r[1]))
 // what must stay readable: the room title, the photo button, the decorating panel and the character card
 let busy=['#roomTitle','.takeRoomPhoto','#personHud'].map(k=>host.querySelector(k)||document.querySelector(k)).filter(Boolean).map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-o.left,r.top-o.top,r.right-o.left,r.bottom-o.top])
@@ -725,7 +757,7 @@ wheel.style.left=best.l+'px';wheel.style.top=best.t+'px';wheel.dataset.side=best
 wheel.style.setProperty('--tip',(best.side==='right'||best.side==='left'?fit(my-best.t,26,h-26):fit(mx-best.l,26,w-26))+'px')
 }
 const icons={hangup:'M4 3h16M12 7v0M7 9h10v9H7zM12 3v6M10 21h4',floor:'M3 20h18M7 6h10v9H7zM12 15v4M9.500 17l2.500 2.500 2.500-2.500',power:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.5.400.500 1.100.500 1.600h6c0-.5 0-1.200.5-1.600A6 6 0 0 0 12 3',
-fridge:'M6 2.500h12v19H6zM6 9.500h12M8.500 5.500v2M8.500 12v4',wash:'M4 3h16v18H4zM12 18a5 5 0 1 0 0-10 5 5 0 0 0 0 10M8 13.500c2-1.500 5 1.500 8 0M7 5.500h2M15 5.500h2',washoff:'M4 3h16v18H4zM12 18a5 5 0 1 0 0-10 5 5 0 0 0 0 10M10 11l4 4M14 11l-4 4',read:'M12 6c-2-1.600-5-2-9-1.500V19c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V4.500C17 4 14 4.400 12 6zM12 6v14.500',lighton:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.5.400.500 1.100.500 1.600h6c0-.5 0-1.200.5-1.600A6 6 0 0 0 12 3',lightoff:'M9 18h6M10 21h4M8 8.500A4.500 4.500 0 0 0 8.500 13.900c.5.400.500 1.100.500 1.600h5M4 4l16 16M10.500 3.200A6 6 0 0 1 17 12',flameon:'M8 12h8v9H8zM12 12V9.500M12 9c-1.600 0-2.500-1-2.500-2.300C9.500 5 11 4 12 2.500c1 1.500 2.500 2.500 2.500 4.200C14.500 8 13.600 9 12 9',flameoff:'M8 12h8v9H8zM12 12V9.500M9 3.500c2 0 2 2 4 2s2-2 4-2',watch:'M3 5h18v12H3zM8 21h8M12 17v4M10.500 8.500l4 2.500-4 2.500z',poweron:'M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0',poweroff:'M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0M8.500 11.500l7 7',type:'M3 7h18v11H3zM6.500 10.500h.01M10 10.500h.01M13.500 10.500h.01M17 10.500h.01M8 14.500h8',coolon:'M3 5h18v7H3zM6 9h8M7 15.500c0 2-2 2-2 4M12 15.500c0 2-2 2-2 4M17 15.500c0 2-2 2-2 4',cooloff:'M3 5h18v7H3zM6 9h8M9 15.500l6 5M15 15.500l-6 5',dance:'M12 5.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 8v6M12 9.500 7 7M12 9.500l4.500-4M12 14l-3 7M12 14l4.500 2.500L15 21',drink:'M5 6h11v9a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 8.500h2.500a2 2 0 0 1 0 5.500H16M8 2.500v1.500M12 2.500v1.500',pour:'M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM16 11l5-3M6 11H4a2 2 0 0 0 0 5h2M8 9c0-3 6-3 6 0M11 6V4.500',eat:'M12 7.500c-2-1.500-7-1-7 5 0 4.500 3 8.500 5 8.500 1 0 1.300-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.500 0-6-5-6.500-7-5zM12 7.500c0-2 1-4 3-4.500',water:'M4 10h9v9H4zM13 13l6-5M17.500 6.500l3 3M4 12.500H2.500v4H4M6 10c0-3.500 5-3.500 5 0M19 13v1.500M21 15v1.500',admire:'M4 3h16v18H4zM7.500 17l3-4 2.500 2.500 1.500-2 2 3.500zM9 8.500h.01',
+fridge:'M6 2.500h12v19H6zM6 9.500h12M8.500 5.500v2M8.500 12v4',wash:'M4 3h16v18H4zM12 18a5 5 0 1 0 0-10 5 5 0 0 0 0 10M8 13.500c2-1.500 5 1.500 8 0M7 5.500h2M15 5.500h2',launder:'M4 10h16l-2 10H6zM8 10c0-3 1.500-5 4-5s4 2 4 5M9 13v4M12 13v4M15 13v4',washdry:'M12 6.500a1.800 1.800 0 1 1 1.800-1.800M12 6.500V8M12 8l8 5h-3v7H7v-7H4z',hang:'M12 6.500a1.800 1.800 0 1 1 1.800-1.800M12 6.500V8M12 8l8 5h-3v7H7v-7H4z',takein:'M4 13h16l-2 8H6zM12 2.500v7M9 7l3 3 3-3',washoff:'M4 3h16v18H4zM12 18a5 5 0 1 0 0-10 5 5 0 0 0 0 10M10 11l4 4M14 11l-4 4',read:'M12 6c-2-1.600-5-2-9-1.500V19c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V4.500C17 4 14 4.400 12 6zM12 6v14.500',lighton:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.5.400.500 1.100.500 1.600h6c0-.5 0-1.200.5-1.600A6 6 0 0 0 12 3',lightoff:'M9 18h6M10 21h4M8 8.500A4.500 4.500 0 0 0 8.500 13.900c.5.400.500 1.100.500 1.600h5M4 4l16 16M10.500 3.200A6 6 0 0 1 17 12',flameon:'M8 12h8v9H8zM12 12V9.500M12 9c-1.600 0-2.500-1-2.500-2.300C9.500 5 11 4 12 2.500c1 1.500 2.500 2.500 2.500 4.200C14.500 8 13.600 9 12 9',flameoff:'M8 12h8v9H8zM12 12V9.500M9 3.500c2 0 2 2 4 2s2-2 4-2',watch:'M3 5h18v12H3zM8 21h8M12 17v4M10.500 8.500l4 2.500-4 2.500z',poweron:'M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0',poweroff:'M12 3v8M7 6.500a7.500 7.500 0 1 0 10 0M8.500 11.500l7 7',type:'M3 7h18v11H3zM6.500 10.500h.01M10 10.500h.01M13.500 10.500h.01M17 10.500h.01M8 14.500h8',coolon:'M3 5h18v7H3zM6 9h8M7 15.500c0 2-2 2-2 4M12 15.500c0 2-2 2-2 4M17 15.500c0 2-2 2-2 4',cooloff:'M3 5h18v7H3zM6 9h8M9 15.500l6 5M15 15.500l-6 5',dance:'M12 5.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 8v6M12 9.500 7 7M12 9.500l4.500-4M12 14l-3 7M12 14l4.500 2.500L15 21',drink:'M5 6h11v9a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 8.500h2.500a2 2 0 0 1 0 5.500H16M8 2.500v1.500M12 2.500v1.500',pour:'M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM16 11l5-3M6 11H4a2 2 0 0 0 0 5h2M8 9c0-3 6-3 6 0M11 6V4.500',eat:'M12 7.500c-2-1.500-7-1-7 5 0 4.500 3 8.500 5 8.500 1 0 1.300-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.500 0-6-5-6.500-7-5zM12 7.500c0-2 1-4 3-4.500',water:'M4 10h9v9H4zM13 13l6-5M17.500 6.500l3 3M4 12.500H2.500v4H4M6 10c0-3.500 5-3.500 5 0M19 13v1.500M21 15v1.500',admire:'M4 3h16v18H4zM7.500 17l3-4 2.500 2.500 1.500-2 2 3.500zM9 8.500h.01',
 wide:'M12 3v18M12 3 4 6v12l8 3M12 3l8 3v12l-8 3',half:'M4 3h16v18H4zM12 3v18M12 3l-5 3v12l5 3',shut:'M4 3h16v18H4zM12 3v18M9.5 11v3M14.5 11v3',
 petdog:'M6 9 4.500 4 9 6.200h6L19.500 4 18 9c.6 1.200.7 2.600.4 4-.7 3.500-3.400 6-6.400 6s-5.700-2.500-6.400-6c-.3-1.400-.2-2.800.4-4zM9.500 11h.01M14.500 11h.01M10.600 14.200h2.800L12 15.700z',petcat:'M5.500 11 5 4l4.200 3a8 8 0 0 1 5.600 0L19 4l-.5 7c.3.8.5 1.600.5 2.500 0 3.300-3.100 5.500-7 5.500s-7-2.200-7-5.500c0-.9.2-1.700.5-2.500zM9 12v1M15 12v1M11.200 15h1.600l-.8.8z',kidsit:'M9 7.500a2.400 2.400 0 1 0 0-4.800 2.400 2.400 0 0 0 0 4.800M9 10v5h5v5M5 11v7h6M5 18v3',kidlie:'M3 18v-7M3 15h18v3M21 15v-1a3 3 0 0 0-3-3h-7v4M7 12.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3',playin:'M3 11 12 3l9 8M5 9.500V21h14V9.500M9.500 21v-7h5v7',slide:'M5 21V5h4M5 9h4M5 13h4M9 5c1 9 5 14 12 14',swing:'M5 21 8 3h8l3 18M10 3v11M14 3v11M8.500 14h7',ride:'M4 18c5 3.500 11 3.500 16 0M7 18l1-6h7l2 6M15 12l1-6 4 2-1 3M10 12c0-2 3-2 3 0',rock:'M3 15c5 6 13 6 18 0M12 5.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 8v6M8 10h8M12 14l-2 4M12 14l2 4',
 lie:'M3 18v-7M3 15h18v3M21 15v-1a3 3 0 0 0-3-3h-7v4M7 12.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M15 4h4l-4 4h4',nap:'M3 18v-7M3 15h18v3M21 15v-1a3 3 0 0 0-3-3h-7v4M7 12.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M15 4h4l-4 4h4',
@@ -733,10 +765,16 @@ edge:'M9 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M9 9v6h6v6M3 18h9M9 11.5h5',sit:'M9 6.5a
 view:'M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M15.5 8.5h.01',
 open:'M5 3h14v18H5zM12 3v18M9.5 11v3M14.5 11v3',openup:'M4 3h16v8H4zM12 3v8M9.500 7v2M14.500 7v2M12 21v-6M9 17.500l3-3 3 3',look:'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',up:'M12 20V5M6 11l6-6 6 6',
 paw:'M12 11.500c-2.600 0-5 2.700-5 5.200 0 1.600 1.200 2.500 2.600 2.500 1 0 1.600-.4 2.400-.4s1.400.4 2.400.4c1.400 0 2.600-.9 2.600-2.500 0-2.500-2.400-5.200-5-5.200zM5.500 12.700a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M18.500 12.700a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M9.300 8.500a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M14.700 8.500a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4',dress:'M4 14h16v3H4zM6 17v4M18 17v4M8 14V9h4v5M15.500 14v-3M15.500 11c-2 0-2.500-2-2.500-3.500 2 0 2.500 1.500 2.500 3.500zM15.500 11c2 0 2.500-2 2.500-3.500-2 0-2.500 1.500-2.500 3.500z',right:'M20 4v6h-6M20 10a8 8 0 1 0-1 7',left:'M4 4v6h6M4 10a8 8 0 1 1 1 7',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',style:'M3 21l1-5L17 3l4 4L8 20zM14 6l4 4',fill:'M3 3h18v18H3zM8 3v18M12 3v18M16 3v18',copy:'M8 8h13v13H8zM16 8V3H3v13h5M14.5 11.5v6M11.5 14.5h6',remove:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7'}
+// on a phone the card and the panel for moving are sheets at the foot of the screen: the room stays in sight
+const sheeted=()=>onPhone()&&!wheel.hidden&&wheel.classList.contains('box')
 function menu(item){
 active=item;scene.userData.picked=item.root;refresh();let r=item.rec;wheel.hidden=false
+if(prior&&onPhone()){
+let pad=movePad(r.v.kind,dir=>push(item,dir));wheel.className='box mover';wheel.innerHTML=pad.html;pad.wire(wheel);wheel.querySelector('.mvNo').onclick=()=>close();wheel.querySelector('.mvOk').onclick=()=>{save();close(false)}
+return anchor()
+}
 if(prior){
-wheel.className='accept';wheel.innerHTML='<button aria-label="ยกเลิก">✕</button><button aria-label="ยืนยัน">✓</button>'
+wheel.className='accept';wheel.innerHTML='<button type="button" aria-label="ยกเลิก">'+glyph('M6 6l12 12M18 6 6 18')+'</button><button type="button" aria-label="ยืนยัน">'+glyph('M5 12.500l4.500 4.500L19 7.500')+'</button>'
 wheel.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(i)save();close(!i)})
 return anchor()
 }
@@ -798,7 +836,7 @@ wheel.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close();c.focus()}}
 }
 let touches=new Map(),pinch=0
 const spread2=()=>{let [a,b]=[...touches.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])}
-c.onpointerdown=e=>{if(e.button)return;touches.set(e.pointerId,[e.clientX,e.clientY]);if(touches.size===2&&!prior){pinch=spread2();drag=null;c.setPointerCapture(e.pointerId);return}
+c.onpointerdown=e=>{if(e.button)return;touches.set(e.pointerId,[e.clientX,e.clientY]);if(touches.size===2&&(!prior||onPhone())){pinch=spread2();drag=null;c.setPointerCapture(e.pointerId);return}
 drag={on:active&&!prior&&ray(e).intersectObject(active.root,true).length>0,x:e.clientX,y:e.clientY,x0:prior&&active.rec.x,z0:prior&&active.rec.z,p:floor(e),w:prior&&onWall(active.rec.v)&&(()=>{let q=wallAt(e,wallOf(active.rec));return q&&[active.rec.u-q.u,active.rec.y-q.y]})()};c.setPointerCapture(e.pointerId)}
 c.onpointermove=e=>{
 if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY])

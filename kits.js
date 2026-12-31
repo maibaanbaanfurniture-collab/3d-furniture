@@ -102,5 +102,7 @@ const kitMakers={
 const kitBooks=new Map()
 function kitUnit(v){
  let p=products[v.id],key=[p.prop,v.w,v.h,v.d].join(),l=kitBooks.get(key);if(!l){let m=new Maker(p.color);kitMakers[p.prop](m,v.w/100,v.h/100,v.d/100);l=m.done();for(let q of l)if(/^(ceramic|glow|plain|metal|glassjar|cane)$/.test(q.tex))q.g=crease(q.g,.62);for(let q of l)if(q.tex==='mirror'){let p=q.g.attributes.position,U=q.g.attributes.uv;for(let i=0;i<p.count;i++)U.setXY(i,p.getX(i)/v.w*100+.5,p.getY(i)/v.h*100)}kitBooks.set(key,l);if(kitBooks.size>120){let [k,old]=kitBooks.entries().next().value;kitBooks.delete(k);old.forEach(q=>q.g.dispose())}}
- let group=new T.Group();for(let {g,col,tex} of l){let own=col===p.color,q=new T.Mesh(g,tex==='glass'?clearGlass():tex==='mirror'?mirrorMat():partMat(own?v.color:col,tex,v.finish));q.castShadow=tex!=='glow'&&!/^(glass|mirror)$/.test(tex)&&tex!=='glassjar'&&!p.ceil;q.receiveShadow=true;q.userData.product=v.id;q.userData.tex=tex;q.userData.col=col;group.add(q)}return group
+ let group=new T.Group();for(let {g,col,tex,part} of l){let own=col===p.color,q=new T.Mesh(g,tex==='glass'?clearGlass():tex==='mirror'?mirrorMat():partMat(own?v.color:col,tex,v.finish));q.castShadow=tex!=='glow'&&!/^(glass|mirror)$/.test(tex)&&tex!=='glassjar'&&!p.ceil;q.receiveShadow=true;q.userData.product=v.id;q.userData.tex=tex;q.userData.col=col;
+  // clothes on a rack and in a basket come and go (laundry.js)
+  if(part){q.userData.deco=true;if(part.startsWith('cloth')){q.userData.hang=+part.slice(5);q.visible=false}else q.userData.pile=+part.slice(4)}group.add(q)}return group
 }

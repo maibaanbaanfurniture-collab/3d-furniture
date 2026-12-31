@@ -2,7 +2,7 @@
 // bottom,top,handle x,handle y]} in cm. The first four say how far each edge has moved inwards from where the design has it
 // (below 0: over the door next to it); what is left open beside a front is closed with a fixed strip in the colour of the body.
 const leafKnown=new WeakMap(),leafZero=[0,0,0,0,0,0]
-const leafList=v=>isCad(v)?cadList(v):warped(v,products[v.id].make?craftBuild(builtOf(v)):meshes[products[v.id].name])
+const leafPlain=v=>isCad(v)?cadList(v):warped(v,products[v.id].make?craftBuild(builtOf(v)):meshes[products[v.id].name]),leafList=v=>copied(v,leafPlain(v)) // with the copies (check.js)
 // the fronts of a list of parts, in the metres it was drawn in
 function leafBase(list){
  let out=leafKnown.get(list);if(out)return out;out=new Map()
@@ -26,7 +26,7 @@ function leafMap(a0,a1,b0,b1){let e=Math.min(.07,(a1-a0)*.3,Math.max(.01,(b1-b0)
 const frontBooks=new Map();let frontNo=0;const frontIds=new WeakMap()
 function fronted(v,list){
  if(!(v.lf&&Object.keys(v.lf).length)&&!v.sw)return list;if(!frontIds.has(list))frontIds.set(list,++frontNo);let S=sizeOf(v),key=frontIds.get(list)+JSON.stringify([v.lf||0,v.sw||0,Object.keys(v.pc||{}).filter(k=>/^d.*:/.test(k)),S]),old=frontBooks.get(key);if(old){frontBooks.delete(key);frontBooks.set(key,old);return old}
- let base=leafBase(list),made=[],now=new Map([...base].map(([k,q])=>{let [l,r,d,t,hx,hy]=leafZero.map((z,i)=>(v.lf?.[k]?.[i]||0)/100),b=q.front,to=base.get(slotOf(v,k))?.front||b,X=[to.min.x+l/S[0],to.max.x-r/S[0]],Y=[to.min.y+d/S[1],to.max.y-t/S[1]];return [k,{q,X,Y,f:leafMap(b.min.x,b.max.x,...X),g:leafMap(b.min.y,b.max.y,...Y),hx:hx/S[0],hy:hy/S[1],to,same:!v.lf?.[k]&&to===b}]}))
+ let base=leafBase(list),made=[],now=new Map([...base].map(([k,q])=>{let [l,r,d,t,hx,hy]=leafZero.map((z,i)=>(v.lf?.[k]?.[i]||0)/100),b=q.front,to=base.get(slotOf(v,k))?.front||b,X=[to.min.x+l/S[0],to.max.x-r/S[0]],Y=[to.min.y+d/S[1],to.max.y-t/S[1]];return [k,{q,X,Y,f:leafMap(b.min.x,b.max.x,...X),g:leafMap(b.min.y,b.max.y,...Y),hx:hx/S[0],hy:hy/S[1],to,same:!v.lf?.[k]&&to===b,copy:isCopy(k)}]}))
  let out=list.map(m=>{let [,t,n]=/^(door|drawer|pull):(\d+)$/.exec(m.part||'')||[],w=t&&now.get((t==='pull'?'door':t)+':'+n);if(!w||w.same)return m
   let g=m.g.clone(),P=g.attributes.position;made.push(g);if(t==='pull'||m.tex==='metal'||m.tex==='plainwood'&&m.col==='#8a5a38'){let h=w.q.hand,cx=(h.min.x+h.max.x)/2,cy=(h.min.y+h.max.y)/2,kx=Math.min(1,(w.X[1]-w.X[0])*.82/Math.max(1e-6,h.max.x-h.min.x)),ky=Math.min(1,(w.Y[1]-w.Y[0])*.82/Math.max(1e-6,h.max.y-h.min.y)),dx=w.f(cx)+w.hx,dy=w.g(cy)+w.hy;for(let i=0;i<P.count;i++){P.setX(i,dx+(P.getX(i)-cx)*kx);P.setY(i,dy+(P.getY(i)-cy)*ky)}}
   else for(let i=0;i<P.count;i++){P.setX(i,w.f(P.getX(i)));P.setY(i,w.g(P.getY(i)))}
@@ -35,7 +35,7 @@ function fronted(v,list){
   g.computeBoundingBox();g.computeBoundingSphere();return {...m,g}})
  // the strips beside a front
  let m=new Maker(products[v.id].color),any=false,rest=[...now].filter(([k])=>!isGone(v,k)).map(e=>e[1]),strip=(x0,x1,y0,y1,z,me)=>{if(x1-x0<.003||y1-y0<.003||rest.some(o=>o!==me&&Math.min(x1,o.X[1])-Math.max(x0,o.X[0])>(x1-x0)*.5&&Math.min(y1,o.Y[1])-Math.max(y0,o.Y[0])>(y1-y0)*.5))return;any=true;m.box('frame',x0,x1,y0,y1,z-.02,z-.001,.0012)}
- for(let w of rest){if(w.same)continue;let b=w.to,z=b.max.z,e=.0025;if(Math.min(w.X[1],b.max.x)-Math.max(w.X[0],b.min.x)<(b.max.x-b.min.x)*.4||Math.min(w.Y[1],b.max.y)-Math.max(w.Y[0],b.min.y)<(b.max.y-b.min.y)*.4)continue;strip(b.min.x,w.X[0]-e,b.min.y,b.max.y,z,w);strip(w.X[1]+e,b.max.x,b.min.y,b.max.y,z,w);let l=Math.max(b.min.x,w.X[0]),r=Math.min(b.max.x,w.X[1]);strip(l,r,b.min.y,w.Y[0]-e,z,w);strip(l,r,w.Y[1]+e,b.max.y,z,w)}
+ for(let w of rest){if(w.same||w.copy)continue;let b=w.to,z=b.max.z,e=.0025;if(Math.min(w.X[1],b.max.x)-Math.max(w.X[0],b.min.x)<(b.max.x-b.min.x)*.4||Math.min(w.Y[1],b.max.y)-Math.max(w.Y[0],b.min.y)<(b.max.y-b.min.y)*.4)continue;strip(b.min.x,w.X[0]-e,b.min.y,b.max.y,z,w);strip(w.X[1]+e,b.max.x,b.min.y,b.max.y,z,w);let l=Math.max(b.min.x,w.X[0]),r=Math.min(b.max.x,w.X[1]);strip(l,r,b.min.y,w.Y[0]-e,z,w);strip(l,r,w.Y[1]+e,b.max.y,z,w)}
  if(any)for(let q of m.done()){made.push(q.g);out.push(q)}
  out.made=made;frontBooks.set(key,out);if(frontBooks.size>40){let [k,l]=frontBooks.entries().next().value;frontBooks.delete(k);l.made.forEach(g=>g.dispose())}return out
 }

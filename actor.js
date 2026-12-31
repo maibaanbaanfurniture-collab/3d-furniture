@@ -8,9 +8,9 @@ const kidLayout={"hip":[null,[0.0,89.8,0.0]],"spine":["hip",[0.0,89.8,0.0]],"thi
 // Body measures in metres used by the pose solver: hip pivot, ankle, thigh and calf length, hip above seat,
 // seat height where knees start to rise, shoulder above hip, upper arm and forearm-to-grip.
 const people={
- man:{dir:'./models/tripo/',layout:rigLayout,hip:.92,ankle:.09,thigh:.43,calf:.40,seat:.092,knee:.398,shoulder:.45,upper:.26,lower:.31,lap:.91,label:'ชาย'},
- woman:{dir:'./models/girl/',layout:girlLayout,stiff:true,hair:.6,hip:.935,ankle:.115,thigh:.425,calf:.395,seat:.088,knee:.415,shoulder:.459,upper:.262,lower:.275,lap:.66,label:'หญิง'},
- kid:{dir:'./models/kid/',layout:kidLayout,stiff:true,tall:[90,140,110],pace:.84,nape:[.50,-.12],hip:0.898,ankle:0.152,thigh:0.408,calf:0.339,seat:.10,knee:0.391,shoulder:0.428,upper:0.253,lower:0.264,lap:.7,label:'เด็ก'}
+ man:{dir:'models/tripo/',layout:rigLayout,hip:.92,ankle:.09,thigh:.43,calf:.40,seat:.092,knee:.398,shoulder:.45,upper:.26,lower:.31,lap:.91,label:'ชาย'},
+ woman:{dir:'models/girl/',layout:girlLayout,stiff:true,hair:.6,hip:.935,ankle:.115,thigh:.425,calf:.395,seat:.088,knee:.415,shoulder:.459,upper:.262,lower:.275,lap:.66,label:'หญิง'},
+ kid:{dir:'models/kid/',layout:kidLayout,stiff:true,tall:[90,140,110],pace:.84,nape:[.50,-.12],hip:0.898,ankle:0.152,thigh:0.408,calf:0.339,seat:.10,knee:0.391,shoulder:0.428,upper:0.253,lower:0.264,lap:.7,label:'เด็ก'}
 }
 // who is in the room: any of the three. Older visits saved one name, or 'both'
 const everybody=l=>Object.keys(people).filter(k=>l.includes(k))
@@ -140,14 +140,14 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  let state={x:start[0],z:start[1],yaw:.68,seat:0,recline:0,reach:0,open:0,swivel:0,walk:0,level:0,lean:0,look:0,crouch:0,lay:0,...calmed,...still0}
  let sit=null,lie=null,clip=null,rise=0
  // in the big hand (hand.js): hang is how loosely the body dangles, at the point it is held by, sway how far it swings
- const carry={on:false,hang:0,at:null,sway:[0,0]},napeAt=new T.Vector3()
+ const carry={on:false,hang:0,at:null,sway:[0,0]},kept={x:0,z:0},napeAt=new T.Vector3()
  function nape(out){root.updateMatrixWorld(true);return out.set(0,...(K.nape||[gender==='woman'?.475:.50,-.095])).applyMatrix4(bones.spine.matrixWorld)}
  function facing(out){return out.set(0,0,1).transformDirection(bones.spine.matrixWorld)}
  const clamp=v=>Math.min(1,Math.max(0,v)),ease=t=>clamp(t)**2*(3-2*clamp(t)),mix=(a,b,t)=>a+(b-a)*t,angle=a=>Math.atan2(Math.sin(a),Math.cos(a))
  function pose(){
   let {x,z,yaw,walk:w,seat:q,level,reach,open,swivel,lean,look}=state,r=clip&&state.lay>0?0:state.recline
   let b=bones,swing=Math.cos(step),bounce=.5+.5*Math.cos(2*step),breath=Math.sin(age*2.67),floor=ground()
-  root.scale.setScalar(size);let at=world();root.position.set(at.x,floor,at.z);root.rotation.set(carry.on?carry.sway[0]:0,at.yaw,carry.on?carry.sway[1]:0);if(state.up)root.position.y+=state.up;if(frameOf)swayed(frameOf)
+  root.scale.setScalar(size);let at=world(),free=outline&&shown&&!A.hands.trial&&!carry.on&&!me.entering&&q<.02&&r<.02;if(!free)kept.x=kept.z=0;else if(kept.x||kept.z)at={x:at.x+kept.x,z:at.z+kept.z,yaw:at.yaw};root.position.set(at.x,floor,at.z);root.rotation.set(carry.on?carry.sway[0]:0,at.yaw,carry.on?carry.sway[1]:0);if(state.up)root.position.y+=state.up;if(frameOf)swayed(frameOf)
   // on a seat and on a bed the body takes the shape that was measured against what is really under it (settle)
   let hipY=mix(K.hip-w*(.006+.034*bounce)-reach*Math.max(0,.82*(size-.973)),sit?sit.y:(level-floor)/size+K.seat,q)-(state.crouch+(A.hands.dip||0))*(1-q),ws=q*(1-r)
   if(lie)hipY=mix(hipY,lie.y,r)
@@ -193,7 +193,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   setDent(clip&&lie?.dent&&shown?dentAt(state.lay):0)
   if(clip&&state.lay>0){let k=clip.at(state.lay);setPose(k);b.spine.rotation.x+=.007*breath;b.head.rotation.y+=.05*Math.sin(age*.5)*state.lay**4}
   if(state.nod){b.head.rotation.x+=state.nod*1.5;if(K.stiff)b.spine.rotation.x+=state.nod*.3}
-  useHands(A)
+  useHands(A);if(free)keepOut()
   let high=0
   if(carry.on){let h=carry.hang
    if(h>0)for(let s of [-1,1]){let k=Math.sin(age*5.2+s*1.3),u=b['thigh'+s].rotation,c=b['calf'+s].rotation,f=b['foot'+s].rotation,a=b['arm'+s].rotation,e=b['fore'+s].rotation
@@ -514,12 +514,16 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  }
  // beyond the walls of the room on show lie the other rooms of the home
  const beyond=(x,z)=>Math.abs(x)>RW/2-.05||Math.abs(z)>RD/2-.05||!!outline?.cut&&!outline.inside(x,z),home=()=>{let s=scene.userData.suite;return s?.list.length?s:null}
+ // Walls are solid. behind: a place inside of a wall, a railing or a column gives the way back to the floor; walled: one of them
+ // stands between two places
+ const behind=(x,z,y)=>{if(!outline||outline.inside(x,z))return null;let h=home();return h?h.walled(x,z,y):behindSide(plan,outline,x,z,y)}
+ const walled=(x0,z0,x1,z1)=>{let n=Math.ceil(Math.hypot(x1-x0,z1-z0)/.045)||1;for(let i=0;i<=n;i++)if(behind(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,.5))return true;return false}
  function solid(x,z,pad){
   // while someone walks through the room, people keep a step away from the viewer's eyes
   let eye=scene.userData.eye?.();if(eye&&RW*RD>=9&&Math.hypot(x-eye.x,z-eye.z)<.55+Math.max(0,pad))return true
   for(let o of crew.list)if(o!==me&&o.shown){let p=o.spot(),g=o.goal,r=(o.doing&&o.doing.action!=='walk'&&!o.goal?.36:.30)+Math.max(0,pad);if(Math.hypot(x-p.x,z-p.z)<r||g&&Math.hypot(x-g[0],z-g[1])<r||pad>.15&&o.exit&&Math.hypot(x-o.exit[0],z-o.exit[1])<r-.08)return true}
-  if(beyond(x,z)&&home())return home().blocked(x,z,Math.max(.02,pad))
-  if(outline?.cut&&!outline.inside(x,z,Math.max(0,pad)))return true
+  // nobody stands closer to a wall than the back needs
+  let gap=Math.max(.13*size,pad),far=beyond(x,z);if(home()&&(far||outline&&!outline.inside(x,z,gap))){if(home().blocked(x,z,gap))return true;if(far)return false}else if(outline&&!outline.inside(x,z,gap))return true
   if(!lead&&crew.pets?.near(x,z,Math.max(0,pad)-.1))return true
   for(let it of list()){
    let r=it.rec,v=r.v
@@ -537,10 +541,17 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  let probe=null
  const stiffThing=it=>{let v=it.rec.v;return !(isProp(v)&&(it.rec.on||flatThing(v)||v.h<26||products[v.id].group==='ผ้า'))}
  function stiffNear(skip){let at=root.position;return list().filter(it=>it!==skip&&stiffThing(it)&&(it.root.position.y<2)).map(it=>[it,solidCells(it,A.hands.leaf&&A.using===it.uid&&state.dk>.45?A.hands.leaf:null)]).filter(([it,g])=>g&&Math.hypot(it.root.position.x-at.x,it.root.position.z-at.z)<g.far+1.1)}
- const inQ=new T.Vector3(),inStiff=(near,p)=>near.some(([it,g])=>{inQ.copy(p);it.root.worldToLocal(inQ);return g.has(inQ.x,inQ.y,inQ.z)})
+ const inQ=new T.Vector3(),inStiff=(near,p)=>!!behind(p.x,p.z,p.y)||near.some(([it,g])=>{inQ.copy(p);it.root.worldToLocal(inQ);return g.has(inQ.x,inQ.y,inQ.z)})
+ function nearWall(){return !!outline&&!outline.inside(root.position.x,root.position.z,.85)}
+ // whatever the body does, it stays on this side of the wall: a shoulder or a back that would go in moves the feet away from it
+ function keepOut(){
+  if(!nearWall()){kept.x*=.9;kept.z*=.9;return}
+  probe??=bodyPoints(skinOf(),K);root.updateMatrixWorld(true);let p=new T.Vector3(),lo=[0,0],hi=[0,0],close=false;for(let {n,p:l} of probe){if(n[0]==='f'&&(n==='fore1'?state.gl:state.gr)>0&&Math.max(Math.abs(kept.x),Math.abs(kept.z))>.07)continue;p.copy(l).applyMatrix4(bones[n].matrixWorld);let q=behind(p.x,p.z,p.y);if(q)for(let i of [0,1]){let d=q[i]*(q[2]+.012);lo[i]=Math.min(lo[i],d);hi[i]=Math.max(hi[i],d)}else if(!close&&(kept.x||kept.z))close=!!behind(p.x-Math.sign(kept.x)*.03,p.z-Math.sign(kept.z)*.03,p.y)}
+  let x=lo[0]+hi[0],z=lo[1]+hi[1],most=.34;if(x||z){kept.x=Math.max(-most,Math.min(most,kept.x+x));kept.z=Math.max(-most,Math.min(most,kept.z+z))}else if(!close){kept.x=Math.abs(kept.x)<.002?0:kept.x*.9;kept.z=Math.abs(kept.z)<.002?0:kept.z*.9}
+ }
  function bodyHits(parts=/hip|spine|head|thigh|calf|arm/,skip){
-  probe??=bodyPoints(skinOf(),K);let out=[],p=new T.Vector3(),q=new T.Vector3(),near=stiffNear(skip);if(!near.length)return out
-  root.updateMatrixWorld(true);for(let {n,p:l} of probe){if(!parts.test(n))continue;p.copy(l).applyMatrix4(bones[n].matrixWorld);for(let [it,g] of near){q.copy(p);it.root.worldToLocal(q);if(g.has(q.x,q.y,q.z)){out.push([n,it.uid]);break}}}
+  probe??=bodyPoints(skinOf(),K);let out=[],p=new T.Vector3(),q=new T.Vector3(),near=stiffNear(skip),edge=nearWall();if(!near.length&&!edge)return out
+  root.updateMatrixWorld(true);for(let {n,p:l} of probe){if(!parts.test(n))continue;p.copy(l).applyMatrix4(bones[n].matrixWorld);if(edge&&behind(p.x,p.z,p.y)){out.push([n,'wall']);continue}for(let [it,g] of near){q.copy(p);it.root.worldToLocal(q);if(g.has(q.x,q.y,q.z)){out.push([n,it.uid]);break}}}
   return out
  }
  // the same for a stand that is only thought of
@@ -607,7 +618,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   // room for the shoulders at the standing spot, a tighter one only when nothing else is left
   for(let room of [.19,.10])for(let o of options){
    let [x,z]=spin(item.rec,o[0],o[1])
-   if(Math.abs(x)>RW/2-.1||Math.abs(z)>RD/2-.1||solid(x,z,room))continue
+   if(!item.far&&(Math.abs(x)>RW/2-.1||Math.abs(z)>RD/2-.1)||solid(x,z,room)||walled(x,z,...[item.rec.x,item.rec.z].map((n,i)=>{let a=[x,z][i],d=Math.hypot(item.rec.x-x,item.rec.z-z);return a+(n-a)*Math.max(0,1-.1/(d||1))})))continue
    let path=route(state.x,state.z,x,z);if(path)return {o,path}
   }
  }
@@ -826,8 +837,8 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  }
  // what use.js needs of this body
  let satOn=null
- const A={state,K,who:gender,root,bones,get fingers(){return fingers},scene,hands:{reach:{}},tween,travel,reachSpot,enter,leave,dims,solid,spin,hits:bodyHits,wouldHit,stiffNear,inStiff,size:()=>size,age:()=>age,pending:()=>pending,alive:it=>scene.userData.items?.get(it.uid)===it,inside:it=>it?frameOf===it:!!frameOf,
-  resume(){job=me.doing=A.job;update()},stopped(){if(pending?.action==='stop')pending=null},
+ const A={route:(...a)=>route(...a),state,K,who:gender,root,bones,get fingers(){return fingers},scene,hands:{reach:{}},tween,travel,reachSpot,enter,leave,dims,solid,walled,spin,hits:bodyHits,wouldHit,stiffNear,inStiff,nearWall,size:()=>size,age:()=>age,pending:()=>pending,alive:it=>it.far?!!scene.userData.suite?.list.includes(it.far)&&it.far.scene.userData.items?.get(it.real.uid)===it.real:scene.userData.items?.get(it.uid)===it,inside:it=>it?frameOf===it:!!frameOf,
+  resume(){job=me.doing=A.job;update()},stopped(){if(pending?.action==='stop'){pending=null;A.quit=true}},say(s){if(job&&job.say!==s){job.say=s;update()}},
   // the best free seat, with whatever is in the hands; false when there is none
   *sitDown(say,cost){
    let mine=A.job=job,here=list().filter(t=>tasks(t).includes('sit')&&!crew.list.some(o=>o!==me&&o.shown&&crew.clash({action:'sit',uid:t.uid},o.doing,me))).map(t=>[t,cost(t.rec.x,t.rec.z,t.rec.deg*pi/180)]).filter(q=>q[1]<8).sort((a,b)=>a[1]-b[1])
@@ -853,7 +864,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  routine=sequence()
  // drop out of a pose at once when the piece under the character disappears
  function release(uid){
-  if(job?.uid!==uid&&frameOf?.uid!==uid&&A.using!==uid)return
+  if(job?.uid!==uid&&frameOf?.uid!==uid&&A.using!==uid&&!A.uses?.includes(uid))return
   useDrop(A);if(frameOf)leave()
   Object.assign(state,{seat:0,recline:0,reach:0,open:0,swivel:0,walk:0,lean:0,look:0,crouch:0,lay:0,...calmed});H={...H,door:null}
   job=pending=null;me.doing=me.goal=me.exit=me.berth=null;routine=sequence();stage=null;dirty=true;update()
@@ -875,7 +886,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  }
  let lookAgain=0
  function advance(dt){
-  age+=dt;if(lead){useTick(scene,dt,list());crew.doors()}
+  age+=dt;if(lead){useTick(scene,dt,list());let w=scene.userData.farWash;if(w)useTick(scene,dt,[w]);crew.doors()}
   if(!placed&&scene.userData.items){placed=true;let o=crew.list.find(o=>o!==me).spot(),best=null;for(let i=0;i<40;i++)for(let j=0;j<40;j++){let x=(i/39-.5)*(RW-.8),z=(j/39-.5)*(RD-.8),far=Math.hypot(x-o.x,z-o.z);if(far<.8||solid(x,z,.24))continue;let c=Math.abs(far-1.15);if(!best||c<best[0])best=[c,x,z]}if(best){state.x=best[1];state.z=best[2];state.yaw=Math.atan2(o.x-best[1],o.z-best[2])}}
   rise+=(frameOf&&state.seat>.5?0:groundAt(...(({x,z})=>[x,z])(world()))-rise)*Math.min(1,dt*9)
   if((lookAgain-=dt)<0){lookAgain=.4

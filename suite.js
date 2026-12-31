@@ -138,6 +138,11 @@ function mountSuite(scene,here,key,refresh,walk=false,ghost=false){
   hit(ray){let best=null;for(let r of list)if(!leftOut(r))for(let h of ray.intersectObjects([...r.scene.userData.items.values()].map(t=>t.root).filter(m=>m.visible),true)){let m=h.object;if(!m.visible)continue;while(m&&!m.userData.uid)m=m.parent;if(m&&(!best||h.distance<best.distance))best={r,uid:m.userData.uid,distance:h.distance};break}return best},
   // the wall of another room under the pointer
   wallAt(ray){let best=null;for(let r of list){if(leftOut(r))continue;let q=ray.clone().applyMatrix4(r.back);for(let w of wallsOf(r)){if(!w.shown||w.ghost||w.low>.5)continue;let along=alongX(w.w.k),p=q.intersectPlane(along?new T.Plane(new T.Vector3(0,0,1),-w.w.p):new T.Plane(new T.Vector3(1,0,0),-w.w.p),new T.Vector3());if(!p)continue;let u=along?p.x:p.z;if(u<w.w.a||u>w.w.b||p.y<0||p.y>wallHigh(r.v))continue;let far=p.distanceTo(q.origin);if(!best||far<best.far)best={r,q:w,u,y:p.y,far}}}return best},
+  // behind a wall of the home: the way back to the floor, or null on a floor and in a doorway
+  walled(x,z,y){
+   let l=shown().map(r=>r===top?[r,x,z]:(V.set(x,0,z).applyMatrix4(r.back),[r,V.x,V.z]));if(l.some(([r,a,b])=>r.shape.inside(a,b)))return null
+   if(list.some(r=>{if(!linked(r))return false;let [u,n]=me.through(r,x,z);return Math.abs(u)<r.a.iw/2&&n<.03&&n>-r.thick-.03&&y<r.a.high}))return null
+   let best=null;for(let [r,a,b] of l){let q=behindSide(r.v,r.shape,a,b,y);if(q&&(!best||q[2]<best[2])){let c=Math.cos(r.turn),s=Math.sin(r.turn);best=[q[0]*c+q[1]*s,-q[0]*s+q[1]*c,q[2]]}}return best},
   // no place to walk on, anywhere in the home: wide is half the width of whoever walks. Doorways lead from room to room
   blocked(x,z,wide=.2){
    let floor=list.some(r=>{if(!linked(r))return false;let [u,n]=me.through(r,x,z);return Math.abs(u)<Math.max(.08,r.a.iw/2-.2)&&n<.42&&n>-r.thick-.42}),here=[]
@@ -151,9 +156,10 @@ function mountSuite(scene,here,key,refresh,walk=false,ghost=false){
   // the doorways: [across, along the way through] of a place seen from the door of r
   through(r,x,z){V.set(x,0,z).applyMatrix4(r.gateBack);return [V.x,V.z]},
   spotAt(r,u,n){V.set(u,0,n).applyMatrix4(r.gate);return [V.x,V.z]},
-  // middle and half height of the picture that shows every room, as seen from az, el. alone: the same for the room by itself
+  // middle and half height of the picture that shows every room. The size is that of the four corners and the home turns about its own
+  // middle, so nothing grows, shrinks or slides while it is turned. alone: the same for the room by itself
   frame(az,el,ratio,alone){
-   let sheet=scene.userData.paper,of=rs=>{if(rs.length<2&&!sheet)return alone;let q9=rs.flatMap(cellsOf),m9=sheet?sheet.margin(Math.max(Math.max(...q9.map(c=>c[2]))-Math.min(...q9.map(c=>c[0])),Math.max(...q9.map(c=>c[3]))-Math.min(...q9.map(c=>c[1])))):.12,l=1e9,r=-1e9,b=1e9,t=-1e9,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);for(let q of rs)for(let c of cellsOf(q))for(let y of [-.18,wallHigh(q.v)])for(let m of [y<0?m9:.12])for(let x of [c[0]-m,c[2]+m])for(let z of [c[1]-m,c[3]+m]){let u=x*ca-z*sa,v=y*ce-(x*sa+z*ca)*se;l=Math.min(l,u);r=Math.max(r,u);b=Math.min(b,v);t=Math.max(t,v)}return [(l+r)/2,(b+t)/2,Math.max((r-l)/2/ratio,(t-b)/2)*(ratio<1?sheet?1.1:1.12:sheet?1.1:1.2)]}
+   let sheet=scene.userData.paper,of=rs=>{if(rs.length<2&&!sheet)return alone;let q9=rs.flatMap(cellsOf),m9=sheet?sheet.margin(Math.max(Math.max(...q9.map(c=>c[2]))-Math.min(...q9.map(c=>c[0])),Math.max(...q9.map(c=>c[3]))-Math.min(...q9.map(c=>c[1])))):.12,X9=(Math.min(...q9.map(c=>c[0]))+Math.max(...q9.map(c=>c[2])))/2,Z9=(Math.min(...q9.map(c=>c[1]))+Math.max(...q9.map(c=>c[3])))/2,ce=Math.cos(el),se=Math.sin(el),wide=0,b=1e9,t=-1e9;for(let turn=0;turn<4;turn++){let ca=Math.cos(.768+turn*Math.PI/2),sa=Math.sin(.768+turn*Math.PI/2);for(let q of rs)for(let c of cellsOf(q))for(let y of [-.18,wallHigh(q.v)])for(let m of [y<0?m9:.12])for(let x of [c[0]-m,c[2]+m])for(let z of [c[1]-m,c[3]+m]){let u=(x-X9)*ca-(z-Z9)*sa,v=y*ce-((x-X9)*sa+(z-Z9)*ca)*se;wide=Math.max(wide,Math.abs(u));b=Math.min(b,v);t=Math.max(t,v)}}let ca=Math.cos(az),sa=Math.sin(az);return [X9*ca-Z9*sa,(b+t)/2-(X9*sa+Z9*ca)*se,Math.max(wide/ratio,(t-b)/2)*(ratio<1?sheet?1.1:1.12:sheet?1.1:1.2)]}
    let b=of(shown());if(ghost)return b.map((n,i)=>alone[i]+(n-alone[i])*.55);let r=list.find(r=>r.k<1);if(!r||leftOut(r)||!list.length)return b;let a=of(shown().filter(q=>q!==r)),f=ease(r.k);return b.map((n,i)=>a[i]+(n-a[i])*f)
   },
   // before a picture is drawn: everything in its place, seen from az, el
@@ -171,7 +177,7 @@ function mountSuite(scene,here,key,refresh,walk=false,ghost=false){
    if(ghost){let show=on=>{for(let r of list)r.body.visible=r.sill.visible=on;openings();cutAll()};if(!list.length)return paint(canvas);show(false);paint(canvas);show(true);tmp??=document.createElement('canvas');paint(tmp);let q=canvas.getContext('2d');q.save();q.globalAlpha=.34;q.drawImage(tmp,0,0);q.restore();return}
    let r=list.find(r=>r.k<1);if(!r||hidden){paint(canvas);return label(cam,canvas)}
    let now=performance.now();r.t0||=now;let k=Math.min(1,(now-r.t0)/1250)
-   if(k<.98){r.body.visible=r.sill.visible=false;panes(r,true);openings();cutAll();paint(canvas);r.body.visible=r.sill.visible=true;panes(r,false);openings();cutAll();tmp??=document.createElement('canvas');let sheet=scene.userData.paper?.mesh;if(sheet)sheet.visible=false;paint(tmp);if(sheet)sheet.visible=true;let q=canvas.getContext('2d');q.save();q.globalAlpha=k*k*(3-2*k);q.drawImage(tmp,0,0);q.restore()}
+   if(k<.98){r.body.visible=r.sill.visible=false;panes(r,true);openings();cutAll();paint(canvas);r.body.visible=r.sill.visible=true;panes(r,false);openings();cutAll();tmp??=document.createElement('canvas');let sheet=scene.userData.paper;sheet?.show(false);paint(tmp);sheet?.show(true);let q=canvas.getContext('2d');q.save();q.globalAlpha=k*k*(3-2*k);q.drawImage(tmp,0,0);q.restore()}
    else{k=1;paint(canvas)}
    r.k=k;label(cam,canvas);scene.userData.anchor?.();if(k===1){tmp=null;lastSuite=new Set(all().map(q=>q.v.id));clearTimeout(timer);timer=setTimeout(()=>next(false,r.soon),120)}refresh()
   },

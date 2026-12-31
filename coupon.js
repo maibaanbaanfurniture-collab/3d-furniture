@@ -8,7 +8,7 @@ const couponSamples=[{code:'SAMPLE-10',name:'ส่วนลดทั้งร�
 const couponList=()=>coupons.length?coupons:window.hatchable?.auth?.note?couponSamples:[]
 const couponOver=c=>c.until&&new Date(c.until+'T23:59:59+07:00')<new Date()
 let couponBag=[],couponPick='';try{let v=JSON.parse(localStorage.getItem('tfw.coupons')||'{}');couponBag=Array.isArray(v.bag)?v.bag:[];couponPick=v.pick||''}catch{}
-const keepCoupons=()=>{try{localStorage.setItem('tfw.coupons',JSON.stringify({bag:couponBag,pick:couponPick}))}catch{}}
+const keepCoupons=()=>{try{localStorage.setItem('tfw.coupons',JSON.stringify({bag:couponBag,pick:couponPick}))}catch{}touchSaves(2500)}
 const couponBy=code=>couponList().find(c=>c.code===code)
 const cartTotal=()=>cart.reduce((n,v)=>n+cost(v)*v.qty,0)
 // how much a coupon takes off this basket, or what is still missing

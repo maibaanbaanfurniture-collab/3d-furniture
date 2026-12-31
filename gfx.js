@@ -1,13 +1,13 @@
 // Light and picture quality: the showroom picture (HDRI) that lights everything, tone mapping, soft shadows, contact shadows,
 // and how much of it the device can carry. Loaded right after models.js, before any material is compiled.
 // gfx.level 2 = computer (2K surfaces), 1 = phone (1K), 0 = weak device (1K, no contact shadows). It steps down by itself.
-const txPath='./textures/'
+const txPath='textures/'
 const gfx=(()=>{
  let coarse=matchMedia('(pointer:coarse)').matches,weak=(navigator.deviceMemory||8)<=2||(navigator.hardwareConcurrency||8)<=2&&coarse,level=weak||renderer&&renderer.capabilities.maxTextureSize<4096?0:coarse?1:2,own=null,soft=false
  // a computer without a graphics card draws in software: compressed pictures would be slower there, not faster
  try{let c=renderer.getContext(),x=c.getExtension('WEBGL_debug_renderer_info');soft=/swiftshader|llvmpipe|software|basic render/i.test(x?c.getParameter(x.UNMASKED_RENDERER_WEBGL):'');if(soft)level=0}catch{}
  try{own=localStorage.getItem('tfw.gfx')}catch{}
- let g={touch:coarse||navigator.maxTouchPoints>0,weak,level:own!==null&&/^[012]$/.test(own)?+own:level,fixed:own!==null,scale:1,textures:'',ms:0,soft}
+ let g={level:own!==null&&/^[012]$/.test(own)?+own:level,fixed:own!==null,scale:1,textures:'',ms:0,soft}
  g.top=g.level;g.small=g.level<2;return g
 })()
 const envU={envFill:{value:1},shadeN:{value:16},shadeFind:{value:8},shadeFit:{value:new T.Vector2(1,1)}}
@@ -31,9 +31,8 @@ function gfxRatio(r,w,h){
 const gfxWatch=(()=>{let last=0,list=[],calm=0;return ()=>{
  let now=performance.now(),d=now-last;last=now;if(d>400||document.hidden){list.length=0;return}
  list.push(d);if(list.length<45)return;let m=[...list].sort((a,b)=>a-b)[22];list.length=0;gfx.ms=m;if(gfx.fixed)return
- // Animated residents intentionally skip frames on 60 Hz displays.
- if(m>(gfx.touch?42:30)){calm=0;if(gfx.scale>.72)gfx.scale=Math.max(.7,gfx.scale*.86);else if(gfx.level>0){gfx.level--;if(!gfx.touch)gfx.scale=1;gfxApply()}}
- else if(m<(gfx.touch?35:17.6)&&gfx.scale<1&&++calm>(gfx.touch?1:5)){calm=0;gfx.scale=Math.min(1,gfx.scale*1.08)}
+ if(m>30){calm=0;if(gfx.scale>.72)gfx.scale=Math.max(.7,gfx.scale*.86);else if(gfx.level>0){gfx.level--;gfx.scale=1;gfxApply()}}
+ else if(m<17.6&&gfx.scale<1&&++calm>5){calm=0;gfx.scale=Math.min(1,gfx.scale*1.08)}
 }})()
 if(renderer){
  // The Khronos "PBR neutral" curve: colours stay as they are in the paint book up to 76% and only bright light is rolled off

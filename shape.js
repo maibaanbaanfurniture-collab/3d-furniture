@@ -43,7 +43,7 @@ function roomShape(v){
  let main=null,score=-1,sum=Array.from({length:nz+1},()=>new Int32Array(nx+1));for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)sum[j+1][i+1]=sum[j][i+1]+sum[j+1][i]-sum[j][i]+(on(i,j)?1:0)
  for(let j0=0;j0<nz;j0++)for(let i0=0;i0<nx;i0++)if(on(i0,j0))for(let j1=j0+1;j1<=nz;j1++)for(let i1=i0+1;i1<=nx;i1++){if(sum[j1][i1]-sum[j0][i1]-sum[j1][i0]+sum[j0][i0]!==(j1-j0)*(i1-i0))break
   let back=0;for(let i=i0;i<i1;i++)if(!on(i,j0-1))back+=xs[i+1]-xs[i];let w=xs[i1]-xs[i0],d=zs[j1]-zs[j0],s=w*d*(.5+.5*back/w)*Math.min(1,Math.min(w,d)/260);if(s>score){score=s;main={x0:mx(xs[i0]),x1:mx(xs[i1]),z0:mz(zs[j0]),z1:mz(zs[j1]),x:mx((xs[i0]+xs[i1])/2),z:mz((zs[j0]+zs[j1])/2),w:w/100,d:d/100}}}
- let shape={cells,holes,area:area/1e4,pieces,walls,open,inside,fit,main,cut:shut.length>0}
+ let shape={cells,holes,pillars:cols,area:area/1e4,pieces,walls,open,inside,fit,main,cut:shut.length>0}
  shapeMemo.unshift({key,shape});shapeMemo.length=Math.min(shapeMemo.length,12);return shape
 }
 // which way a wall looks into the room, and how something hung on it is turned
@@ -61,6 +61,13 @@ const sidesOk=p=>p===undefined||!!p&&typeof p==='object'&&!Array.isArray(p)&&Obj
 function sideAt(list,r){let k=wallWay[r.wall]?r.wall:'L',l=list.filter(w=>w.k===k);if(!l.length)return null;let edge=r.line??(k==='F'||k==='R'?Math.max:Math.min)(...l.map(w=>w.p)),score=w=>Math.abs(w.p-edge)+Math.max(0,w.a-r.u,r.u-w.b)*.5+((w.b-w.a)*100<r.v.w-1?1.5:0);return l.sort((a,b)=>score(a)-score(b))[0]}
 // doors and windows wait out of sight while their side has no wall
 const asleep=(v,r)=>{if(!v.sides||!onWall(r.v))return false;let s=roomShape(v),w=sideAt([...s.walls,...s.open],r);return !!w&&!isWall(v,w)}
+// Whether a point outside of the floor lies behind a side that is there: a wall to its full height, a railing up to the hand rail.
+// Gives the way back to the floor [x,z,how far], or null
+function behindSide(v,shape,x,z,y,most=.45){
+ let best=null;for(let w of [...shape.walls,...shape.open]){let f=alongX(w.k),u=f?x:z,p=f?z:x,n=wallWay[w.k],out=(w.p-p)*(f?n[1]:n[0]);if(out<-.001)continue;let far=Math.hypot(out,Math.max(0,w.a-u,u-w.b));if(far<most&&(!best||far<best.far-1e-4))best={far,out,w,n}}
+ if(!best)for(let h of shape.pillars){if(x>h.x0&&x<h.x1&&z>h.z0&&z<h.z1){let l=[[h.x1-x,1,0],[x-h.x0,-1,0],[h.z1-z,0,1],[z-h.z0,0,-1]].sort((a,b)=>a[0]-b[0])[0];return [l[1],l[2],l[0]]}}
+ if(!best)return null;let k=sideOf(v,best.w.key);return y>(k==='wall'?wallHigh(v):k==='none'?0:railHigh)?null:[best.n[0],best.n[1],best.out]
+}
 // seen from az the walls behind the room look at the viewer; those in front show their back and are left out.
 // az null = inside the room (photos), where only the back and the left wall belong to the picture; from above all are shown
 const wallFaces=(k,az,el=.5)=>az===null?k==='B'||k==='L':el>1.4||wallWay[k][0]*Math.sin(az)+wallWay[k][1]*Math.cos(az)>.02

@@ -29,15 +29,16 @@ const shopIcon={sofa:'M4 12V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M2 13a2 2 0 0 1 4 
 const shopFaces={1:()=>goods.find(isBed),2:()=>products[0]}
 function catalog(){
  swatchArt()
- app.innerHTML='<div class="market"><div class="mkHead"><h1>ออกแบบเฟอร์นิเจอร์</h1><label class="mkFind">'+svg('M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20')+'<input id="search" type="search" placeholder="ค้นหาชื่อหรือประเภท เช่น โซฟา ตู้" aria-label="ค้นหาสินค้า" value="'+esc(market.ask)+'"></label><div class="mkTone" id="mkTone"></div></div>'+
+ app.innerHTML='<div class="market"><div class="mkHead"><h1>ออกแบบเฟอร์นิเจอร์</h1><label class="mkFind">'+svg('M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20')+'<input id="search" type="search" placeholder="ค้นหาชื่อหรือประเภท เช่น โซฟา ตู้" aria-label="ค้นหาสินค้า" value="'+esc(market.ask)+'"></label><div class="mkTone" id="mkTone"></div></div>'+draftHTML()+
  '<div class="mkRailBox"><div class="mkRail" id="mkRail" role="radiogroup" aria-label="หมวดห้อง">'+roomOrder.map(i=>{let v=i&&(shopFaces[i]?.()||goods.find(v=>v.room===i));return '<button type="button" role="radio" data-room="'+i+'"><span>'+(v?thumb(v):svg(roomIcons[0]))+'</span><b>'+rooms[i]+'</b><small>'+(i?goods.filter(v=>v.room===i).length:goods.length)+' แบบ</small></button>'}).join('')+'</div></div>'+
- '<div class="mkBar" id="mkBar"><div class="mkKinds" id="kinds" role="group" aria-label="ประเภท"></div><div class="mkTools"><div class="mkPop"><button type="button" id="priceBtn" aria-haspopup="true" aria-expanded="false">'+svg('M3 7h18v10H3zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 12h.01M18 12h.01')+'<span>ราคา</span>'+svg(shopIcon.down)+'</button><div class="mkCard" id="priceCard" hidden></div></div><button type="button" id="likedBtn" aria-label="เฉพาะแบบที่ชอบ" title="เฉพาะแบบที่ชอบ">'+svg(shopIcon.heart)+'<i></i></button><div class="mkPop"><button type="button" id="sortBtn" aria-haspopup="true" aria-expanded="false">'+svg(shopIcon.sort)+'<span></span>'+svg(shopIcon.down)+'</button><div class="mkCard sortMenu" id="sortMenu" role="radiogroup" aria-label="เรียงสินค้า" hidden></div></div></div></div>'+
- '<div class="mkFound"><p id="total" role="status"></p><div class="picks" id="picked"></div><button class="link" id="clearFilter" onclick="clearFilters()">ล้างทั้งหมด</button></div><div class="goods" id="grid"></div><div class="mkShade"></div></div>'
+ '<button type="button" class="mkBack" id="mkBack">'+svg('M15 6l-6 6 6 6')+'<b></b><span>เปลี่ยนหมวด</span></button><div class="mkBar" id="mkBar"><h2 class="kindHead" id="kindHead"></h2><div class="mkKinds" id="kinds" role="group" aria-label="ประเภท"></div><div class="mkTools"><div class="mkPop"><button type="button" id="priceBtn" aria-haspopup="true" aria-expanded="false">'+svg('M3 7h18v10H3zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 12h.01M18 12h.01')+'<span>ราคา</span>'+svg(shopIcon.down)+'</button><div class="mkCard" id="priceCard" hidden></div></div><button type="button" id="likedBtn" aria-label="เฉพาะแบบที่ชอบ" title="เฉพาะแบบที่ชอบ">'+svg(shopIcon.heart)+'<i></i></button><div class="mkPop"><button type="button" id="sortBtn" aria-haspopup="true" aria-expanded="false">'+svg(shopIcon.sort)+'<span></span>'+svg(shopIcon.down)+'</button><div class="mkCard sortMenu" id="sortMenu" role="radiogroup" aria-label="เรียงสินค้า" hidden></div></div></div></div>'+
+ '<div class="mkFound"><p id="total" role="status"></p><div class="picks" id="picked"></div><button class="link" id="clearFilter" onclick="clearFilters()">ล้างทั้งหมด</button>'+(shopSide()?'<a class="pillBtn shopBtn" href="#prices">'+svg('M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6')+'ราคาและต้นทุน</a>':'')+'</div><div class="goods" id="grid"></div><div class="mkShade"></div></div>'
  let box=app.querySelector('.market'),pops=[[$('priceBtn'),$('priceCard')],[$('sortBtn'),$('sortMenu')]],shut=()=>{for(let [b,m] of pops){m.hidden=true;b.setAttribute('aria-expanded',false)}box.classList.remove('popped');if(market.tonesOpen){market.tonesOpen=false;toneBoard()}}
  market.shut=shut
  for(let [b,m] of pops)b.onclick=()=>{let on=m.hidden;shut();if(on){m.hidden=false;b.setAttribute('aria-expanded',true);box.classList.add('popped');m.querySelector('[aria-checked=true]')?.focus({preventScroll:true})}}
  box.addEventListener('pointerdown',e=>{if(!e.target.closest('.mkPop,.mkTone'))shut()});box.onkeydown=e=>{if(e.key==='Escape')shut()}
  $('search').oninput=e=>{market.ask=e.target.value;filter()}
+ $('mkBack').onclick=()=>{room=0;kind='ทั้งหมด';filter()}
  $('likedBtn').onclick=()=>{market.liked=!market.liked;filter()}
  $('sortMenu').onclick=e=>{let b=e.target.closest('[data-sort]');if(b){market.sort=b.dataset.sort;shut();filter()}}
  $('picked').onclick=e=>{let b=e.target.closest('[data-off]');if(!b)return;let k=b.dataset.off;if(k==='room'){room=0;kind='ทั้งหมด'}if(k==='kind')kind='ทั้งหมด';if(k==='ask'){market.ask='';$('search').value=''}if(k==='liked')market.liked=false;if(k==='own')market.low=market.high='';if(k==='tone')return setShopTone('');if(k.startsWith('band'))market.bands.delete(+k.slice(4));filter()}
@@ -59,7 +60,7 @@ function clearFilters(){Object.assign(market,{ask:'',low:'',high:'',liked:false}
 const waresOf=()=>{ // everything but the price and the colour
  let q=market.ask.trim().toLowerCase();return goods.filter(v=>(!room||v.room===room)&&(kind==='ทั้งหมด'||v.kind===kind)&&(!market.liked||likes.has(v.id))&&(!q||(v.name+' '+v.kind+' '+rooms[v.room]).toLowerCase().includes(q)))}
 function filter(first=24,typing=false){
- let base=waresOf(),low=+market.low||0,high=+market.high||1e9,fits=v=>{let p=shopPrice(v);return p>=low&&p<=high&&(!market.bands.size||[...market.bands].some(i=>p>=priceBands[i][0]&&p<priceBands[i][1]))}
+ let base=waresOf(),low=+market.low||0,high=+market.high||1e9,fits=v=>{let p=shopPrice(v);if(!Number.isFinite(p))return !market.low&&!market.high&&!market.bands.size;return p>=low&&p<=high&&(!market.bands.size||[...market.bands].some(i=>p>=priceBands[i][0]&&p<priceBands[i][1]))}
  let list=base.filter(fits),size=v=>v.w*v.d*v.h
  if(market.sort==='low')list.sort((a,b)=>shopPrice(a)-shopPrice(b));if(market.sort==='high')list.sort((a,b)=>shopPrice(b)-shopPrice(a));if(market.sort==='small')list.sort((a,b)=>size(a)-size(b));if(market.sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name))
  sift(base,list,typing);market.list=list
@@ -72,9 +73,11 @@ function sift(base,list,typing){
  let kinds=[...new Set(goods.filter(v=>!room||v.room===room).map(v=>v.kind))],count=k=>goods.filter(v=>(!room||v.room===room)&&v.kind===k).length,chosen=chosenTone()
  let n=i=>base.filter(v=>{let p=shopPrice(v);return p>=priceBands[i][0]&&p<priceBands[i][1]}).length
  for(let b of $('mkRail').children){let on=+b.dataset.room===room;if(on&&b.getAttribute('aria-checked')==='false'){let r=$('mkRail');r.scrollTo({left:b.offsetLeft-(r.clientWidth-b.offsetWidth)/2,behavior:'smooth'})}b.setAttribute('aria-checked',on)}
- let box=$('kinds'),x=box.dataset.room===String(room)?box.scrollLeft:0;box.dataset.room=room
- box.innerHTML=room&&kinds.length>1?['ทั้งหมด',...kinds].map(k=>'<button type="button" aria-pressed="'+(kind===k)+'" data-kind="'+esc(k)+'">'+k+(k==='ทั้งหมด'?'':' <small>'+count(k)+'</small>')+'</button>').join(''):'';box.scrollLeft=x
- $('mkBar').classList.toggle('bare',!box.innerHTML)
+ // one tile for each kind, with a picture of it; they stay as they are while only the choice changes
+ let box=$('kinds'),many=room&&kinds.length>1
+ if(box.dataset.room!==String(room)){box.dataset.room=room;box.classList.remove('all');box.innerHTML=many?['ทั้งหมด',...kinds].map(k=>{let v=goods.find(v=>v.room===room&&v.kind===k);return '<button type="button" data-kind="'+esc(k)+'"><span>'+(v?thumb(v):svg(roomIcons[0]))+'</span><div><b>'+k+'</b><small>'+(v?count(k):goods.filter(v=>v.room===room).length)+' แบบ</small></div></button>'}).join('')+(kinds.length>7?'<button type="button" class="kindMore" data-more="kinds"><span>'+svg('M5 12h.01M12 12h.01M19 12h.01')+'</span><div><b>ดูทั้งหมด</b></div></button>':''):''}
+ box.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind))
+ $('mkBar').classList.toggle('bare',!many);$('kindHead').innerHTML=many?'เลือกประเภท<small>'+kinds.length+' ประเภทใน'+rooms[room]+'</small>':'';app.querySelector('.market').classList.toggle('inRoom',!!room);$('mkBack').querySelector('b').textContent=room?rooms[room]:''
  if(typing)$('priceCard').querySelectorAll('[data-band] small').forEach((e,i)=>e.textContent=n(i))
  else $('priceCard').innerHTML=priceBands.map(([,,t],i)=>'<button type="button" class="tick" role="checkbox" aria-checked="'+market.bands.has(i)+'" data-band="'+i+'"><i></i>'+t+'<small>'+n(i)+'</small></button>').join('')+'<div class="priceOwn"><label>ต่ำสุด<input id="priceLow" type="number" inputmode="numeric" min="0" step="500" placeholder="0" value="'+market.low+'"></label><span>–</span><label>สูงสุด<input id="priceHigh" type="number" inputmode="numeric" min="0" step="500" placeholder="ไม่จำกัด" value="'+market.high+'"></label></div><button type="button" class="cta" data-done>ดู '+list.length+' แบบ</button>'
  let done=$('priceCard').querySelector('[data-done]');if(done)done.textContent='ดู '+list.length+' แบบ'
@@ -90,10 +93,11 @@ function siftClick(e){
  if(d.tone!==undefined){setShopTone(d.tone);return}
  if(d.fam!==undefined){market.fam=+d.fam;return toneBoard()}
  if(d.done!==undefined)return market.shut()
+ if(d.more==='kinds')return $('kinds').classList.add('all')
  if(d.more==='tones'){market.tonesOpen=!market.tonesOpen;market.fam=!chosenTone()?0:chosenTone().kind==='stain'?9:chosenTone().family;let on=market.tonesOpen;market.tonesOpen=false;market.shut();market.tonesOpen=on;return toneBoard()}
  if(d.band!==undefined)market.bands.has(+d.band)?market.bands.delete(+d.band):market.bands.add(+d.band)
  if(d.room!==undefined){room=+d.room;kind='ทั้งหมด'}
- if(d.kind!==undefined)kind=d.kind
+ if(d.kind!==undefined){kind=d.kind;$('kinds').classList.remove('all')}
  filter()
 }
 // every model on the page changes colour, one after the other from the top left
@@ -126,6 +130,6 @@ function wareClick(e){
  let card=e.target.closest('.ware');if(!card)return;let id=+card.dataset.id,b=e.target.closest('button')
  if(!b){if(e.target.closest('a'))Object.assign(market,{back:true,y:scrollY});return}
  if(b.dataset.tone!==undefined){market.own.set(id,b.dataset.tone);dressWare(card,true);return}
- if(b.dataset.do==='like'){likes.has(id)?likes.delete(id):likes.add(id);b.setAttribute('aria-pressed',likes.has(id));try{localStorage.setItem('tfw.likes',JSON.stringify([...likes]))}catch{}if(market.liked)filter();else sift(waresOf(),market.list);return}
+ if(b.dataset.do==='like'){likes.has(id)?likes.delete(id):likes.add(id);b.setAttribute('aria-pressed',likes.has(id));try{localStorage.setItem('tfw.likes',JSON.stringify([...likes]))}catch{}touchSaves(2500);if(market.liked)filter();else sift(waresOf(),market.list);return}
  if(b.dataset.do==='add'){edit=-1;save([...cart,full({...inTone(products[id],toneAt(id)),qty:1})])}
 }

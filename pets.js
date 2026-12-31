@@ -1,6 +1,6 @@
 // The dog and the cat: sculpted by tools/pets/sculpt.py, moved here. Metres, looking along +z, standing on y=0.
 // A shape is a short list of numbers (petShapes); legs are solved so that the paws stay where they are put.
-let petPath='./models/pets/'
+let petPath='models/pets/'
 const petKinds={dog:{label:'น้องหมา',pace:.62,stride:.21,lift:.045,room:.17,jump:.30},cat:{label:'แมวเปอร์เซีย',pace:.50,stride:.15,lift:.030,room:.12,jump:.80}}
 const petStill={y:0,pitch:0,bend:0,fz:0,fy:0,fp:0,rz:0,ry:0,rp:0,neck:0,turn:0,head:0,roll:0,t1:0,t2:0,t3:0,wag:0,shut:0}
 const petShapes={

@@ -1,9 +1,9 @@
 // The pattern of the fronts, chosen for the doors and for the drawers by themselves or for a single one: v.fr={door:'frame',
 // drawer:'flute','door:1':'glass'}; and the set of legs of a chair, a table, a sofa or a cabinet: v.mk.l.
-const frontKinds=[['flat','เรียบ',0],['groove','เซาะร่องตั้ง',150],['line','เซาะร่องนอน',150],['frame','กรอบบาน',250],['raised','ลูกฟัก',350],['flute','ลอนถี่',400],['rib','ลอนห่าง',350],['slat','เกล็ดไม้',450],['cane','หวายสาน',500],['glass','กระจกใส',500],['grid','กระจกช่อง',600]]
+const frontKinds=[['flat','เรียบ'],['groove','เซาะร่องตั้ง'],['line','เซาะร่องนอน'],['frame','กรอบบาน'],['raised','ลูกฟัก'],['flute','ลอนถี่'],['rib','ลอนห่าง'],['slat','เกล็ดไม้'],['cane','หวายสาน'],['glass','กระจกใส'],['grid','กระจกช่อง']]
 const frontArt={flat:'',groove:'M9 4v16M12.500 4v16M16 4v16',line:'M5 8h14M5 12h14M5 16h14',frame:'M8 7h8v10H8z',raised:'M8 7h8v10H8zM10 9.500h4v5h-4z',flute:'M7 4v16M9 4v16M11 4v16M13 4v16M15 4v16M17 4v16',rib:'M8.500 4v16M12 4v16M15.500 4v16',slat:'M8 7h8v10H8zM8 9h8M8 11h8M8 13h8M8 15h8',cane:'M8 7h8v10H8zM8 10l3-3M8 13.500l6-6.500M8 17l8-9M11 17l5-5.500M14.500 17l1.500-1.700M8 14l3 3M8 10l6 7M10 7l6 7.500M13 7l3 3.500',glass:'M8 7h8v10H8zM9.500 13l4-4.500',grid:'M8 7h8v10H8zM12 7v10M8 10.300h8M8 13.700h8'}
 const frontFor=t=>t==='drawer'?frontKinds.filter(k=>!/^(glass|grid|cane)$/.test(k[0])):frontKinds,frontOf=(v,k)=>v.fr?.[k]||v.fr?.[k.split(':')[0]]
-const frontCost=v=>v.fr?[...leafBase(leafList(v))].reduce((n,[k,q])=>n+(q.slant||isGone(v,k)?0:frontKinds.find(f=>f[0]===frontOf(v,k))?.[2]||0),0):0
+const frontRate=k=>k&&k!=='flat'&&frontKinds.some(f=>f[0]===k)?rate('front.'+k):0,frontCost=v=>v.fr?[...leafBase(leafList(v))].reduce((n,[k,q])=>n+(q.slant||isGone(v,k)?0:frontRate(frontOf(v,k))),0):0
 // the same list with the chosen fronts in the place of the old ones; every part keeps its number in the list
 const facedBooks=new Map(),facedIds=new WeakMap();let facedNo=0,nothingGeo=null
 function faced(v,list){
@@ -29,7 +29,7 @@ function legsIn(m,l){
  if(m.f==='cabinet'){let bh=m.bh??.13;out.bh=l==='plinth'?Math.min(bh,.10):Math.max(bh,.12)}return out
 }
 function setLegs(l){
- let m=products[o.id].make,home=legNow({id:o.id}),mk={...o.mk};if(l===home)delete mk.l;else mk.l=l;if(Object.keys(mk).length)o.mk=mk;else delete o.mk;if(o.pc){o.pc=noEmpty(keepLeaves(o));if(!o.pc)delete o.pc}settings()
+ let m=products[o.id].make,home=legNow({id:o.id}),mk={...o.mk};if(l===home)delete mk.l;else mk.l=l;if(Object.keys(mk).length)o.mk=mk;else delete o.mk;if(o.pc){o.pc=noEmpty(keepLeaves(o));if(!o.pc)delete o.pc}if(o.cp){o.cp=o.cp.filter(c=>c.k.includes(':'));if(!o.cp.length)delete o.cp}settings()
 }
 // ---- the card in the settings
 let frontType='door',frontOne=''

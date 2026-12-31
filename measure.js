@@ -77,17 +77,17 @@ function partTo(v,axis,col,i,cm,keep=false){
 }
 // one line for the order when single parts were changed
 function partWords(v){
- if(!v.mk?.g&&!v.mk?.bh&&!v.sg&&!v.lf&&!v.cad?.g&&!v.cad?.bh)return '';let R=nameParts(v,partRows(v)),L=v.lf?leavesOf(v).filter(q=>v.lf[q.key]).map(q=>{let s=leafSize(v,q);return q.label+' กว้าง '+cmTag(s.w/100)+' สูง '+cmTag(s.h/100)+' ห่างซ้าย '+cmTag(s.l/100)+' ห่างขวา '+cmTag(s.r/100)+' ห่างพื้น '+cmTag(s.b/100)+(v.lf[q.key][4]||v.lf[q.key][5]?' มือจับห่างขอบซ้าย '+cmTag(s.hx/100)+' สูงจากพื้น '+cmTag(s.hy/100):'')}):[],n=x=>+((x.b-x.a)*100).toFixed(1),out=[];if(R.x.length)out.push('แนวกว้าง '+R.x.map(q=>q.name+' '+n(q)).join(' + '));let seen=new Set();for(let q of R.y){let t=[...q.list].reverse().map(e=>e.name+' '+n(e)).join(' + ');if(q.list.length>1&&!seen.has(t)){seen.add(t);out.push('แนวสูงบนลงล่าง '+t)}}
+ if(!v.mk?.g&&!v.mk?.bh&&!v.sg&&!v.lf&&!v.cad?.g&&!v.cad?.bh)return '';let R=nameParts(v,partRows(v)),L=v.lf?leavesOf(v).filter(q=>v.lf[q.key]&&!isCopy(q.key)).map(q=>{let s=leafSize(v,q);return q.label+' กว้าง '+cmTag(s.w/100)+' สูง '+cmTag(s.h/100)+' ห่างซ้าย '+cmTag(s.l/100)+' ห่างขวา '+cmTag(s.r/100)+' ห่างพื้น '+cmTag(s.b/100)+(v.lf[q.key][4]||v.lf[q.key][5]?' มือจับห่างขอบซ้าย '+cmTag(s.hx/100)+' สูงจากพื้น '+cmTag(s.hy/100):'')}):[],n=x=>+((x.b-x.a)*100).toFixed(1),out=[];if(R.x.length)out.push('แนวกว้าง '+R.x.map(q=>q.name+' '+n(q)).join(' + '));let seen=new Set();for(let q of R.y){let t=[...q.list].reverse().map(e=>e.name+' '+n(e)).join(' + ');if(q.list.length>1&&!seen.has(t)){seen.add(t);out.push('แนวสูงบนลงล่าง '+t)}}
  out.push(...L);return out.length?'ขนาดแต่ละส่วน (ซม.) '+out.join(' · '):''
 }
 // ---- on the screen. 0 hidden, 1 the three sizes of the piece and a small number on every door and drawer, 2 every line at once.
 // One part at a time is chosen in the size card (sizes.js); then only that part and the one distance being changed is drawn
 let lineMode=(()=>{let n;try{n=localStorage.getItem('tfw.size')}catch(e){}return n==null?1:+n})(),lineEdit=null
-const lineOn=()=>lineMode&&!roomEdit?.preview,hasParts=v=>{if(isProp(v)||isWindow(v)||isDecor(v))return false;let r=partRows(v);return loose(leafList(v)).length>1||leavesOf(v).length>0||r.x.length>1||r.y.some(q=>q.list.length>1)||r.y.some(q=>q.list[0]?.i==='base')}
+const lineOn=()=>lineMode&&!roomEdit?.preview&&!manBusy(),hasParts=v=>{if(isProp(v)||isWindow(v)||isDecor(v))return false;let r=partRows(v);return loose(leafList(v)).length>1||leavesOf(v).length>0||r.x.length>1||r.y.some(q=>q.list.length>1)||r.y.some(q=>q.list[0]?.i==='base')}
 function setLines(n){lineMode=n;if(!n)closeSize();try{localStorage.setItem('tfw.size',n)}catch(e){}lineButtons();stage?.refresh();stage?.redraw?.()}
 let lineLast=1;function toggleLines(){if(lineMode)lineLast=lineMode;setLines(lineMode?0:lineLast)}
 function lineButtons(){let b=$('lineBtn'),q=$('sizeOpen');if(b){b.setAttribute('aria-pressed',!!lineMode);b.title=lineMode?'ซ่อนเส้นขนาด':'แสดงเส้นขนาด'}if(q)q.hidden=!lineOn()||!hasParts(o)||!!siz;sizeSync()}
-const lineHTML=()=>'<div class="dimLayer" id="dimLayer"><svg aria-hidden="true"></svg></div><button type="button" class="sizeOpen" id="sizeOpen" onclick="openSize()" hidden>'+svg('M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3')+'ปรับ ย้าย ลบทีละส่วน</button><form class="dimEdit" id="dimEdit" aria-label="ปรับขนาดทีละส่วน" hidden></form>'
+const lineHTML=()=>'<div class="dimLayer" id="dimLayer"><svg aria-hidden="true"></svg></div><button type="button" class="sizeOpen" id="sizeOpen" onclick="openSize()" hidden>'+svg('M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3')+'ปรับ ย้าย คัดลอก ลบ</button><form class="dimEdit" id="dimEdit" aria-label="ปรับขนาดทีละส่วน" hidden></form><div class="fixLayer" id="fixLayer"><svg aria-hidden="true"></svg><div class="fixPins"></div></div><section class="fixCard" id="fixCard" role="alertdialog" aria-live="polite" hidden></section>'
 const cmTag=n=>{let x=Math.round(n*1000)/10;return Math.abs(x-Math.round(x))<.06?String(Math.round(x)):x.toFixed(1)}
 // everything that gets a line, for the point of view of the camera
 function lineList(v,yaw,px){

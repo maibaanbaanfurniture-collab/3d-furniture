@@ -4,8 +4,8 @@
 //   head 0-9 · box 0/1 · foam 0/1 · add [{t type, f face, x,y,z place (share of the size), w,h,d cm, n variant, r turned, on, c own look}]
 // A function can also sit on another one (on:'add:3' = the fourth in the list). Then f and x,y,z are in the frame of that
 // one, in metres, so it travels, opens and turns with it.
-// Prices here are the shop's own estimates: change them in one place, right here.
-const heads=[['Kumo · บุนวม 3 ตอน',95,4200],['Nara · ซี่ไม้กลึง',110,5200],['Rin · ไม้แนวนอน',90,2900],['Yume · ชั้นวางพร้อมไฟ',105,6900],['แผ่นไม้ขอบมน',100,3200],['ระแนงไม้ตั้ง',100,3900],['บุนวมลอนตั้ง',110,5900],['ทรงโค้ง',115,4500],['หวายสาน',100,4900],['ไม่มีหัวเตียง',0,0]],boxPrice=3500
+// What a function costs is in the price book (price.js), headboards and storage bases are priced by their boards like everything else.
+const heads=[['Kumo · บุนวม 3 ตอน',95],['Nara · ซี่ไม้กลึง',110],['Rin · ไม้แนวนอน',90],['Yume · ชั้นวางพร้อมไฟ',105],['แผ่นไม้ขอบมน',100],['ระแนงไม้ตั้ง',100],['บุนวมลอนตั้ง',110],['ทรงโค้ง',115],['หวายสาน',100],['ไม่มีหัวเตียง',0]]
 const bedOf={4:{top:.29,rest:.27,head:0},5:{top:.33,rest:.31,head:1},6:{top:.27,rest:.25,head:2},7:{top:.32,rest:.30,head:3}}
 for(let p of products)if(p?.like!=null&&p.room===1)bedOf[p.id]={...bedOf[p.like],head:p.head}
 const bedDrawer=(id,f,z,w=94)=>({t:'drawer',f,x:f==='l'?-.5:.5,y:.06,z,w,h:Math.floor(bedOf[id].top*100-8),d:55,n:0})
@@ -14,22 +14,22 @@ Object.assign(products[6],{box:1,add:['l','r'].flatMap(f=>[-.23,.23].map(z=>bedD
 const isBed=v=>v.id in bedOf
 // range [least, most, usual]; faces: f front, b back, l left, r right, t top, u underneath
 const side='fblr',fxTypes={
- drawer:{name:'ลิ้นชัก',icon:'M3 5h18v14H3zM3 12h18M10 8.500h4M10 15.500h4',zone:1,w:[25,150,60],h:[8,45,18],n:['ร่องมือจับ','ปุ่มทองเหลือง','มือจับดำ'],price:a=>600+a.w*8+a.h*17},
- door:{name:'บานเปิด',icon:'M5 21V3h14v18M3 21h18M15 12h.010',zone:1,w:[20,90,40],h:[20,200,50],n:['บานพับซ้าย','บานพับขวา'],price:a=>500+a.w*a.h*.42},
- led:{name:'ไฟ LED',icon:'M3 9h18v5H3zM6 17v2M12 17v3M18 17v2',on:side+'tu',w:[20,300,80],turn:1,light:1,n:['แสงวอร์ม','แสงนวล','แสงขาว'],price:a=>250+a.w*3.4},
- plug:{name:'ปลั๊กไฟ',icon:'M4 5h16v14H4zM9.500 10v2M14.500 10v2M12 15.500v.010',on:side+'t',n:['1 เต้ารับ','2 เต้ารับ','2 เต้ารับ + USB'],price:a=>[350,490,790][a.n]??350},
- wheel:{name:'ล้อ',icon:'M8 3h8M9 3v7M15 3v7M12 21a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 16v.010',on:'u',n:['ล้อธรรมดา','ล้อมีเบรก'],price:a=>[120,180][a.n]??120},
- shelf:{name:'ชั้นเสริม',icon:'M3 11h18v3H3zM6 14v5M18 14v5M7 11V6h4v5',on:side,w:[15,200,60],d:[8,45,20],price:a=>150+a.w*a.d*.16},
- rail:{name:'ราวแขวน',icon:'M3 6v3h18V6M8 9v9a2 2 0 0 0 4 0V9M12 9h4v6',on:side,w:[20,200,60],price:a=>180+a.w*3},
- hook:{name:'ตะขอ',icon:'M12 3v4M8 7h8M12 7v7a3 3 0 1 1-6 0',on:side,n:['ตะขอเดี่ยว','แผง 4 ตัว'],price:a=>[90,290][a.n]??90},
- grip:{name:'มือจับ',icon:'M7 5v14M7 7h5a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7',on:side,turn:1,n:['ปุ่มทองเหลือง','มือจับดำ','มือจับไม้'],price:a=>[120,150,180][a.n]??130},
- mirror:{name:'กระจก',icon:'M6 3h12v18H6zM9 9l4-4M9 14l6-6',on:side,w:[15,120,40],h:[20,200,60],price:a=>300+a.w*a.h*.18},
- lamp:{name:'โคมอ่านหนังสือ',icon:'M7 21h8M11 21v-6L6 9M4 11l5-6 5 3-5 6z',on:side+'t',light:1,price:()=>690},
- charger:{name:'แท่นชาร์จไร้สาย',icon:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM13 7l-3 5h4l-3 5',on:'t',price:()=>890},
- grommet:{name:'ช่องร้อยสาย',icon:'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',on:'t',price:()=>120},
- lock:{name:'กุญแจล็อก',icon:'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 15v2',on:side,price:()=>250}
+ drawer:{name:'ลิ้นชัก',icon:'M3 5h18v14H3zM3 12h18M10 8.500h4M10 15.500h4',zone:1,w:[25,150,60],h:[8,45,18],n:['ร่องมือจับ','ปุ่มทองเหลือง','มือจับดำ'],price:a=>rate('fx.drawer')+a.w*rate('fx.drawer.w')+a.h*rate('fx.drawer.h')},
+ door:{name:'บานเปิด',icon:'M5 21V3h14v18M3 21h18M15 12h.010',zone:1,w:[20,90,40],h:[20,200,50],n:['บานพับซ้าย','บานพับขวา'],price:a=>rate('fx.door')+a.w*a.h*rate('fx.door.wh')},
+ led:{name:'ไฟ LED',icon:'M3 9h18v5H3zM6 17v2M12 17v3M18 17v2',on:side+'tu',w:[20,300,80],turn:1,light:1,n:['แสงวอร์ม','แสงนวล','แสงขาว'],price:a=>rate('fx.led')+a.w*rate('fx.led.w')},
+ plug:{name:'ปลั๊กไฟ',icon:'M4 5h16v14H4zM9.500 10v2M14.500 10v2M12 15.500v.010',on:side+'t',n:['1 เต้ารับ','2 เต้ารับ','2 เต้ารับ + USB'],price:a=>rate('fx.plug.'+fxOld(a,3))},
+ wheel:{name:'ล้อ',icon:'M8 3h8M9 3v7M15 3v7M12 21a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 16v.010',on:'u',n:['ล้อธรรมดา','ล้อมีเบรก'],price:a=>rate('fx.wheel.'+fxOld(a,2))},
+ shelf:{name:'ชั้นเสริม',icon:'M3 11h18v3H3zM6 14v5M18 14v5M7 11V6h4v5',on:side,w:[15,200,60],d:[8,45,20],price:a=>rate('fx.shelf')+a.w*a.d*rate('fx.shelf.wd')},
+ rail:{name:'ราวแขวน',icon:'M3 6v3h18V6M8 9v9a2 2 0 0 0 4 0V9M12 9h4v6',on:side,w:[20,200,60],price:a=>rate('fx.rail')+a.w*rate('fx.rail.w')},
+ hook:{name:'ตะขอ',icon:'M12 3v4M8 7h8M12 7v7a3 3 0 1 1-6 0',on:side,n:['ตะขอเดี่ยว','แผง 4 ตัว'],price:a=>rate('fx.hook.'+fxOld(a,2))},
+ grip:{name:'มือจับ',icon:'M7 5v14M7 7h5a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7',on:side,turn:1,n:['ปุ่มทองเหลือง','มือจับดำ','มือจับไม้'],price:a=>rate('fx.grip.'+fxOld(a,3))},
+ mirror:{name:'กระจก',icon:'M6 3h12v18H6zM9 9l4-4M9 14l6-6',on:side,w:[15,120,40],h:[20,200,60],price:a=>rate('fx.mirror')+a.w*a.h*rate('fx.mirror.wh')},
+ lamp:{name:'โคมอ่านหนังสือ',icon:'M7 21h8M11 21v-6L6 9M4 11l5-6 5 3-5 6z',on:side+'t',light:1,price:()=>rate('fx.lamp')},
+ charger:{name:'แท่นชาร์จไร้สาย',icon:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM13 7l-3 5h4l-3 5',on:'t',price:()=>rate('fx.charger')},
+ grommet:{name:'ช่องร้อยสาย',icon:'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',on:'t',price:()=>rate('fx.grommet')},
+ lock:{name:'กุญแจล็อก',icon:'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 15v2',on:side,price:()=>rate('fx.lock')}
 }
-const fxPrice=a=>Math.round((fxTypes[a.t].price(a)+fxExtra(a))/10)*10,extraCost=v=>(v.fr?frontCost(v):0)+(v.add||[]).reduce((n,a)=>n+fxPrice(a),0)+(isBed(v)?heads[v.head??9][2]+(v.box?boxPrice:0):0)
+const fxOld=(a,n)=>a.n>0&&a.n<n?a.n:0,fxPrice=a=>Math.round((fxTypes[a.t].price(a)+fxExtra(a))/10)*10
 const fxName=a=>{let k=fxTypes[a.t],n=fxAt(a)?fxWords(a.t,a.n):k.n?.[a.n||0];if(n?.startsWith(k.name))return n;return k.name+(k.w?' '+a.w+(k.h?'×'+a.h:k.d?'×'+a.d:'')+' ซม.':'')+(n?' ('+n+')':'')}
 // half the width that counts when measuring from the left edge
 const fxHalf=a=>a.w&&!a.r?a.w/200:0
@@ -39,7 +39,7 @@ function modSpec(v){
  let n=new Map();for(let a of v.add||[]){let h=hostOf(v,a),k=fxName(a)+(h?' ติดบน'+fxTypes[h.t].name:'');n.set(k,(n.get(k)||0)+1)}
  for(let [k,c] of n)out.push(k+(c>1?' ×'+c:''));return out.join(' · ')
 }
-const specKey=v=>[v.id,v.w,v.d,v.h,v.mat,v.finish,v.surface,v.color,v.panel||'',JSON.stringify(v.tint||{}),v.opt||0,JSON.stringify([v.sl||0,v.mk||0,v.sg||0,v.lf||0,...(v.sw||v.pc||v.fr?[v.sw||0,v.pc||0,v.fr||0]:[])]),v.head??'',v.box??'',v.foam??'',JSON.stringify(v.add||[]),...(v.cad?[JSON.stringify(v.cad)]:[])].join('|')
+const specKey=v=>[v.id,v.w,v.d,v.h,v.mat,v.finish,v.surface,v.color,v.panel||'',JSON.stringify(v.tint||{}),v.opt||0,JSON.stringify([v.sl||0,v.mk||0,v.sg||0,v.lf||0,...(v.sw||v.pc||v.fr||v.cp?[v.sw||0,v.pc||0,v.fr||0]:[]),...(v.cp?[v.cp]:[])]),v.head??'',v.box??'',v.foam??'',JSON.stringify(v.add||[]),...(v.cad?[JSON.stringify(v.cad)]:[])].join('|')
 // ---- where a drawer or a door may go. Lengths are metres of the original size: a along the face, y up, at = distance of the face from the middle
 const zoneRows={
  0:[['f',-.92,.92,.012,.112,.37,'under',.6]],1:[['f',-.36,.36,.012,.123,.27,'under',.5]],

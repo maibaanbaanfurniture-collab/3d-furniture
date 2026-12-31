@@ -10,9 +10,8 @@ const products=[
 ['Tobira','ประตูบานเปิดเดี่ยว',10,90,10,205,8900,'door','#a8713f'],['Koshi','ประตูบานเกล็ด',10,90,10,205,9900,'door','#b98b63'],['Hikari','ประตูกระจกบานคู่',10,160,10,210,17900,'door','#8a5a38'],
 ['Shoji','ประตูบานเลื่อนโชจิ',10,240,12,205,19900,'door','#c69867'],['Kurado','ประตูแขวนรางเลื่อน',10,100,10,210,12900,'door','#976441'],['Genkan','ประตูบ้านบานแม่ลูก',10,150,12,215,24900,'door','#7a4a2c']
 ].map(([name,kind,room,w,d,h,price,type,color],id)=>({name,kind,room,w,d,h,price,type,color,id,mat:0,finish:0,surface:0,qty:1,...(type==='wall'?{opt:0}:{})}))
-const rooms=['ทั้งหมด','ห้องนอน','ห้องนั่งเล่น','ห้องครัว','ห้องน้ำ','ห้องทำงาน','สวน','DIY','หน้าต่าง','ของตกแต่ง','ประตู','เด็ก','สัตว์เลี้ยง','ใต้บันได'],roomOrder=[0,1,2,3,4,5,13,11,12,6,7,8,10,9],woods=['ไม้โอ๊ค','ไม้ยางพาราประสาน','ไม้สน','ไม้ผสม','HMR'],coats=['ธรรมชาติ','ด้าน','เงา'],skins=['สีธรรมชาติ','สีพ่น','ลามิเนต','เมลามีน','สีทา'],skinOrder=[0,4,1,2,3],colors=['#c69867','#dbbd95','#e1c391','#a37350','#8a684e','#673b22','#eee6d9','#555e50','#32302e']
-const full=o=>tidyItem({...products[o.id],...o}),money=n=>'฿'+Math.round(n).toLocaleString('th-TH')
-function cost(o){let p=products[o.id];return Math.round(p.price*(.38+.62*(isCad(o)?cadWorth(o):(o.w*o.h*o.d/(p.w*p.h*p.d))**.6))*[1,.8,.69,.74,.65][o.mat]*finishFactor(o)/10)*10+extraCost(o)-extraCost(p)}
+const rooms=['ทั้งหมด','ห้องนอน','ห้องนั่งเล่น','ห้องครัว','ห้องน้ำ','ห้องทำงาน','สวน','DIY','หน้าต่าง','ของตกแต่ง','ประตู','เด็ก','สัตว์เลี้ยง','ใต้บันได'],roomOrder=[0,1,2,3,4,5,13,11,12,6,7,8,10,9],woods=['ไม้โอ๊ค','ไม้ยางพาราประสาน','ไม้สน','ไม้ผสม','ไม้ HMR','ไม้สน','ไม้สัก'],coats=['กึ่งเงากึ่งด้าน','ด้าน','เงา'],skins=['สีธรรมชาติ','พ่นสี','ลามิเนต','เมลามีน','ทาสี','ไม่ปิดผิว'],colors=['#c69867','#dbbd95','#e1c391','#a37350','#8a684e','#673b22','#eee6d9','#555e50','#32302e']
+const full=o=>tidyItem({...products[o.id],...o}),money=n=>Number.isFinite(n)?'฿'+Math.round(n).toLocaleString('th-TH'):'สอบถามราคา' // what a piece costs: cost(v) in price.js
 let renderer,T=window.THREE,grain
 try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
 // asking every new shader whether it went well makes the page wait for the graphics card
@@ -31,11 +30,11 @@ grain=new T.CanvasTexture(c);grain.anisotropy=Math.min(8,renderer.capabilities.g
 return grain}
 let meshes={},materials=new Map()
 // raise this whenever a file in /models changes, so nobody keeps an old copy
-const modelsV='?v=91'
+const modelsV='?v=117'
 // The files are .glb packed with gzip (tools/models/pack.py). Every file is fetched once, when something first needs it
 const assetLoads={},asset=name=>assetLoads[name]??=loadAsset(name).catch(e=>{delete assetLoads[name];throw e})
 async function loadAsset(name){
- const res=await fetch('./models/'+name+'.bin'+modelsV);if(!res.ok)throw Error(name)
+ const res=await fetch('models/'+name+'.bin'+modelsV);if(!res.ok)throw Error(name)
  const buf=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),dv=new DataView(buf)
  if(dv.getUint32(0,true)!==0x46546c67)throw Error(name)
  const n=dv.getUint32(12,true),json=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n))),offset=n+28
@@ -74,6 +73,7 @@ function mat(col,wood=false,finish=0,bright=false,metal=false){
 // k darkens the shade for edges and grooves
 function skinMat(look,k=1,metal=false){
  let pp=k===1&&!metal&&ppMaterial(look);if(pp)return pp
+ let real=!metal&&renderer?realWood(look):undefined;if(real!=null)return woodMat(real,look.finish||0,k)
  let c=k===1?look.color:shadeOf(look.color,k),f=look.finish||0
  if(!isSolid(look))return isPaint(look)?coatMat(c,'stain',0):mat(c,true,f)
  return coatMat(c,look.surface===4&&!metal?'brush':'spray',f)
@@ -142,19 +142,54 @@ function surfaceMap(kind){
 }
 // cloth, leather and stone are laid on from three sides at their real size (pictures per metre), whatever the shape or stretch of the part
 const triK={fabric:3.33,knit:5,leather:4.2,stone:1}
+// the pieces of surface that hang together: for every corner the number of its piece, and what is known of each piece
+function shellsOf(g){
+ let I=g.index?.array,P=g.attributes.position,U=g.attributes.uv,n=P.count,up=new Int32Array(n);for(let i=0;i<n;i++)up[i]=i
+ let top=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i},join=(a,b)=>{a=top(a);b=top(b);if(a!==b)up[Math.max(a,b)]=Math.min(a,b)}
+ if(!I){let at=new Map();for(let i=0;i<n;i++){let k=[P.getX(i),P.getY(i),P.getZ(i),U.getX(i),U.getY(i)].map(q=>Math.round(q*2e4)).join();at.has(k)?join(i,at.get(k)):at.set(k,i)}}
+ for(let t=0,N=I?I.length:n;t<N;t+=3){let [a,b,c]=I?[I[t],I[t+1],I[t+2]]:[t,t+1,t+2];join(a,b);join(a,c)}
+ for(let i=0;i<n;i++)up[i]=top(i);return up
+}
 // A part that is stretched keeps its grain: the picture moves on by exactly as much as each face grows
 const trueGeo=new WeakMap()
 function trueUV(g,S){
  if(S.every(n=>Math.abs(n-1)<.015)||!g.attributes.uv)return g
  let own=trueGeo.get(g),k=S.map(n=>n.toFixed(3)).join();if(!own)trueGeo.set(g,own=new Map());if(own.has(k))return own.get(k);if(own.size>6)own.delete(own.keys().next().value)
- let p=g.attributes.position,U=g.attributes.uv,n=p.count,I=g.index?.array,N=I?I.length:n,G=new Float32Array(n*7),out=new Float32Array(n*2),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Vector3(),r=new T.Vector3()
+ let p=g.attributes.position,U=g.attributes.uv,n=p.count,I=g.index?.array,N=I?I.length:n,G=new Float32Array(n*7),out=new Float32Array(n*2),own1=shellsOf(g),mid={},a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Vector3(),r=new T.Vector3()
  for(let t=0;t<N;t+=3){let [i,j,l]=I?[I[t],I[t+1],I[t+2]]:[t,t+1,t+2];a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,j).sub(a);c.fromBufferAttribute(p,l).sub(a);let nn=q.crossVectors(b,c).lengthSq();if(nn<1e-16)continue
   // how fast u and v run along x, y and z on this triangle
   let e=r.crossVectors(c,q).divideScalar(nn).toArray(),f=r.crossVectors(q,b).divideScalar(nn).toArray(),w=Math.sqrt(nn)
   for(let h=0;h<2;h++){let o=h?U.getY(i):U.getX(i),d1=(h?U.getY(j):U.getX(j))-o,d2=(h?U.getY(l):U.getX(l))-o;for(let m of [i,j,l])for(let x=0;x<3;x++)G[m*7+h*3+x]+=(e[x]*d1+f[x]*d2)*w}
-  for(let m of [i,j,l])G[m*7+6]+=w}
- for(let i=0;i<n;i++){let w=G[i*7+6]||1,P=[p.getX(i)*(S[0]-1),p.getY(i)*(S[1]-1),p.getZ(i)*(S[2]-1)];for(let h=0;h<2;h++){let o=h?U.getY(i):U.getX(i);for(let x=0;x<3;x++)o+=G[i*7+h*3+x]/w*P[x];out[i*2+h]=o}}
+  for(let m of [i,j,l])G[m*7+6]+=w;let C=mid[own1[i]]??=[0,0,0,0,0,0,0,0];for(let m of [i,j,l]){C[0]+=p.getX(m)*w;C[1]+=p.getY(m)*w;C[2]+=p.getZ(m)*w;C[3]+=w}let N1=[q.x,q.y,q.z];for(let x=0;x<3;x++)C[4+x]+=N1[x];C[7]+=w}
+ // a round part grows about its own middle; where it goes to does not pull at the picture
+ for(let k in mid){let C=mid[k],flat=Math.hypot(C[4],C[5],C[6])>C[7]*.97;for(let x=0;x<3;x++)C[x]=flat?0:C[x]/C[3]}
+ for(let i=0;i<n;i++){let w=G[i*7+6]||1,C=mid[own1[i]]||[0,0,0],P=[(p.getX(i)-C[0])*(S[0]-1),(p.getY(i)-C[1])*(S[1]-1),(p.getZ(i)-C[2])*(S[2]-1)];for(let h=0;h<2;h++){let o=h?U.getY(i):U.getX(i);for(let x=0;x<3;x++)o+=G[i*7+h*3+x]/w*P[x];out[i*2+h]=o}}
  let copy=new T.BufferGeometry();for(let k in g.attributes)copy.setAttribute(k,g.attributes[k]);if(g.index)copy.setIndex(g.index);copy.setAttribute('uv',new T.BufferAttribute(out,2));own.set(k,copy);return copy
+}
+// Timber that shows its staves has to be true to size on every part. Where a part was drawn with a picture that runs too fast or too
+// slow (turned legs, bars) it is set right here, each piece of surface by itself. S: how much the part is stretched when it is shown
+const evenGeo=new WeakMap()
+function evenUV(g,S){
+ if(!g.attributes.uv)return g;let own=evenGeo.get(g),key=S.map(n=>n.toFixed(3)).join();if(!own)evenGeo.set(g,own=new Map());if(own.has(key))return own.get(key);if(own.size>6)own.delete(own.keys().next().value)
+ let p=g.attributes.position,U=g.attributes.uv,I=g.index?.array,N=I?I.length:p.count,id=shellsOf(g),sum={},a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Vector3(),r=new T.Vector3(),k=new T.Vector3(...S),bad=false
+ for(let t=0;t<N;t+=3){let [i,j,l]=I?[I[t],I[t+1],I[t+2]]:[t,t+1,t+2];a.fromBufferAttribute(p,i).multiply(k);b.fromBufferAttribute(p,j).multiply(k).sub(a);c.fromBufferAttribute(p,l).multiply(k).sub(a);let nn=q.crossVectors(b,c).lengthSq();if(nn<1e-14)continue
+  let e=r.crossVectors(c,q).divideScalar(nn).toArray(),f=r.crossVectors(q,b).divideScalar(nn).toArray(),w=Math.sqrt(nn),s=sum[id[i]]??=[[],[],0,0,0,0];s[2]+=q.x;s[3]+=q.y;s[4]+=q.z;s[5]+=w
+  for(let h=0;h<2;h++){let o=h?U.getY(i):U.getX(i),d1=(h?U.getY(j):U.getX(j))-o,d2=(h?U.getY(l):U.getX(l))-o;s[h].push([Math.hypot(e[0]*d1+f[0]*d2,e[1]*d1+f[1]*d2,e[2]*d1+f[2]*d2)/(h+1),w])}}
+ // what most of the surface has; narrow strips along the edges do not count
+ let most=l=>{let all=0,c=0;l=l.filter(q=>q[0]>.03).sort((x,y)=>x[0]-y[0]);for(let q of l)all+=q[1];for(let q of l){c+=q[1];if(c>=all/2)return Math.abs(q[0]-1)>.06?1/q[0]:1}return 1}
+ // a wide turned part (a cone, a foot like a plate) is cut out of a block of staves: seen from the side or from above, never wound around it
+ let turned=([,l,x,y,z,all])=>{if(all<.06||Math.hypot(x,y,z)>all*.99)return false;l=[...l].sort((x,y)=>x[0]-y[0]);let c=0,at=k=>{c=0;for(let q of l){c+=q[1];if(c>=all*k)return q[0]}return 1};return at(.85)>1.45*Math.max(.05,at(.15))}
+ let block=false;for(let i in sum){let s=sum[i],cut=turned(s);block||=cut;sum[i]=[most(s[0]),most(s[1]),cut];if(cut||sum[i][0]!==1||sum[i][1]!==1)bad=true}
+ if(!bad){own.set(key,g);return g}
+ if(block){let h=g.index?g.toNonIndexed():g.clone(),P=h.attributes.position,V=h.attributes.uv;for(let t=0;t<N;t+=3){let s=sum[id[I?I[t]:t]]||[1,1];if(!s[2]){for(let m=t;m<t+3;m++)V.setXY(m,V.getX(m)*s[0],V.getY(m)*s[1]);continue}
+   a.fromBufferAttribute(P,t).multiply(k);b.fromBufferAttribute(P,t+1).multiply(k).sub(a);c.fromBufferAttribute(P,t+2).multiply(k).sub(a);q.crossVectors(b,c).normalize();let up=Math.abs(q.y)>.72,side=Math.abs(q.x)>Math.abs(q.z);for(let m=t;m<t+3;m++){a.fromBufferAttribute(P,m).multiply(k);up?V.setXY(m,a.x+.41,a.z*2+.3):V.setXY(m,a.y+(side?.77:.2),(side?a.z:a.x)*2+(side?.9:.1))}}
+  own.set(key,h);return h}
+ let out=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){let s=sum[id[i]]||[1,1];out[i*2]=U.getX(i)*s[0];out[i*2+1]=U.getY(i)*s[1]}
+ let copy=new T.BufferGeometry();for(let n in g.attributes)copy.setAttribute(n,g.attributes[n]);if(g.index)copy.setIndex(g.index);copy.setAttribute('uv',new T.BufferAttribute(out,2));own.set(key,copy);return copy
+}
+function evenGrain(root){
+ if(!renderer)return root;let maps=realWoods.map((w,i)=>w?.full&&woodPics[i]?.map).filter(Boolean);if(!maps.length)return root;let S=new T.Vector3(),seen=false
+ root.traverse(m=>{let q=m.isMesh&&[m.material].flat()[0];if(!q?.map||!maps.includes(q.map))return;if(!seen){root.updateMatrixWorld(true);seen=true}S.setFromMatrixScale(m.matrixWorld);m.geometry=evenUV(m.geometry,S.toArray())});return root
 }
 function partMat(col,tex,finish){
  if(tex==='wood'||tex==='plainwood')return mat(col,true,finish)
@@ -171,8 +206,8 @@ function partMat(col,tex,finish){
 }
 function furniture(v,all=false){
  if(isProp(v))return propUnit(v)
- if(isWindow(v))return dressUp(windowUnit(v),v,[1,1,1],all)
- if(products[v.id].type==='wall')return dressUp(decorUnit(v),v,[1,1,1],all)
+ if(isWindow(v))return evenGrain(dressUp(windowUnit(v),v,[1,1,1],all))
+ if(products[v.id].type==='wall')return evenGrain(dressUp(decorUnit(v),v,[1,1,1],all))
  let base=products[v.id],bed=bedOf[v.id],S=sizeOf(v),group=new T.Group()
  function add(to,{g,col,tex,part}){
  let key=partKey(v.id,{col,tex,part}),m=partSkin(v,{col,tex},key),K=to.userData.stretch||S,mesh=new T.Mesh(m.panel?ppMesh(g,K):m.normalMap&&/wood|metal|cane/.test(tex)?trueUV(g,K):g,m);if(key)mesh.userData.look=key
@@ -192,7 +227,7 @@ function furniture(v,all=false){
  if(v.head===3&&!all&&v.id===7){let q=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200).multiply(new T.Matrix4().makeScale(v.w/180,tall,1)).multiply(new T.Matrix4().makeTranslation(0,0,1.05)));q.userData.example=true;for(let m of meshes.Yume)if(m.part?.startsWith('deco:'))add(q,m)}
  }
  }
- group.scale.set(...S);return dressUp(group,v,S,all)
+ group.scale.set(...S);return evenGrain(dressUp(group,v,S,all))
 }
 function lights(scene,inside){
  let env=shine(),key=new T.DirectionalLight(env?inside?0xffffff:0xfff9f0:0xffedd2,env?inside?1.62:1.6:inside?2.65:2)
@@ -298,13 +333,13 @@ const everything={done:false,tx:false}
 const modelNames=()=>['Props','Heads',...goods.filter(p=>!['window','wall','door'].includes(p.type)&&!p.make&&p.like==null).map(p=>p.name)]
 const assetsOf=v=>{let p=products[v.id];if(p.prop)return p.cool||p.stairs||p.kit?[]:['Props'];if(p.make||['window','wall','door'].includes(p.type))return [];let n=(p.like!=null?products[p.like]:p).name;return isBed(v)?[n,'Heads','Yume']:[n]}
 const withPanel=s=>/"panel":"/.test(s)
-const here=v=>everything.tx&&(everything.done||assetsOf(v).every(n=>Object.hasOwn(meshes,n)))&&(!!ppAtlas.naturalWidth||!withPanel(JSON.stringify(v)))
-const bring=(v,...more)=>Promise.all([txReady,withPanel(JSON.stringify(v))&&ppReady(),...assetsOf(v).concat(more).map(asset)]).then(()=>{everything.tx=true})
+const here=v=>everything.tx&&(everything.done||assetsOf(v).every(n=>Object.hasOwn(meshes,n)))&&(!!ppAtlas.naturalWidth||!withPanel(JSON.stringify(v)))&&woodsHere(JSON.stringify(v))
+const bring=(v,...more)=>Promise.all([txReady,withPanel(JSON.stringify(v))&&ppReady(),...woodsCome(JSON.stringify(v)),...assetsOf(v).concat(more).map(asset)]).then(()=>{everything.tx=true})
 let bringing
 function bringAll(){
  let kept='';try{kept=Object.values(localStorage).join()}catch{}
  let book=ppReady() // the pages of the panel book are only waited for when a room uses one
- return bringing??=Promise.all([(user||withPanel(kept))&&book,txReady,timberReady(),loadResident(),...modelNames().map(asset)]).then(()=>{everything.tx=everything.done=true},e=>{bringing=null;throw e})
+ return bringing??=Promise.all([(user||withPanel(kept))&&book,...woodsCome(kept),txReady,timberReady(),loadResident(),...modelNames().map(asset)]).then(()=>{everything.tx=everything.done=true},e=>{bringing=null;throw e})
 }
 // pictures are drawn just before they come into view, a few per frame, and only the latest ones keep their pixels
 const drawnModels=new Set(),waiting=[],keepModels=matchMedia('(max-width:760px)').matches?36:70

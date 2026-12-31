@@ -20,7 +20,7 @@ function cancelPlan(){if(location.hash==='#myrooms'&&!working){location.hash=roo
 function refreshIntro(){releaseStage();hideRooms();intro()}
 function roomList(){
  let row=v=>{let i=plans.indexOf(v);return '<div class="saved"><button class="planItem '+(chosen?.id===v.id?'current':'')+'" onclick="chooseRoom('+i+')">'+shotBox(v.id)+'<span>'+esc(v.name)+'<small>'+v.w+' × '+v.d+' ม. · '+sizeText(v)+(openRoom(v)?' · '+roomKinds.find(k=>k[0]===v.kind)[1]:'')+(v.cuts?.length?' · '+shapeLabel(v):'')+'</small></span></button><a class="link" href="'+walkHash(v)+'">เดินชม</a><button class="link" onclick="editRoom('+i+')">แก้ไข</button><button class="link binRoom" aria-label="ลบ '+esc(v.name)+'" title="ลบห้อง" onclick="askDelete('+i+')">'+glyph(binPath)+'</button></div>'},saved=houses().map(h=>h.length>1?'<section class="house"><h4>'+esc(houseName(h))+'<small>'+h.length+' ห้องเชื่อมกัน · '+areaText(h)+'</small></h4>'+h.map(row).join('')+'</section>':row(h[0])).join('')
- dock('รูปแบบห้อง','<div class="dockBody"><button id="createRoom" class="cta" onclick="editRoom(-1)">＋ สร้างห้องใหม่</button><h3>ห้องของฉัน</h3>'+(saved||'<small>ยังไม่มีห้องที่บันทึก</small>')+'<p class="sub">'+(user?'บันทึกแยกตามบัญชีในเบราว์เซอร์นี้':'บันทึกในเบราว์เซอร์นี้ · เข้าสู่ระบบก่อนสร้างหากต้องการเก็บไว้ในบัญชี')+'</p></div>')
+ dock('รูปแบบห้อง','<div class="dockBody"><button id="createRoom" class="cta" onclick="editRoom(-1)">＋ สร้างห้องใหม่</button><h3>ห้องของฉัน</h3>'+(saved||'<small>ยังไม่มีห้องที่บันทึก</small>')+'<p class="sub">'+(user?'บันทึกในบัญชีของคุณ พร้อมของที่จัดไว้ เปิดต่อบนอุปกรณ์อื่นได้':'บันทึกในเครื่องนี้ · เข้าสู่ระบบเมื่อไรก็ได้ ห้องและของที่จัดไว้จะย้ายเข้าบัญชีให้')+'</p></div>')
  fillShots()
 }
 const binPath='M4 6.500h16M9.500 6.500V4h5v2.500M6 6.500l1 13.500h10l1-13.500M10 10.500v6M14 10.500v6'
@@ -194,6 +194,9 @@ function previewPlan(walk,only,within=false){
  let part=walk==='part',annex=walk==='annex'||part,suite=null;if(annex)walk=null;else within=!!walk
  let c=snap||$('space'),still=annex||!!snap,cam=walk?walk.cam:new T.OrthographicCamera(-4,4,4,-4,.005,600),a=.76,e=still?.54:roomTilt*Math.PI/180,z=still?.93:zoomKept??1,drag,scene,key,lastSpec='',frame=0,resources=[],alive=true
  let stopPerson,stopCamera;if(!still)zoomKept=null
+ // near: while a piece is moved on a phone its room fills the free part of the picture (the shares of the height from and to). The view
+ // goes there and back without a jump, also when the picture itself changes its size: near.seen is what was last drawn, in pixels
+ let near={on:false,z:1,t:0,free:[0,1]},nearer=(on,free)=>{let old=near.on+'_'+near.free;if(on!==near.on){near.z=1;near.from=near.seen;near.t=performance.now()}near.on=nearer.on=!!on;if(free)near.free=free.map(n=>Math.round(n*200)/200);if(old!==near.on+'_'+near.free)refresh()}
  let stopStudio
  function free(){if(scene)scene.userData.gone=true;suite?.end();suite=null;stopStudio?.();stopCamera?.();stopPerson?.();key?.shadow.dispose();resources.forEach(r=>r.dispose());resources=[]}
  function own(r){resources.push(r);return r}
@@ -303,7 +306,7 @@ function previewPlan(walk,only,within=false){
  frame=0;if(!alive)return
  let v=working||chosen;if(!v)return
  let spec=JSON.stringify([v.w,v.d,wallHigh(v),v.floor,v.pattern,v.set,v.cuts,v.sides,v.kind,v.view,shellSig(v),v.posts?.length?v.wall:0]),mid=wallHigh(v)/2-.1
- if(spec!==lastSpec){if(!roomShape(v).cells.length)return;build(v);lastSpec=spec;scene.userData.zoom=()=>z}
+ if(spec!==lastSpec){if(!roomShape(v).cells.length)return;build(v);lastSpec=spec;scene.userData.zoom=()=>z;if(!still&&!walk)scene.userData.near=nearer}
  scene.userData.dress(v,working&&bucket?.over&&{key:bucket.over,tone:bucket.tone});suite?.pose(walk?'in':a,walk?1.5:e);scene.userData.ghosts(walk?'in':a,walk?1.5:e);suite?.settle();scene.userData.paper?.update(a)
  if(working)drawStairs(scene,v)
  let cut=working&&v.cuts[cutSel];if(cut||scene.cutMark){ // the piece being cut, outlined on the ground
@@ -312,17 +315,22 @@ function previewPlan(walk,only,within=false){
  let W=c.clientWidth,H=c.clientHeight;if(!W||!H)return
  if(walk){walk.aim(W,H);let k=gfxRatio(Math.min(2.1,Math.max(1.4,devicePixelRatio),2200/Math.max(W,H)),W,H);scene.userData.turf?.step();scene.userData.world=aroundRoom(v,suite?.list);return render3(c,scene,cam,Math.round(W*k),Math.round(H*k))}
  let w=v.w+.12,d=v.d+.12,r=W/H
- let ca=Math.abs(Math.cos(a)),sa=Math.abs(Math.sin(a)),span=Math.max((w*ca+d*sa)/r,(w*sa+d*ca)*Math.sin(e)+(wallHigh(v)+.25)*Math.cos(e))*.58*z
+ let ca=still?Math.abs(Math.cos(a)):.7072,sa=still?Math.abs(Math.sin(a)):.7072,span=Math.max((w*ca+d*sa)/r,(w*sa+d*ca)*Math.sin(e)+(wallHigh(v)+.25)*Math.cos(e))*.58*z
  let fit=suite?.frame(a,e,r,[0,mid*Math.cos(e),span/z]),mx=fit?.[0]||0,my=fit?fit[1]-mid*Math.cos(e):0;if(fit)span=fit[2]*z // joined rooms: the whole of them in the middle
+ if(near.on){let ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e),U=[],V=[],[f0,f1]=near.free;for(let x of [-v.w/2-.1,v.w/2+.1])for(let q of [-v.d/2-.1,v.d/2+.1])for(let y of [0,wallHigh(v)]){U.push(x*ca-q*sa);V.push(y*ce-(x*sa+q*ca)*se)}
+  let lo=Math.min(...V),hi=Math.max(...V);span=Math.max((Math.max(...U)-Math.min(...U))/2/r,(hi-lo)/2/Math.max(.2,f1-f0))*1.05*near.z;mx=(Math.max(...U)+Math.min(...U))/2;my=(lo+hi)/2-mid*ce-span*(1-f0-f1)}
+ if(near.t){let k=near.from&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.min(1,(performance.now()-near.t)/420):1;if(k<1){let [s,x,y]=near.from,was=H/2/s,mix=(p,q)=>p+(q-p)*k*k*(3-2*k);mx=mix(x+was*r,mx);my=mix(y-was,my);span=mix(was,span);refresh()}else near.t=0}
+ near.seen=[H/2/span,mx-span*r,my+span]
  cam.left=mx-span*r;cam.right=mx+span*r;cam.bottom=my-span;cam.top=my+span
  cam.position.set(170*Math.sin(a)*Math.cos(e),mid+170*Math.sin(e),170*Math.cos(a)*Math.cos(e));cam.lookAt(0,mid,0);cam.updateProjectionMatrix()
  scene.userData.turf?.step();let ratio=gfxRatio(Math.min(2.1,Math.max(1.4,devicePixelRatio),2200/Math.max(W,H)),W,H),paint=q=>render3(q,scene,cam,Math.round(W*ratio),Math.round(H*ratio));if(suite)suite.draw(c,cam,W,H,paint);else paint(c)
+ if(near.on||near.at){let at=[span,mx,my].map(n=>n.toFixed(3)).join();if(near.at!==at){near.at=near.on||near.t?at:'';scene.userData.anchor?.()}}
  if(openNext){let u=openNext;openNext=null;studio?.open?.(u)}
  }
  function refresh(){if(!frame)frame=requestAnimationFrame(draw)}
  if(annex){build(only);scene.userData.dress(only);if(part)return {scene,free};scene.userData.ghosts('in',1.5);closeRoom(scene,only,roomShape(only),own);return {scene,free}}
  let clamp=(v,x,y)=>Math.max(x,Math.min(y,v))
- if(!walk)c.onwheel=ev=>{ev.preventDefault();z=clamp(z+ev.deltaY*.0007,.57,1.6);refresh()}
+ if(!walk)c.onwheel=ev=>{ev.preventDefault();if(near.on)near.z=clamp(near.z+ev.deltaY*.0011,.4,3);else z=clamp(z+ev.deltaY*.0007,.57,1.6);refresh()}
  if(still){draw();alive=false;free();return}
  if(working)planView={turn(deg,near){a=deg*Math.PI/180;if(near)z=1;refresh()},walls:()=>scene?.userData.walls||[],cam,refresh}
  stageResize=refresh;refresh()

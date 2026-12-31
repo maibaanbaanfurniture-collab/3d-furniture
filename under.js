@@ -47,7 +47,7 @@ function simShow(on){simNow().on=on?1:0;simKeep();let b=$('simBtn');if(b)b.setAt
 const slopeMost=(v,f)=>f==='tri'?Math.min(55,Math.floor(Math.atan((Math.min(280,origin().h*2.1)-3)/v.w)*180/Math.PI)):Math.min(50,Math.max(16,Math.floor(Math.atan((v.h-16)/(v.w*(f==='cut'?.6:1)))*180/Math.PI))),slopeLeast=(v,f)=>f==='tri'?Math.min(20,slopeMost(v,f)):10
 function setSlope(part,quick){
  let q={...slopeOf(o),...part};if(part.f==='tri'&&!part.a)q.a=Math.max(20,Math.min(slopeMost(o,'tri'),35));if(q.f!=='box')q.a=Math.max(slopeLeast(o,q.f),Math.min(slopeMost(o,q.f),Math.round(q.a)))
- if(q.f!==slopeOf(o).f||q.s!==slopeOf(o).s){delete o.sw;delete o.pc}
+ if(q.f!==slopeOf(o).f||q.s!==slopeOf(o).s){delete o.sw;delete o.pc;delete o.cp}
  if(q.f==='tri')o.h=Math.round(Math.tan(q.a*Math.PI/180)*o.w)+3
  o.sl={f:q.f,a:q.a,s:q.s?1:0};delete o.opt;if(!quick)return settings()
  drawDims();refreshPrices();track();slopeLabels()

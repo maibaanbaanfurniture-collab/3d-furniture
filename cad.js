@@ -39,7 +39,6 @@ function cadZones(v){
  return out
 }
 // the price list stays; what the size, the boards and the layout change follows what really goes into the piece
-const cadWorth=v=>{let p=products[v.id];return TFW.worth(cadSpec(v))/(p.worth0??=TFW.worth(cadSpec(p)))}
 // ---- the panel in the editor: boards, base and a front the customer divides freely
 let cadAt=[0,0]
 const cadNow=()=>{let b=cadSpec(o).build;return {t:b.t,g:b.g,b:b.b,bh:b.bh||TFW.defaults(products[o.id].make).bh}}
@@ -48,7 +47,7 @@ const cadBaseName={taper:'ขากลึง',round:'ขากลม',square:'�
 function cadWords(v){if(!products[v.id].cad||!v.cad)return [];let d=TFW.defaults(products[v.id].make),c=v.cad,out=[];if(c.t&&c.t!==d.t)out.push('ไม้หนา '+c.t+' มม.');if(c.b&&c.b!==d.b||c.bh&&c.bh!==d.bh)out.push((cadBaseName[c.b||d.b])+((c.b||d.b)!=='none'?' สูง '+(c.bh||d.bh)/10+' ซม.':''));if(c.g&&c.g!==d.g){let n={};for(let q of TFW.readGrid(c.g).flatMap(c=>c.cells))n[q.k]=(n[q.k]||0)+1;out.push('ผังช่อง '+Object.entries(n).map(([k,x])=>TFW.cellTypes[k]+(x>1?' ×'+x:'')).join(' + '))}return out}
 function cadSet(change,quiet){
  let d=TFW.defaults(products[o.id].make),c={...cadNow(),...change};for(let k in d)if(c[k]===d[k])delete c[k];if((c.b||d.b)==='none')delete c.bh
- let kinds=g=>TFW.readGrid(g).map(c=>c.cells.map(q=>q.k).join('')).join('|');if(change.g&&o.lf&&kinds(change.g)!==kinds(cadNow().g)){delete o.lf;delete o.sw;delete o.pc}
+ let kinds=g=>TFW.readGrid(g).map(c=>c.cells.map(q=>q.k).join('')).join('|');if(change.g&&o.lf&&kinds(change.g)!==kinds(cadNow().g)){delete o.lf;delete o.sw;delete o.pc;delete o.cp}
  let next={...o,cad:Object.keys(c).length?c:undefined},s=cadSpec(next);if(!s.ok){if(!quiet)notify(s.errors[0]);return false}
  if(next.cad)o.cad=next.cad;else delete o.cad;fitZones();settings();return true
 }

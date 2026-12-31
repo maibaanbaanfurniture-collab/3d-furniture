@@ -160,7 +160,7 @@ function forest(){
 }
 // the plants and their pictures, fetched once
 let fetched=null;const assets=()=>fetched??=(async()=>{
- let D='./models/garden/',get=f=>fetch(D+f+modelsV).then(r=>{if(!r.ok)throw Error(f);return r})
+ let D='models/garden/',get=f=>fetch(D+f+modelsV).then(r=>{if(!r.ok)throw Error(f);return r})
  let pic=async(f,wrap,srgb=true)=>{let b=await createImageBitmap(await (await get(f)).blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),t=new T.Texture(b);t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;if(wrap)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t}
  let [bin,atlas,bark,grass,soil]=await Promise.all([get('garden.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),pic('leaves.webp'),pic('bark.webp',1),pic('grass.webp',1),pic('soil.webp',1)])
  let n=new DataView(bin).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(bin,4,n))),base=4+n,pad=x=>x+(4-x%4)%4

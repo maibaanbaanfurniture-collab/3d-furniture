@@ -6,7 +6,7 @@ const txSize={wood:[.5,.5],cloth:[3.33,1.67],knit:[5,2.5],cane:[6.6,3.3],stone:[
 const txDeep={wood:1.5,cloth:2.2,knit:3.4,cane:2.4,stone:.35,paint:.5,metal:.5,leather:1,wall:1}
 // leather is drawn and ready ('leather','leather-n','leather-m'); add the names here once the shop offers it, so nobody downloads it before
 const txNames=['wood','wood-n','wood-m','fibre','cloth','cloth-n','cloth-m','knit','knit-n','knit-m','cane','cane-n','cane-m','stone','stone-n','stone-m','paint-n','paint-m','metal-n','metal-m','wall-n','wall-m']
-const vendorPath='./vendor/'
+const vendorPath='vendor/'
 const vendorFile=async(n,bin)=>{let r=await fetch(vendorPath+n+modelsV);if(!r.ok)throw Error(n);return bin?r.arrayBuffer():r.text()}
 const txFile=async n=>{let r=await fetch(txPath+n+'.ktx2'+modelsV);if(!r.ok)throw Error(n);return r.arrayBuffer()}
 // the reader for .ktx2 pictures and for complete .glb models is only fetched when it is needed
@@ -61,7 +61,7 @@ void main(){vec2 d=vec2(hi(q+vec2(px.x,0.))-hi(q-vec2(px.x,0.)),hi(q+vec2(0.,px.
  t.texture.anisotropy=8;return t
 }
 // Complete models made elsewhere (Blender): uv, PBR materials, parts inside parts and movements stay exactly as they were saved.
-// let m=await openModel('./models/piece.glb'); scene.add(m.scene); m.play('open')
+// let m=await openModel('/models/piece.glb'); scene.add(m.scene); m.play('open')
 const modelFile=async u=>{let r=await fetch(u);if(!r.ok)throw Error(u);return r.arrayBuffer()}
 async function openModel(url){
  let {k,GLTFLoader,MeshoptDecoder}=await modelTools(),l=new GLTFLoader().setKTX2Loader(k).setMeshoptDecoder(MeshoptDecoder),g=await l.parseAsync(await modelFile(url),'')

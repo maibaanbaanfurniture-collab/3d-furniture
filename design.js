@@ -35,7 +35,7 @@ function exampleSets(v){
 }
 const examples=v=>exampleSets(v).map(([p,x,z,y,deg])=>{let g=propUnit(p);g.position.set(x,y,z);g.rotation.y=deg*Math.PI/180;g.userData.drop=1;return calmGlow(g)})
 // ---- undo and redo: compares the piece with how it was, so every control is covered without extra work
-const kept=['w','d','h','mat','finish','surface','color','panel','tint','opt','sl','mk','sg','lf','sw','pc','fr','head','box','foam','add','cad'],copyOf=()=>JSON.stringify(Object.fromEntries(kept.map(k=>[k,o[k]])))
+const kept=['w','d','h','mat','finish','surface','color','panel','tint','opt','sl','mk','sg','lf','sw','pc','cp','fr','head','box','foam','add','cad'],copyOf=()=>JSON.stringify(Object.fromEntries(kept.map(k=>[k,o[k]])))
 let trail={past:[],next:[],now:'',at:0,by:''},stage=null,setTab='shape',examplesPinned=false
 function track(){
  if(!o||stage?.dragging)return
@@ -64,14 +64,15 @@ function editor(){
  trail={past:[],next:[],now:copyOf(),at:0,by:''};setTab='shape';examplesPinned=false;paintPart='all';fxPick=null
  app.innerHTML='<div class="editor"><div class="viewer" id="viewer"><canvas id="model" tabindex="0" aria-label="โมเดล 3 มิติ ลากเพื่อหมุน คลิกบานหรือลิ้นชักเพื่อเปิดปิด"></canvas>'+
  '<a href="#'+page+'" class="back">'+svg('M15 6l-6 6 6 6')+'<span>ดูแบบทั้งหมด</span></a>'+
- '<div class="viewDock"><div class="viewBar steps" role="group" aria-label="ย้อนการแก้ไข"><button id="undo" title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ" onclick="step(true)" disabled>'+svg('M9 7L4 12l5 5M4.500 12H14a6 6 0 0 1 0 12h-2')+'</button><button id="redo" title="ทำซ้ำ (Ctrl+Shift+Z)" aria-label="ทำซ้ำ" onclick="step(false)" disabled>'+svg('M15 7l5 5-5 5M19.500 12H10a6 6 0 0 0 0 12h2')+'</button></div>'+
- (roomEdit?.preview?'':isProp(o)?'<div class="viewSide">'+lineBtn()+'</div>':'<div class="viewSide"><button class="pillBtn dark" onclick="openSheet()">'+svg('M4 3h16v18H4zM8 7h8v6H8zM8 17h3M14 17h2')+'แบบ 2D</button>'+lineBtn()+(isUnder(o)?'<button class="pillBtn mini" id="simBtn" aria-label="บันไดจำลอง" aria-pressed="'+!!simNow().on+'" onclick="simShow(!simNow().on)">'+svg('M3 20h5v-5h5v-5h5V5h3')+'<span>บันได</span></button>':'')+(canDress(o)?'<button class="pillBtn mini" id="dressBtn" aria-label="ลองวางของ" aria-pressed="false" onclick="pinExamples()">'+svg('M4 13h16v3H4zM6 16v5M18 16v5M9 13V7h6v6M12 7V3')+'<span>ลองวางของ</span></button>':'')+'</div>')+
+ '<div class="viewDock"><div class="viewBar steps" role="group" aria-label="ย้อนการแก้ไข"><button id="undo" title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ" onclick="step(true)" disabled>'+svg('M9 4L4 9l5 5M4.500 9H14a6 6 0 0 1 0 12h-2')+'</button><button id="redo" title="ทำซ้ำ (Ctrl+Shift+Z)" aria-label="ทำซ้ำ" onclick="step(false)" disabled>'+svg('M15 4l5 5-5 5M19.500 9H10a6 6 0 0 0 0 12h2')+'</button></div>'+
+ (roomEdit?.preview?'':isProp(o)?'<div class="viewSide">'+lineBtn()+'</div>':'<div class="viewSide"><button class="pillBtn dark" onclick="openSheet()">'+svg('M4 3h16v18H4zM8 7h8v6H8zM8 17h3M14 17h2')+'แบบ 2D</button>'+(canAssemble(o)?'<button class="pillBtn asmBtn" id="asmBtn" data-tip="build" aria-label="จำลองการประกอบ" onclick="openAssembly()">'+svg(asmIcon)+'<span>จำลองการประกอบ</span></button>':'')+lineBtn()+(manFor(o)?'<button class="pillBtn mini" id="manBtn" data-tip="man" aria-label="เทียบส่วนสูงกับคน" aria-pressed="'+man.on+'" onclick="manToggle()">'+svg(manIcon)+'<span>เทียบคน</span></button>':'')+(isUnder(o)?'<button class="pillBtn mini" id="simBtn" aria-label="บันไดจำลอง" aria-pressed="'+!!simNow().on+'" onclick="simShow(!simNow().on)">'+svg('M3 20h5v-5h5v-5h5V5h3')+'<span>บันได</span></button>':'')+(canDress(o)?'<button class="pillBtn mini" id="dressBtn" aria-label="ลองวางของ" aria-pressed="false" onclick="pinExamples()">'+svg('M4 13h16v3H4zM6 16v5M18 16v5M9 13V7h6v6M12 7V3')+'<span>ลองวางของ</span></button>':'')+'</div>')+
  '<div class="viewBar viewCtl"><button aria-label="ซูมออก" onclick="stage.zoom(.86)">−</button><button class="txt" onclick="stage.reset()">'+svg('M4 12a8 8 0 1 0 3-6.200M4 4v5h5')+'<span>รีเซ็ตมุมกล้อง</span></button><button aria-label="ซูมเข้า" onclick="stage.zoom(1.16)">+</button></div>'+'</div>'+
  '<aside class="switches" id="switches" aria-label="เปิดปิด" hidden></aside>'+
- ''+lineHTML()+'<div class="fxCard" id="fxCard" hidden></div><div class="fxTip" id="fxTip" hidden></div></div><section class="settings" id="settings" aria-label="ปรับแต่งสินค้า"></section></div>'
+ ''+lineHTML()+'<div class="fxCard" id="fxCard" hidden></div><div class="fxTip" id="fxTip" hidden></div><aside class="manCard" id="manCard" aria-label="หุ่นเทียบส่วนสูง" hidden></aside><b class="manTag" id="manTag" hidden></b></div><section class="settings" id="settings" aria-label="ปรับแต่งสินค้า"></section></div>'
  if(roomEdit){let back=app.querySelector('.back');back.href=roomEdit.back;back.lastChild.textContent='กลับห้อง'}
- closeSize();stage=mountDesign();lineButtons();releaseStage=()=>{closeSize();$('dimEdit')?.remove();stage?.stop();stage=null;releaseStage=()=>{}}
+ closeSize();stage=mountDesign();lineButtons();releaseStage=()=>{closeAssembly(true);closeSize();$('dimEdit')?.remove();$('fixCard')?.remove();stage?.stop();stage=null;releaseStage=()=>{}}
  settings()
+ if(man.on&&manFor(o)){manCard();stage.figure(true)}
 }
 const canDress=v=>isBed(v)||[1,2,3,8,9,10,11,12,13,14,15,0].includes(v.id)||products[v.id].ex!=null||sampled(v)||isDecor(v)&&['Tana','Hako','Oru'].includes(styleOf(v))
 function pinExamples(){examplesPinned=!examplesPinned;let b=$('dressBtn');b.setAttribute('aria-pressed',examplesPinned);b.lastChild.textContent=examplesPinned?'เอาของออก':'ลองวางของ';stage.dress()}
@@ -86,8 +87,9 @@ function mountDesign(){
  let steps=null,stepBox=null,leafIds=[],body,built='',movers=[],units=[],opens={},shown={},extras=null,dressed=0,lit=true,dim=0,chosen=-1,ghost=null,run,quick=matchMedia('(prefers-reduced-motion: reduce)').matches
  const ease=t=>t*t*(3-2*t),baked=()=>roomEdit?.preview
  // ---- building
+ let finer=0
  function build(list=o.add){
-  let v={...o,add:list||[]};if(body)scene.remove(body)
+  let v={...o,add:list||[]};if(body)scene.remove(body);clearTimeout(finer);finer=setTimeout(()=>live&&woodsFiner(o,request),900)
   if(baked()){body=roomEdit.preview;bakedStyle(body,o,body.userData.base);scene.add(body);movers=[];units=[];return}
   body=furniture(isWindow(o)?{...v,open:shown.sash??restOpen(o)}:showcase(v),true);if(isDecor(o))for(let m of body.children)if(m.userData.beam)m.visible=false
   scene.add(calmGlow(body));movers=nameMovers(body.userData.movers||[]);units=body.userData.units||[]
@@ -95,7 +97,7 @@ function mountDesign(){
   for(let u of units)u.light?.(lit)
   body.updateMatrixWorld(true);leafIds=isWindow(o)?hubsOf(body).filter(g=>g.userData.fx==null&&ownerOf(g)<0):[]
   if(extras){scene.remove(extras);extras=null}
-  stair(true)
+  stair(true);if(fig||man.on){clearTimeout(figWait);figWait=setTimeout(()=>figure(),110)}
   scene.userData.picked=chosen>=0?units[chosen]?.g||null:null;drop()
  }
  // the stair of the customer over the piece; only a picture, never touched by the pointer
@@ -104,6 +106,16 @@ function mountDesign(){
   if(isUnder(o)&&!baked())slopeLabels()
   if(!quiet)request()
  }
+ // the white figure for scale (manikin.js): quick while something changes, smooth once it is at rest
+ let fig=null,figBox=null,figWait=0,figNow=0
+ function figure(look){
+  clearTimeout(figWait);if(!live)return;let on=man.on&&manFor(o)&&!asm&&body;if(fig){scene.remove(fig);fig=null}
+  if(on){let q=manPose(manNow(),man.h/100,o,body),t=$('manTell');fig=manFigure(q,man.h/100,false);scene.add(fig);figBox=new T.Box3().setFromObject(fig).union(new T.Box3().setFromObject(body));if(t){t.textContent=q.tell;t.classList.toggle('bad',!!q.bad)}
+   if(look){let s=q.view?{...q.view,x:0,y:0,zoom:1}:start();goal={...s,yaw:s.yaw+Math.round((view.yaw-s.yaw)/6.28319)*6.28319}}figWait=setTimeout(()=>{if(!live||!fig||asm)return;scene.remove(fig);fig=manFigure(q,man.h/100,true);scene.add(fig);request()},240)}
+  padNow=padNow&&[...padNow];request()
+ }
+ const figFrame=()=>{let q=figBox.getSize(new T.Vector3()),c=figBox.getCenter(new T.Vector3());return {flat:q.x*Math.abs(Math.cos(view.yaw))+q.z*Math.abs(Math.sin(view.yaw)),h:figBox.max.y,x:c.x,z:c.z}}
+ function figTag(W,H){let e=$('manTag');if(!e)return;e.hidden=!fig||!fig.visible||figNow<.5;if(e.hidden)return;let p=fig.userData.head.clone().project(cam);e.textContent=man.h+' ซม.';e.style.transform='translate('+((p.x+1)/2*W).toFixed(1)+'px,'+((1-p.y)/2*H).toFixed(1)+'px) translate(-50%,-100%)'}
  function dressing(){
   if(extras||baked())return
   extras=new T.Group();for(let g of examples(o)){g.position.y+=body.userData.lift||0;extras.add(g)}scene.add(extras)
@@ -123,37 +135,55 @@ function mountDesign(){
  function fit(W,H){
   padNow??=pads();let w=o.w/100,d=o.d/100,h=(isBed(o)&&o.head===9?.7:Math.max(o.h/100,isBed(o)?.7:0)),reach=movers.reduce((n,m)=>Math.max(n,(shown[m.key]||0)*(m.key==='sash'?w*.45:m.reach||0)),0),flat=Math.hypot(w,d)+reach*.75,p=Math.abs(view.pitch),pad=padNow,aw=Math.max(120,W-pad[0]-pad[1]),ah=Math.max(120,H-pad[2]-pad[3]);h+=Math.max(0,(extras?.top||0)-h)*Math.min(1,dressed*1.4)
   if(stepBox){let q=stepBox.getSize(new T.Vector3());flat=q.x*Math.abs(Math.cos(view.yaw))+q.z*Math.abs(Math.sin(view.yaw));flat=Math.max(flat,w*.9)*.94;h=q.y;p*=.6}
-  let need=Math.max(flat*ah/aw,h*Math.cos(p)+flat*Math.sin(p))*(lineOn()?lineMode===2?1.36:siz&&siz.tab!=='all'?1.12:1.26:1.20)*(H/ah),dist=need/2/Math.tan(cam.fov*Math.PI/360)+flat*.32
+  if(figBox&&figNow>0){let q=figFrame(),k=ease(figNow);flat+=(q.flat-flat)*k;h+=(Math.max(q.h,h)-h)*k}
+  let need=Math.max(flat*ah/aw,h*Math.cos(p)+flat*Math.sin(p))*(lineOn()?lineMode===2?1.36:siz&&siz.tab!=='all'?1.12:onPhone()?1.13:1.26:onPhone()?1.08:1.20)*(H/ah),dist=need/2/Math.tan(cam.fov*Math.PI/360)+flat*.32
   return {dist:dist/view.zoom,h,pad}
  }
- function pads(){let q=host.getBoundingClientRect(),sw=$('switches'),s=sw&&!sw.hidden?sw.getBoundingClientRect():null;let phone=matchMedia('(max-width:760px)').matches,e=$('fxCard'),low=54;return phone&&siz&&siz.tab!=='all'?[0,0,44,40]:[0,s&&q.width>560&&s.height>s.width*.5&&s.width<q.width*.4?q.right-s.left:0,phone?lineOn()?lineMode===2?96:66:46:56,phone?lineOn()?78:low:86].map((n,i)=>i===1&&!phone&&siz&&q.width>640?Math.max(n,372):n)}
+ function pads(){let q=host.getBoundingClientRect(),sw=$('switches'),s=sw&&!sw.hidden?sw.getBoundingClientRect():null;let phone=matchMedia('(max-width:760px)').matches,e=$('fxCard');return phone&&siz?[0,0,siz.tab==='all'?66:46,104]:[!phone&&man.on&&!manTight()?250:0,s&&q.width>560&&s.height>s.width*.5&&s.width<q.width*.4?q.right-s.left:0,phone?lineOn()?lineMode===2?80:34:22:56,(phone?lineOn()?66:46:86)+(man.on&&$('manCard')?.offsetHeight&&(phone||manTight())?$('manCard').offsetHeight+4:0)].map((n,i)=>i===1&&!phone&&siz&&q.width>640?Math.max(n,372):n)}
  // while one part is being sized the camera comes closer to it; for a distance to the edge the whole piece stays in view
  function closer(){let q=siz&&siz.tab!=='all'&&siz.tab!=='piece'&&siz.m==='size'&&!stepBox&&sizeNow();if(!q)return [0,0,0,1];let [a,b,l,h]=q.key?[q.x0,q.x1,q.y0,q.y1]:q.rect,k=q.key&&/^([lrbt]|hy)$/.test(siz.f)?1:Math.max(.42,Math.min(1,Math.max((b-a)/(o.w/100),(h-l)/(o.h/100),Math.max(b-a,h-l)*1.9/Math.max(o.w/100,o.h/100))));let m=1-k;return k>.93?[0,0,0,1]:[(a+b)/2*Math.min(1,m*1.9),((l+h)/2-o.h/200)*Math.min(1,m*1.9),(q.key?q.z:o.d/200)*Math.min(1,m*1.5),k]}
+ // ---- the piece being put together (assemble.js): its parts stand in for the piece, the camera stays in the hands of the customer
+ let asm=null,keptView=null
+ function assemble(me){
+  if(asm)scene.remove(asm.root);asm=me;goal=null;if(me){keptView={...view};view.x=view.y=0;view.zoom=1;scene.add(me.root)}else if(keptView){Object.assign(view,keptView);keptView=null}
+  for(let g of [body,steps,fig])if(g)g.visible=!me;if(extras)extras.visible=!me&&dressed>0;scene.userData.picked=null;padNow=null;request()
+ }
+ function drawAssembly(){
+  let W=c.clientWidth||1,H=c.clientHeight||1,r=gfxRatio(Math.min(devicePixelRatio||1,2),W,H),b=asm.frame(),pad=asm.pad(W,H),aw=W-pad[0]-pad[1],ah=Math.max(120,H-pad[2]-pad[3]),p=view.pitch,flat=Math.hypot(b[1]-b[0],b[5]-b[4]),h=b[3]-b[2]
+  let need=Math.max(flat*ah/aw,h*Math.cos(p)+flat*Math.abs(Math.sin(p)))*.97*(H/ah),dist=(need/2/Math.tan(cam.fov*Math.PI/360)+flat*.32)/view.zoom,m=[(b[0]+b[1])/2,(b[2]+b[3])/2,(b[4]+b[5])/2]
+  cam.aspect=W/H;cam.setViewOffset(W,H,-(pad[0]-pad[1])/2-view.x,-(pad[2]-pad[3])/2-view.y,W,H);cam.position.set(m[0]+Math.sin(view.yaw)*Math.cos(p)*dist,m[1]+Math.sin(p)*dist,m[2]+Math.cos(view.yaw)*Math.cos(p)*dist);cam.lookAt(...m);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  floor.position.set(0,-.002,0);floor.rotation.x=-Math.PI/2;floor.visible=p>.02;key.position.set(-2.7,9,3.6);for(let [l,n] of lamps)l.intensity=n;scene.userData.dim=0;scene.userData.fx=null
+  let now=asm.moving,ids=now?.map(q=>q.meshes[0].id).join('_');scene.userData.picked=now&&!asm.light?{id:'asm'+ids,parent:true,traverse:f=>{for(let q of now)q.meshes.forEach(f)},updateMatrixWorld(){asm?.root.updateMatrixWorld(true)}}:null
+  render3(c,scene,cam,Math.round(W*r),Math.round(H*r));let V=new T.Vector3();asm.label(q=>{V.copy(q).project(cam);return [(V.x+1)/2*W,(1-V.y)/2*H]},W,H)
+ }
  function draw(){
-  let W=c.clientWidth||1,H=c.clientHeight||1,r=gfxRatio(Math.min(devicePixelRatio||1,2),W,H),{dist,h,pad}=fit(W,H),p=view.pitch,[nx,ny,nz,nk]=nearNow;dist*=nk
+  if(asm)return drawAssembly()
+  let W=c.clientWidth||1,H=c.clientHeight||1,r=gfxRatio(Math.min(devicePixelRatio||1,2),W,H),{dist,h,pad}=fit(W,H),p=view.pitch,[nx,ny,nz,nk]=nearNow;dist*=nk;if(figBox&&figNow>0){let q=figFrame(),k=ease(figNow);nx+=q.x*k;nz+=q.z*k}
   cam.aspect=W/H;cam.setViewOffset(W,H,-(pad[0]-pad[1])/2-view.x,-(pad[2]-pad[3])/2-view.y,W,H)
   cam.position.set(Math.sin(view.yaw)*Math.cos(p)*dist,h/2+Math.sin(p)*dist,Math.cos(view.yaw)*Math.cos(p)*dist);if(stepBox){let q=stepBox.getCenter(new T.Vector3());cam.position.x+=q.x;cam.position.z+=q.z;cam.lookAt(q.x,h/2,q.z)}else{cam.position.x+=nx;cam.position.y+=ny;cam.position.z+=nz;cam.lookAt(nx,h/2+ny,nz)}cam.updateProjectionMatrix();cam.updateMatrixWorld()
   if(isDecor(o)){floor.position.set(0,0,-o.d/200-.001);floor.rotation.x=0;key.position.set(-1.6,4.2,10)}else{floor.position.set(0,-.002,0);floor.rotation.x=-Math.PI/2;key.position.set(-2.7,9,3.6);floor.visible=p>.02}
   scene.userData.dim=dim;for(let [l,n] of lamps)l.intensity=n*(1-.52*dim);floor.material.opacity=.17+.2*dim
   let list=[];if(lit)for(let u of units)if(u.light){u.g.updateWorldMatrix(true,false);let n=Math.max(1,Math.min(4,Math.round(u.long/.3)));for(let i=0;i<n;i++){let q=new T.Vector3((n>1?(i+.5)/n-.5:0)*u.long,0,.05);if(u.a.r)q.set(0,q.x,.05);if(u.a.t==='lamp')q.set(0,u.a.f==='t'?-.17:.17,.22);q.applyMatrix4(u.g.matrixWorld);list.push({x:q.x,y:q.y,z:q.z,power:(.16+.36*dim)*Math.min(1,.4+u.long)/Math.sqrt(n),host:null})}}
   scene.userData.fx=list.length?{occ:[],lamps:list.slice(0,8),gain:1}:null
-  render3(c,scene,cam,Math.round(W*r),Math.round(H*r));host.style.setProperty('--dim',dim.toFixed(3));drawLines(cam,view.yaw,body?.userData.lift,W,H,dist*2*Math.tan(cam.fov*Math.PI/360)/H)
+  render3(c,scene,cam,Math.round(W*r),Math.round(H*r));figTag(W,H);host.style.setProperty('--dim',dim.toFixed(3));drawLines(cam,view.yaw,body?.userData.lift,W,H,dist*2*Math.tan(cam.fov*Math.PI/360)/H);drawFix(cam,body?.userData.lift||0,W,H,pad)
  }
  function tick(t){
   frame=0;if(!live)return
-  let now=performance.now(),dt=quick?1e3:Math.max(.004,Math.min(.05,(now-last)/1000)),more=false;last=now
+  let now=performance.now(),dt=quick?1e3:Math.max(.004,Math.min(.05,(now-last)/1000)),real=Math.max(.004,Math.min(.12,(now-last)/1000)),more=false;last=now
+  if(asm){dt=Math.min(.05,real);let on=asm.tick(real);if(goal){let k=1-Math.exp(-dt*9);for(let q in goal)view[q]+=(goal[q]-view[q])*k;if(Object.keys(goal).every(q=>Math.abs(goal[q]-view[q])<.002)){Object.assign(view,goal);goal=null}else on=true}draw();if(on){asm.pace?.(performance.now());request()}return}
   for(let m of movers){let to=opens[m.key]||0,at=shown[m.key]||0;if(at!==to){at+=Math.sign(to-at)*dt*(m.type==='sash'?1.1:1.7);if((to-at)*Math.sign(to-(shown[m.key]||0))<=0)at=to;shown[m.key]=at;m.set(ease(at));more=more||at!==to}}
   let want=examplesPinned&&!ghost&&!run?.move?1:0;if(dressed!==want){dressed=want>dressed?Math.min(1,dressed+dt*1.5):Math.max(0,dressed-dt*3.4);drop();more=true}
   let dark=lit&&units.some(u=>u.light)?1:0;if(Math.abs(dim-dark)>.001){dim+=Math.sign(dark-dim)*Math.min(Math.abs(dark-dim),dt*2.4);more=true}
   if(goal){let k=1-Math.exp(-dt*9);for(let q in goal)view[q]+=(goal[q]-view[q])*k;if(Object.keys(goal).every(q=>Math.abs(goal[q]-view[q])<.002)){Object.assign(view,goal);goal=null}else more=true}
+  let there=fig&&!asm?1:0;if(figNow!==there){figNow=Math.abs(there-figNow)<dt*3.2?there:figNow+Math.sign(there-figNow)*dt*3.2;if(!figNow)figBox=null;more=true}
   let to=pads();if(padNow){let far=0,k=1-Math.exp(-dt*11);padNow=padNow.map((v,i)=>{let e=to[i]-v;far=Math.max(far,Math.abs(e));return Math.abs(e)<.6?to[i]:v+e*k});if(far>.6)more=true}
   let by=closer(),off=0,kk=1-Math.exp(-dt*8);nearNow=nearNow.map((v,i)=>{let e=by[i]-v;off=Math.max(off,Math.abs(e));return Math.abs(e)<.0015?by[i]:v+e*kk});if(off>.0015)more=true
   draw();if(chosen>=0&&!run?.move)anchorCard();if(more)request()
  }
- function request(){if(live&&!frame){if(performance.now()-last>120)last=performance.now();frame=requestAnimationFrame(tick)}}
+ function request(){if(live&&!frame){if(performance.now()-last>120&&!asm)last=performance.now();frame=requestAnimationFrame(tick)}}
   // says that what lies on the piece is only an example; shown while the button is on
  function note(){let t=$('fxTip');if(!t||t.dataset.move)return;t.hidden=!examplesPinned;t.textContent=isBed(o)&&o.foam===0?'ภาพจำลอง ฟูกและเครื่องนอนไม่รวมในราคา':'ของที่วางเป็นภาพจำลอง ไม่รวมในราคา'}
- function refresh(){let now=copyOf()+(baked()?Math.random():'');if(now!==built){built=now;if(chosen>=(o.add||[]).length)select(-1);build();drop();switches();if(chosen>=0)card();note()}request()}
+ function refresh(){if(asm)return;let now=copyOf()+(baked()?Math.random():'');if(now!==built){built=now;if(chosen>=(o.add||[]).length)select(-1);build();drop();switches();if(chosen>=0)card();note();keepDraft()}request()}
  // ---- pointing at things
  const caster=new T.Raycaster();caster.params.Line={threshold:0}
  function aim(e){let b=c.getBoundingClientRect();caster.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);return caster}
@@ -367,11 +397,11 @@ function mountDesign(){
   for(let b of e.querySelectorAll('button')){let k=b.dataset.key;b.setAttribute('aria-checked',k==='light'?lit:k==='all'?all:(opens[k]||0)>.5)}
  }
  // ---- hands on the model: drag to turn, two fingers to zoom, tap a leaf to open it, drag a function to move it
- let fingers=new Map(),pinch=null
+ let fingers=new Map(),pinch=null,lastTap={}
  c.onpointerdown=e=>{
   c.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);goal=null
   if(fingers.size===2){let [a,b]=[...fingers.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,view:{...view}};if(run?.move)cancelMove();run=null;return}
-  let hit=baked()?null:touch(e);run={x:e.clientX,y:e.clientY,view:{...view},hit,pan:e.button===2||e.shiftKey,i:hit?.i>=0?hit.i:undefined}
+  let hit=baked()||asm?null:touch(e);run={x:e.clientX,y:e.clientY,view:{...view},hit,pan:e.button===2||e.shiftKey,i:hit?.i>=0?hit.i:undefined}
  }
  const partHit=q=>q.i>=0?null:partAt(o,q.h.object,q.h.point.clone().setY(q.h.point.y-(body.userData.lift||0)))
  const cancelMove=()=>{if(run?.was){o.add=run.was;run=null;built='';refresh()}}
@@ -379,7 +409,7 @@ function mountDesign(){
   if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(pinch&&fingers.size===2){let [a,b]=[...fingers.values()];view.zoom=Math.max(.45,Math.min(5,pinch.view.zoom*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));view.x=pinch.view.x+(a[0]+b[0])/2-pinch.x;view.y=pinch.view.y+(a[1]+b[1])/2-pinch.y;return request()}
   if(!run){
-   if(e.pointerType==='mouse'&&!ghost){let t=baked()?null:touch(e);c.style.cursor=t?.i>=0?'move':t?.mover?'pointer':'grab'}
+   if(e.pointerType==='mouse'&&!ghost){let t=baked()||asm?null:touch(e);c.style.cursor=t?.i>=0?'move':t?.mover||siz&&t?'pointer':'grab';let id=siz&&t&&!(t.i>=0)?partHit(t):null;if(id!==fixHover){fixHover=id;request()}}
    return}
   let dx=e.clientX-run.x,dy=e.clientY-run.y;if(!run.moved&&Math.hypot(dx,dy)<6)return;if(!run.moved&&siz?.m==='move'&&(siz.tab==='piece'||run.hit)&&siz.tab!=='cell'&&(run.hit&&partHit(run.hit)===sizeId()||sizeNear(aim({clientX:run.x,clientY:run.y}).ray,body.userData.lift||0)))run.part=sizeGrab(cam,aim({clientX:run.x,clientY:run.y}).ray,body.userData.lift||0);run.moved=true
   if(run.part){stage.dragging=true;let t=run.part(aim(e).ray),tip=$('fxTip');tip.hidden=false;tip.dataset.move=1;tip.textContent=t;c.style.cursor='grabbing';return refresh()}
@@ -400,14 +430,17 @@ function mountDesign(){
    if(k){let [g,n]=k.split(':');if(!k.startsWith('add:')&&n!=null&&paintPart!==g&&paintPart.split(':')[0]!==g)k=g;if(partsOf(o).length>1||k.startsWith('add:'))return pickPart(k)}}
   if(r.hit?.i>=0){select(r.hit.i);return}
   if(chosen>=0)select(-1)
-  if(r.hit?.mover)flip(r.hit.mover.key)
+  // a tap opens a door, a second one right after it takes the door in hand; a board is taken in hand at once
+  if(r.hit?.mover){let k=r.hit.mover.key,again=lastTap.k===k&&performance.now()-lastTap.t<380;lastTap={k,t:performance.now()};flip(k,again?0:undefined);if(again&&/^(door|drawer):/.test(k)&&!baked())openSize('leaf|'+k,'move')}
+  else if(setTab==='shape'&&r.hit&&!baked()&&hasParts(o)){let id=partHit(r.hit);if(id?.startsWith('pc|'))openSize(id,'move')}
  }
- c.oncontextmenu=e=>e.preventDefault()
+ c.oncontextmenu=e=>e.preventDefault();c.onpointerleave=()=>{if(fixHover){fixHover=null;request()}}
  c.onwheel=e=>{e.preventDefault();goal=null;view.zoom=Math.max(.45,Math.min(5,view.zoom*Math.exp(-e.deltaY*.0011)));request()}
  function keys(e){
+  if(asm)return
   if(e.target.matches?.('input:not([type=range]),textarea,select')||panel.open||$('sheetView')?.open)return
   let k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&(k==='z'||k==='y')){e.preventDefault();step(k==='z'&&!e.shiftKey);return}
-  if(siz&&!(chosen>=0)&&k==='delete'){e.preventDefault();sizeCut();return}
+  if(siz&&!(chosen>=0)&&k==='delete'){e.preventDefault();sizeCut();return}if(siz&&k==='d'&&(e.ctrlKey||e.metaKey)){e.preventDefault();sizeCopy();return}
   if(chosen>=0&&(k==='delete'||k==='backspace')){e.preventDefault();remove(chosen)}if(k==='escape'&&chosen>=0)select(-1)
   if(e.target===c&&/^arrow/.test(k)){e.preventDefault();goal=null;if(k==='arrowleft')view.yaw-=.12;if(k==='arrowright')view.yaw+=.12;if(k==='arrowup')view.pitch=Math.min(1.55,view.pitch+.1);if(k==='arrowdown')view.pitch=Math.max(-1.55,view.pitch-.1);request()}
  }
@@ -422,16 +455,14 @@ function mountDesign(){
  }
  side.onclick=e=>{let q=e.target.closest('[data-kind]');if(q)return e.detail===0||fxPick?.at!=null?fxChoose(+q.dataset.kind):0;let t=e.target.closest('[data-step]');if(t&&!t.disabled&&!(Date.now()-t.held<5000)){let k=t.closest('[data-dim]').dataset.dim;setDim(k,o[k]+dimTick(k)*t.dataset.step)}}
  // the edge that is being changed lights up on the drawing
- side.onpointerout=e=>{if(e.target.closest?.('[data-peek]'))sampleCard()}
- side.onpointerover=side.onfocusin=e=>{let p=e.pointerType==='mouse'&&e.target.closest?.('[data-peek]');if(p){let [a,b]=p.dataset.peek.split(',');sampleCard({surface:+a,color:b})}
-  let r=e.target.closest?.('[data-dim]')?.dataset.dim;side.querySelectorAll('[data-edge]').forEach(x=>x.classList.toggle('on',x.dataset.edge===r))}
+ side.onpointerover=side.onfocusin=e=>{let r=e.target.closest?.('[data-dim]')?.dataset.dim;side.querySelectorAll('[data-edge]').forEach(x=>x.classList.toggle('on',x.dataset.edge===r))}
  let watch=new ResizeObserver(()=>request());watch.observe(host)
  // a short orange outline around the part that is being painted
  function flash(k){
   let list=[],n=k.startsWith('add:')?+k.slice(4):-1,g=k.split(':')[0];body?.traverse(m=>{if(!m.isMesh||!shownUp(m))return;let l=m.userData.look,i=ownerOf(m);if(n>=0?i===n:l===k||l?.startsWith(k+':')||(g==='door'||g==='drawer')&&k===g&&i>=0&&o.add[i]?.t===g&&l!=='handle')list.push(m)})
   if(!list.length)return;let root={id:'look'+k+list.length,parent:true,traverse:f=>list.forEach(f),updateMatrixWorld(){}};scene.userData.picked=root;request();setTimeout(()=>{if(live&&scene.userData.picked===root){scene.userData.picked=chosen>=0?units[chosen]?.g||null:null;request()}},1100)
  }
- return {redraw:()=>request(),front(){let a=Math.atan2(Math.sin(view.yaw),Math.cos(view.yaw));if(Math.abs(a)>.75){goal={...goal,yaw:view.yaw-a+Math.sign(a)*.45};request()}},stair,spot,flash,scene,cam,refresh,select,remove,flip,settle(){let q=quick;quick=true;tick();quick=q},dress(){note();request()},zoom(n){goal={zoom:Math.max(.45,Math.min(5,view.zoom*n))};request()},reset(){let s=start(),turn=Math.round((view.yaw-s.yaw)/6.28319)*6.28319;view.yaw-=turn;goal=s;request()},
+ return {redraw:()=>request(),assemble,figure,look(y){goal={yaw:y};request()},figBoxOn(){return fig&&screenBox(fig,cam)},front(){let a=Math.atan2(Math.sin(view.yaw),Math.cos(view.yaw));if(Math.abs(a)>.75){goal={...goal,yaw:view.yaw-a+Math.sign(a)*.45};request()}},stair,spot,flash,scene,cam,refresh,select,remove,flip,settle(){let q=quick;quick=true;tick();quick=q},dress(){note();request()},zoom(n){goal={zoom:Math.max(.45,Math.min(5,view.zoom*n))};request()},reset(){let s=start(),turn=Math.round((view.yaw-s.yaw)/6.28319)*6.28319;view.yaw-=turn;goal=s;request()},
   place(t){return put(whileShut(()=>autoSpot(t)),fxTypes[t].name)},add(t){return put(whileShut(()=>autoSpot(t)),fxTypes[t].name)},get movers(){return movers},get units(){return units},get view(){return view},get opens(){return opens},get dressed(){return dressed},get chosen(){return chosen},dragging:false,
   stop(){live=false;cancelAnimationFrame(frame);watch.disconnect();removeEventListener('keydown',keys);document.querySelectorAll('.fxChip').forEach(e=>e.remove());key.shadow.dispose();floor.geometry.dispose();floor.material.dispose()}}
 }
@@ -474,7 +505,12 @@ function drawDims(now){
  box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="กว้าง '+w+' ลึก '+d+' สูง '+h+' เซนติเมตร">'+face('top',O2,A2,T2,B2)+face('left',O,B,B2,O2)+face('right',O,A,A2,O2)+edge('w',O,A)+edge('d',O,B)+edge('h',A,A2)+word('w',O,A,9,13,'start')+word('d',O,B,-9,13,'end')+word('h',A,A2,9,4,'start')+'</svg>'
 }
 const foamNote=()=>o.foam!==0?'แถมฟรี '+(o.w-9)+' × '+(o.d-17)+' ซม. ปิดได้ถ้าไม่ต้องการ':'ไม่รับฟูก ได้เตียงพร้อมไม้ระแนงรองฟูก'
-const boxNote=on=>{let d=(on-!!products[o.id].box)*boxPrice;return d?(d>0?'+':'−')+money(Math.abs(d)):on?'รวมในราคา':'ใต้เตียงโล่ง'}
+// what a headboard or a storage base makes the bed cost more or less than the one it comes with. The boards of each have to be measured
+// first, so the line is filled in one after the other when the card is there
+const diffText=(k,i)=>{let p=products[o.id],d=cost({...o,[k]:i})-cost({...o,[k]:p[k]||0});return d?(d>0?'+':'−')+money(Math.abs(d)):k==='box'&&!i?'ใต้เตียงโล่ง':'รวมในราคา'}
+const diffNote=(k,i)=>'<small data-diff="'+k+'.'+i+'">'+(takeMem.has(takeKey({...o,[k]:i}))?diffText(k,i):'&nbsp;')+'</small>'
+let diffWait=0
+function fillDiffs(){let l=[...document.querySelectorAll('#settings [data-diff]')],go=()=>{let e=l.shift();if(!e||!e.isConnected||page!=='design')return;let [k,i]=e.dataset.diff.split('.');e.textContent=diffText(k,+i);diffWait=setTimeout(go,4)};clearTimeout(diffWait);diffWait=setTimeout(go,120)}
 const specTags=()=>(isBed(o)&&o.head<9?spec(o).replace(heads[o.head][0],s=>s.replace(' · ',' ')):spec(o)).split(' · ').map(t=>'<span>'+esc(t)+'</span>').join('')
 const setHead=(crumb,name,rest='')=>'<div class="setHead"><div class="who"><div><small>'+crumb+'</small><h1>'+name+'</h1></div><button class="resetAll" id="resetAll" onclick="resetProduct()" title="คืนค่าแบบตั้งต้น"'+(changed()?'':' hidden')+'>'+svg(setIcon.back)+'<span>เริ่มใหม่</span></button></div>'+rest+'</div>'
 function settings(){
@@ -485,24 +521,24 @@ function settings(){
  let bed=isBed(o)&&!baked,list=baked?[]:o.add||[],fx=fxFor(o),opt=optionShown(o)
  let low=isUnder(o)&&!baked,shape=()=>(low?underCard(1):'')+dimCard(['กว้าง',onWall(o)?'หนา':bed?'ยาว':'ลึก',bed?'หัวเตียงสูง':'สูง'],{h:bed&&o.head===9})+(baked?'':frontCard()+partsCard())+(low?underCard():'')+cadCard()+
  (bed?'<label class="foam pcard'+(o.foam!==0?' on':'')+'"><span class="pic">'+svg('M3 9.500h18v7H3zM3 13h18M6.500 9.500V8a1 1 0 0 1 1-1h3.500a1 1 0 0 1 1 1v1.500')+'</span><span><b>รับฟูกที่นอนแถมด้วย</b><small id="foamNote">'+foamNote()+'</small></span><input type="checkbox" role="switch" id="opt-foam" '+(o.foam!==0?'checked ':'')+'onchange="o.foam=this.checked?1:0;settings()"></label>'+
- '<fieldset class="pcard"><legend>'+svg('M4 19V6h16v13M4 14h16M9 6v8M15 6v8')+'หัวเตียง <small>'+heads[o.head][0]+'</small></legend><div class="headPick" role="radiogroup" aria-label="แบบหัวเตียง">'+heads.map(([n,,price],i)=>{let d=price-heads[products[o.id].head][2],pic={...o,head:i,add:[],h:i===9?o.h:Math.max(o.h,60)};return '<button id="opt-head-'+i+'" role="radio" aria-checked="'+(o.head===i)+'" class="'+(o.head===i?'on':'')+'" onclick="pickHead('+i+')"><span class="pic">'+thumb(pic)+'</span><b>'+n+'</b><small>'+(d?(d>0?'+':'−')+money(Math.abs(d)):'รวมในราคา')+'</small></button>'}).join('')+'</div></fieldset>'+
- '<fieldset class="pcard"><legend>'+svg('M3 12h18v5H3zM5 17v3M19 17v3M12 12v5')+'ใต้เตียง</legend><div class="pickTwo" role="radiogroup" aria-label="ตัวเตียง"><button id="opt-box-0" role="radio" aria-checked="'+!o.box+'" onclick="pickBox(0)">'+svg('M2.500 9.500h19v3h-19zM4.500 12.500V19M19.500 12.500V19')+'<span><b>ขาไม้</b><small>'+boxNote(0)+'</small></span></button><button id="opt-box-1" role="radio" aria-checked="'+!!o.box+'" onclick="pickBox(1)">'+svg('M2.500 8.500h19v10h-19zM12 8.500v10M6 13h2.500M15.500 13H18')+'<span><b>ลิ้นชักเก็บของ</b><small>'+boxNote(1)+'</small></span></button></div>'+(o.box?'<div class="bedDrawers"><span>มี '+list.filter(a=>a.t==='drawer').length+' ช่อง ลากบนโมเดลเพื่อย้ายที่</span><button class="pillBtn" id="moreDrawer" onclick="stage.add(\'drawer\')">'+svg('M12 5v14M5 12h14')+'เพิ่มลิ้นชัก</button></div>':'')+'</fieldset>':'')+
+ '<fieldset class="pcard"><legend>'+svg('M4 19V6h16v13M4 14h16M9 6v8M15 6v8')+'หัวเตียง <small>'+heads[o.head][0]+'</small></legend><div class="headPick" role="radiogroup" aria-label="แบบหัวเตียง">'+heads.map(([n],i)=>{let pic={...o,head:i,add:[],h:i===9?o.h:Math.max(o.h,60)};return '<button id="opt-head-'+i+'" role="radio" aria-checked="'+(o.head===i)+'" class="'+(o.head===i?'on':'')+'" onclick="pickHead('+i+')"><span class="pic">'+thumb(pic)+'</span><b>'+n+'</b>'+diffNote('head',i)+'</button>'}).join('')+'</div></fieldset>'+
+ '<fieldset class="pcard"><legend>'+svg('M3 12h18v5H3zM5 17v3M19 17v3M12 12v5')+'ใต้เตียง</legend><div class="pickTwo" role="radiogroup" aria-label="ตัวเตียง"><button id="opt-box-0" role="radio" aria-checked="'+!o.box+'" onclick="pickBox(0)">'+svg('M2.500 9.500h19v3h-19zM4.500 12.500V19M19.500 12.500V19')+'<span><b>ขาไม้</b>'+diffNote('box',0)+'</span></button><button id="opt-box-1" role="radio" aria-checked="'+!!o.box+'" onclick="pickBox(1)">'+svg('M2.500 8.500h19v10h-19zM12 8.500v10M6 13h2.500M15.500 13H18')+'<span><b>ลิ้นชักเก็บของ</b>'+diffNote('box',1)+'</span></button></div>'+(o.box?'<div class="bedDrawers"><span>มี '+list.filter(a=>a.t==='drawer').length+' ช่อง ลากบนโมเดลเพื่อย้ายที่</span><button class="pillBtn" id="moreDrawer" onclick="stage.add(\'drawer\')">'+svg('M12 5v14M5 12h14')+'เพิ่มลิ้นชัก</button></div>':'')+'</fieldset>':'')+
  (opt?'<fieldset class="pcard"><legend>'+svg('M4 7h10M18 7h2M4 17h2M10 17h10M14 4.500v5M6 14.500v5')+opt[0]+'</legend><div class="chips" role="radiogroup" aria-label="'+opt[0]+'">'+opt[1].map((v,i)=>'<button id="opt-opt-'+i+'" role="radio" aria-checked="'+((o.opt||0)===i)+'" onclick="o.opt='+i+';settings()">'+v+'</button>').join('')+'</div></fieldset>':'')
  // the functions to add, and below them what is on the piece already
  if(fxPick&&(setTab!=='more'||fxPick.at!=null&&list[fxPick.at]?.t!==fxPick.t))fxPick=null
  let more=()=>fxPick?fxListHTML():'<fieldset class="pcard fxDock" id="fxDock" aria-label="ฟังก์ชันเสริม"><legend>'+svg('M12 5v14M5 12h14')+'เพิ่มฟังก์ชัน'+tipDot('fx')+'</legend><p class="fxHint" id="fxHint">'+fxHint()+'</p><div class="fxGrid">'+fx.map(t=>{let k=fxTypes[t],n=list.filter(a=>a.t===t).length;return '<button type="button" id="fx-'+t+'" onclick="fxOpen(\''+t+'\')" aria-label="ดูแบบ'+k.name+'ทั้งหมด">'+(n?'<em>'+n+'</em>':'')+'<i>'+svg(k.icon)+'</i><span>'+k.name+'</span><small>'+fxDesigns[t].s.length*fxDesigns[t].f.length+' แบบ</small></button>'}).join('')+'</div></fieldset>'+
  '<fieldset class="pcard fxList"><legend>'+svg('M5 12.500l4.500 4.500L19 7.500')+'ที่เพิ่มแล้ว <small>'+(list.length?list.length+' รายการ · '+money(list.reduce((s,a)=>s+fxPrice(a),0)):'')+'</small></legend>'+(list.length?'<div class="fxRows">'+list.map((a,i)=>{let h=hostOf(o,a);return '<div class="fxRow'+(h?' sub':'')+'" data-row="'+i+'"><button class="fxPick" onclick="stage.select('+i+')"><i>'+svg(fxTypes[a.t].icon)+'</i><span>'+fxName(a)+'<small>'+money(fxPrice(a))+(h?' · ติดบน'+fxTypes[h.t].name:'')+'</small></span></button><button class="fxDrop" aria-label="เอา'+fxTypes[a.t].name+'ออก" onclick="stage.remove('+i+')">'+svg('M6 6l12 12M18 6 6 18')+'</button></div>'}).join('')+'</div>':'<p class="fxNone">ยังไม่มี เลือกจากด้านบนได้เลย</p>')+'</fieldset>'
- let tabs=[['shape',bed?'แบบเตียง':'ขนาด'],['look','สีและวัสดุ'],...(fx.length?[['more','ฟังก์ชัน'+(list.length?' <i>'+list.length+'</i>':'')]]:[])];if(!tabs.some(t=>t[0]===setTab))setTab='shape'
+ let tabs=[['shape',bed?'แบบเตียง':'ขนาด'],['look','วัสดุและสี'],...(fx.length?[['more','ฟังก์ชัน'+(list.length?' <i>'+list.length+'</i>':'')]]:[])];if(!tabs.some(t=>t[0]===setTab))setTab='shape'
  box.dataset.tab=setTab;box.dataset.fx=setTab==='more'&&fxPick?.t||''
  box.innerHTML=setHead(rooms[o.room]+' · '+o.kind,baked?o.kind:o.name,(edit>=0?'<span class="badge">กำลังแก้ไขแบบในตะกร้า</span>':'')+'<div class="setTabs" role="tablist" style="--n:'+tabs.length+';--at:'+tabs.findIndex(t=>t[0]===setTab)+'">'+tabs.map(([k,n])=>'<button role="tab" id="tab-'+k+'" aria-selected="'+(setTab===k)+'" onclick="openTab(\''+k+'\')">'+svg(setIcon[k])+'<span>'+n+'</span></button>').join('')+'</div>')+'<div class="setBody'+(same?'':' fresh')+'">'+({shape,look:lookTab,more})[setTab]()+
  (fxPick?'':'<div class="summary pcard"><b>สรุปแบบ</b><output id="specLine">'+specTags()+'</output></div>')+'</div>'+
- '<div class="setFoot"><div class="priceBox"><small>'+(baked?'ลากโมเดลเพื่อหมุนดู':'ราคาประเมินต่อชิ้น')+'</small><strong class="price" id="price"'+(baked?' hidden':'')+'>'+money(cost(o))+'</strong></div><button class="cta" onclick="'+(roomEdit?'applyPiece()':'add()')+'">'+(roomEdit||edit>=0?svg('M5 12.500l4.500 4.500L19 7.500'):svg(setIcon.cart))+(roomEdit?'ใช้ในห้อง':edit>=0?'บันทึกการแก้ไข':'เพิ่มลงตะกร้า')+'</button>'+(roomEdit?'':'<p class="sub" id="priceSplit">'+splitText()+'</p>')+'</div>'
+ '<div class="setFoot">'+fixBar()+'<div class="priceBox"><small>'+(baked?'ลากโมเดลเพื่อหมุนดู':'ราคาประเมินต่อชิ้น')+'</small><strong class="price" id="price"'+(baked?' hidden':'')+'>'+money(cost(o))+'</strong></div><button class="cta" onclick="'+'fixGate(()=>'+(roomEdit?'applyPiece()':'add()')+')'+'">'+(roomEdit||edit>=0?svg('M5 12.500l4.500 4.500L19 7.500'):svg(setIcon.cart))+(roomEdit?'ใช้ในห้อง':edit>=0?'บันทึกการแก้ไข':'เพิ่มลงตะกร้า')+'</button>'+(roomEdit?'':'<p class="sub" id="priceSplit">'+splitText()+'</p>')+(shopSide()&&!baked?'<button type="button" class="link costLink" onclick="costFor(o)">ใบต้นทุน (เฉพาะร้าน)</button>':'')+'</div>'
  if(setTab==='look'){sampleCard();partShots();paintCard();panelPicker()}
  if(setTab==='shape'){drawDims();mountUnder()}
  if(fxPick)mountFxList()
  let body=box.querySelector('.setBody');if(body)body.scrollTop=top
  if(focus&&$(focus))$(focus).focus({preventScroll:true})
- track();paint();lineButtons()
+ if(bed)fillDiffs();track();paint();lineButtons()
 }
 // going to the colours with a function chosen paints that function
 function openTab(k){fxPick=null;let i=stage?.chosen??-1;setTab=k;if(k==='look'&&i>=0){stage.select(-1);if(fxPaintable(o.add[i]))return pickPart('add:'+i)}settings()}
@@ -520,7 +556,7 @@ function propSettings(box){
  sampleCard();paintCard();drawDims();track();paint()
 }
 function refreshPrices(){if($('resetAll'))$('resetAll').hidden=!changed();if(isProp(o))return paint()
- if($('price'))$('price').textContent=money(cost(o));if($('priceSplit'))$('priceSplit').textContent=splitText();document.querySelectorAll('[data-mat]').forEach(e=>e.textContent=money(cost({...o,mat:+e.dataset.mat})));if($('specLine'))$('specLine').innerHTML=specTags();paint()}
+ if($('price'))$('price').textContent=money(cost(o));if($('priceSplit'))$('priceSplit').textContent=splitText();document.querySelectorAll('[data-mat]').forEach(e=>e.textContent=money(cost(inWood(+e.dataset.mat))));if(isBed(o))fillDiffs();if($('specLine'))$('specLine').innerHTML=specTags();paint()}
 function resizeProduct(k,input){
  let ok=input.value!==''&&input.validity.valid
  input.toggleAttribute('aria-invalid',!ok);$('dimIssue').textContent=ok?'':(cadStep(o)<1?'กรอกตัวเลข ':'กรอกตัวเลขเต็ม ')+least(o)+'–500 ซม. ระบบจะใช้ค่าล่าสุดที่ถูกต้อง ('+o[k]+' ซม.)'

@@ -147,13 +147,9 @@ function spec(item,make,look={}){
  }
  let code='TFW-'+String(item.id).padStart(3,'0')+'-'+hash(key+JSON.stringify(look));return {schema,ruleset,unit:'mm',axes:'X right, Y back, Z up; front -Y; origin floor centre',item:item.id,code,look,...s}
 }
-// relative cost of what goes into it. Shop's own estimates per square metre / piece, to be confirmed: only the ratio to the
-// original design is used, so the price list stays the price list
-const rate={board:18.500,top:19.500,front:24,back:120,drawer:19,glass:260,cane:210,solid:180,edge:14,hw:{cam:7,dowel:1,hinge:45,pin:2,knob:60,pull:95,runner:190,screw:.6,'leg plate':25,bracket:8,'anti-tip':60,rail:90,clip:4}}
-function worth(s){let n=0;for(let p of s.parts){let m2=p.L*p.B/1e6;n+=p.mat==='solid'?rate.solid*Math.max(.4,p.L/130):/^(back|glass|cane)$/.test(p.mat)?m2*rate[p.mat]:m2*p.H*rate[p.mat]}for(let k in s.hw)n+=s.hw[k]*(rate.hw[k.split(':')[0]]||0);return n+s.edge*rate.edge}
 // cut list: equal boards on one line
 function cutList(s){let m=new Map();for(let p of s.parts){let k=[p.name.replace(/ \d+$/,''),p.mat,...p.cut,p.bands.join('')].join('|'),q=m.get(k);if(q){q.qty++;q.codes.push(p.code)}else m.set(k,{name:p.name.replace(/ \d+$/,''),mat:p.mat,cut:p.cut,done:[p.L,p.B,p.H],bands:p.bands.length,qty:1,codes:[p.code]})}return [...m.values()].sort((a,b)=>a.mat.localeCompare(b.mat)||b.cut[2]-a.cut[2]||b.cut[0]*b.cut[1]-a.cut[0]*a.cut[1])}
 const exported=s=>{if(!s.ok)return {ok:false,item:s.item,errors:s.errors};let {V,store,...q}=s;return {...q,values:Object.fromEntries(Object.entries(V).map(([k,v])=>[k,r3(v)])),cutList:cutList(s),hardware:Object.entries(s.hw).map(([k,n])=>({key:k,name:hwName(k),qty:n}))}}
-return {schema,spec,supports,evaluate,buildOf,defaults,readGrid,writeGrid,gridRule,boards,bases,cellTypes,hwName,cutList,worth,exported}
+return {schema,spec,supports,evaluate,buildOf,defaults,readGrid,writeGrid,gridRule,boards,bases,cellTypes,hwName,cutList,exported}
 })()
 if(typeof module!=='undefined')module.exports=TFW

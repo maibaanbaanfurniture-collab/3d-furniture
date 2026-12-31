@@ -2,7 +2,7 @@
 // them it comes back, takes them by the collar and lifts them out. The hand comes from tools/hand/pose.py (MakeHuman, CC0) in
 // two poses, pinching and open. Only over the open rooms seen from outside; elsewhere people come and go at once, as before.
 let handData=null,handLoad=null
-const handPath='./models/hand/'
+const handPath='models/hand/'
 function loadHand(){
  return handLoad??=(async()=>{
   let r=await fetch(handPath+'hand.bin'+modelsV);if(!r.ok)throw Error('hand')

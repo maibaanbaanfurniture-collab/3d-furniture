@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),app=$('app'),panel=$('panel')
 let page,room=0,kind='ทั้งหมด',o,edit=-1,angle=.58,tilt=.39,zoom=1,slide=0,user=null,cart=[],orders=[],busy=false,timer
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
-function notify(s){let sign=$('signin')?.querySelector('.signMsg');if(sign){sign.textContent=s;return}if(panel.open&&$('msg')){$('msg').textContent=s;return}$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3200)}
+function notify(s){let sign=$('signin')?.querySelector('.signMsg');if(sign){sign.textContent=s;return}if(panel.open){$('msg').textContent=s;return}$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3200)}
 function dialog(title,body){panel.innerHTML='<div class="row"><h2>'+title+'</h2><button style="font-size:27px" aria-label="ปิด" onclick="panel.close()">×</button></div>'+body+'<p id="msg" role="alert"></p>';if(!panel.open)panel.showModal();panel.scrollTop=0}
 // waits with the usual line in the middle of the page and goes on by itself
 let waitingFor=0
@@ -13,7 +13,7 @@ function hold(ready,then){
 function pageNeeds(){
  let [r,id]=location.hash.slice(1).split('/')
  if(['design','shop'].includes(r)&&products[+id]&&id){let v=roomEdit?.rec.v||products[+id];return here(v)&&Object.hasOwn(meshes,'Props')?null:bring(v,'Props')}
- if(['design','shop','about','coupon','inbox','order','guide'].includes(r)||everything.done||!plans.length)return null
+ if(['design','shop','about','coupon','inbox','order','guide','prices'].includes(r)||everything.done||!plans.length)return null
  return bringAll()
 }
 function route(){
@@ -26,11 +26,12 @@ if(r==='home'||r==='room'){chosen=plans.find(v=>String(v.id)===id)||plans[0]||nu
 if(r==='myrooms'||r==='room')decor=false
 if(!location.hash.endsWith('/piece')&&r!=='home')roomEdit=null
 if(r==='login'){history.replaceState(null,'','#home');setTimeout(()=>user?account():login(()=>{}),0)}
-page=['design','inbox','about','coupon','order','guide'].includes(r)?r:'home'
+page=['design','inbox','about','coupon','order','guide','prices'].includes(r)?r:'home'
 document.body.className=page
 document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page));slideNav()
 if(page==='home'){roomEdit=null;if(r==='room')walkIn(chosen);else{intro();if(r==='myrooms')roomList()}}
 else if(page==='inbox')inbox()
+else if(page==='prices')booksPage(id)
 else if(page==='about')about()
 else if(page==='coupon')couponPage()
 else if(page==='guide')guidePage(id)
@@ -47,10 +48,8 @@ function origin(){return roomEdit?.preview?.userData.base||products[o.id]}
 const least=v=>isDecor(v)||isProp(v)?2:10
 // colours part by part: the first line is the whole piece
 function lookSpec(v){let l=lookLines(v);return l.length===1?l[0][1]:l.map(([a,b])=>a+' '+b).join(' · ')}
-function spec(v){return v.w+' × '+v.d+' × '+v.h+' ซม. · '+woods[v.mat]+' · '+lookSpec(v)+(optionOf(v)&&decorKind[styleOf(v)]!=='shelf'?' · '+optionOf(v)[0]+' '+optionOf(v)[1][v.opt||0]:'')+(products[v.id].room===13?' · '+slopeText(v):'')+(modSpec(v)?' · '+modSpec(v):'')}
-async function api(path,data){
-return deviceAccountData(path,data)
-}
+function spec(v){return v.w+' × '+v.d+' × '+v.h+' ซม. · '+woods[v.mat||0]+' · '+lookSpec(v)+(optionOf(v)&&decorKind[styleOf(v)]!=='shelf'?' · '+optionOf(v)[0]+' '+optionOf(v)[1][v.opt||0]:'')+(products[v.id].room===13?' · '+slopeText(v):'')+(modSpec(v)?' · '+modSpec(v):'')}
+async function api(path,data){return deviceAccountData(path,data)}
 const guestKey='tfw.cart.1'
 function guestCart(){try{let v=JSON.parse(localStorage.getItem(guestKey));return Array.isArray(v)?v.filter(i=>products[i?.id]).map(full):[]}catch{return []}}
 function countCart(){$('count').hidden=!cart.length;$('count').textContent=cart.reduce((n,v)=>n+v.qty,0);if($('decorDock'))studio?.redraw?.()}
@@ -62,22 +61,27 @@ for(let v of extra){let same=next.find(n=>id(n)===id(v));if(same)same.qty=Math.m
 await sync({items:next});localStorage.removeItem(guestKey)
 }
 async function sync(data){
-let state=await api('cart',data);cart=state.cart.map(full);orders=state.orders;if($('decorDock'))studio?.redraw?.()
+if(data?.items&&!data.send){let now=await api('cart');data={...data,items:joinCart(now.cart,data.items)}}
+let state=await api('cart',data);cart=state.cart.map(full);cartBase=state.cart;orders=state.orders;if($('decorDock'))studio?.redraw?.()
 $('count').hidden=!cart.length;$('count').textContent=cart.reduce((n,v)=>n+v.qty,0);$('userLabel').textContent='บัญชีของฉัน'
 }
 async function safe(fn){if(busy)return;busy=true;try{await fn()}catch(e){if(e.message==='401'){user=null;cart=[];orders=[];$('count').hidden=true;login()}else notify('ทำรายการไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง')}finally{busy=false}}
-function historyCard(v,admin=false){return '<div class="section"><strong>#'+v.id.slice(0,8)+' · '+(v.status==='done'?'ดำเนินการแล้ว':'รอร้านตรวจสอบ')+'</strong><p class="sub">'+new Date(v.submitted).toLocaleString('th-TH')+(admin?' · '+esc(v.email):'')+'</p>'+(v.coupon?'<p class="sub">คูปอง <b>'+esc(v.coupon)+'</b>'+(admin?' · ตรวจเงื่อนไขก่อนให้ส่วนลด':'')+'</p>':'')+(admin&&v.ship?'<p class="sub"><b>'+esc(v.ship.name)+'</b> · '+esc(v.ship.phone)+'<br>'+esc([v.ship.address,v.ship.district,v.ship.province,v.ship.zip,v.ship.country].filter(Boolean).join(' '))+(v.ship.note?'<br>หมายเหตุ: '+esc(v.ship.note):'')+'<br><a class="link" target="_blank" rel="noopener" href="'+mapsLink([v.ship.lat,v.ship.lng])+'">เปิดหมุดใน Google Maps</a> · '+v.ship.km+' กม. · ค่าส่ง '+money(v.ship.fee)+'</p>':'')+v.items.map(i=>'<p>'+products[i.id].name+' × '+i.qty+'<br><small>'+spec(i)+'</small></p>').join('')+(admin?'<button class="link" onclick="inbox(\''+v.id+'\',\''+(v.status==='done'?'new':'done')+'\')">'+(v.status==='done'?'เปิดรายการอีกครั้ง':'ทำเครื่องหมายว่าดำเนินการแล้ว')+'</button>':'')+'</div>'}
+function historyCard(v,admin=false){return '<div class="section"><strong>#'+v.id.slice(0,8)+' · '+(v.status==='done'?'ดำเนินการแล้ว':'รอร้านตรวจสอบ')+'</strong><p class="sub">'+new Date(v.submitted).toLocaleString('th-TH')+(admin?' · '+esc(v.email):'')+'</p>'+(v.coupon?'<p class="sub">คูปอง <b>'+esc(v.coupon)+'</b>'+(admin?' · ตรวจเงื่อนไขก่อนให้ส่วนลด':'')+'</p>':'')+(admin&&v.ship?.by&&v.ship.by!=='shop'?'<p class="sub"><b>'+wayName(v.ship.by)+'</b><br><b>'+esc(v.ship.name)+'</b> · '+esc(v.ship.phone)+(v.ship.note?'<br>หมายเหตุ: '+esc(v.ship.note):'')+'<br>ไม่มีค่าส่ง</p>':admin&&v.ship?'<p class="sub"><b>'+esc(v.ship.name)+'</b> · '+esc(v.ship.phone)+'<br>'+esc([v.ship.address,v.ship.district,v.ship.province,v.ship.zip,v.ship.country].filter(Boolean).join(' '))+(v.ship.note?'<br>หมายเหตุ: '+esc(v.ship.note):'')+'<br><a class="link" target="_blank" rel="noopener" href="'+mapsLink([v.ship.lat,v.ship.lng])+'">เปิดหมุดใน Google Maps</a> · '+v.ship.km+' กม. · ค่าส่ง '+money(v.ship.fee)+'</p>':'')+v.items.map((i,n)=>'<p>'+products[i.id].name+' × '+i.qty+(v.quote?.each?.[n]!=null?' · '+money(v.quote.each[n]*i.qty):'')+'<br><small>'+spec(i)+'</small></p>').join('')+(v.quote?'<p class="sub">ราคาที่ลูกค้าเห็นตอนสั่ง <b>'+money(v.quote.total)+'</b>'+(v.quote.off?' หลังหักส่วนลด '+money(v.quote.off):'')+'</p>':'')+(admin?'<button class="link" onclick="orderCost(\''+v.id+'\')">เปิดใบต้นทุน</button> <button class="link" onclick="inbox(\''+v.id+'\',\''+(v.status==='done'?'new':'done')+'\')">'+(v.status==='done'?'เปิดรายการอีกครั้ง':'ทำเครื่องหมายว่าดำเนินการแล้ว')+'</button>':'')+'</div>'}
+let inboxRows=[]
+function orderCost(id){let v=inboxRows.find(q=>q.id===id);if(!v)return;costOf={...costOf,list:v.items.map(full),charge:{},name:'#'+id.slice(0,8)};bookTab='cost';location.hash='prices/cost'}
 async function inbox(id,status){
 app.innerHTML='<div class="wrap">กำลังตรวจสอบสิทธิ์ผู้ดูแล…</div>'
-try{let rows=await api('inbox',id?{id,status}:null);if(page==='inbox')app.innerHTML='<div class="wrap"><h1>คำสั่งซื้อจากลูกค้า</h1>'+(rows.map(v=>historyCard(v,true)).join('')||'<p class="section">ยังไม่มีคำขอ</p>')+'</div>'}catch{if(page==='inbox')app.innerHTML='<div class="wrap">เปิดหน้านี้ด้วยบัญชีผู้ดูแล Hatchable ของร้านเท่านั้น</div>'}}
+try{let rows=inboxRows=await api('inbox',id?{id,status}:null);askBook();if(page==='inbox')app.innerHTML='<div class="wrap"><h1>คำสั่งซื้อจากลูกค้า</h1>'+(rows.map(v=>historyCard(v,true)).join('')||'<p class="section">ยังไม่มีคำขอ</p>')+'</div>'}catch{if(page==='inbox')app.innerHTML='<div class="wrap">เปิดหน้านี้ด้วยบัญชีผู้ดูแล Hatchable ของร้านเท่านั้น</div>'}}
 function account(){if(!user)return login()
-dialog('บัญชีของฉัน','<p>'+esc(user.email)+'</p><button class="link" onclick="logout()">ออกจากระบบ</button><a class="accountOrders" href="#order/mine" onclick="panel.close()"><b>คำสั่งซื้อของฉัน</b><span>'+(orders.length?orders.length+' รายการ':'ยังไม่มีรายการ')+'</span></a>')}
-function logout(){safe(async()=>{await (await storeAuth()).logout();chosen=working=backup=null;user=null;plans=localRooms();filterRoom=0;if($('intro'))refreshIntro();user=null;cart=[];orders=[];edit=-1;$('count').hidden=true;$('userLabel').textContent='เข้าสู่ระบบ';panel.close();location.hash='home';notify('ออกจากระบบแล้ว')})}
-function add(){if(!user&&storeFirebaseConfig)return login(add);let next=cart.slice();if(edit>=0&&next[edit])next[edit]={...o};else next.push({...o});save(next)}
+dialog('บัญชีของฉัน','<p>'+esc(user.email)+'</p><p class="syncLine" id="syncLine" role="status"></p><button class="link" onclick="logout()">ออกจากระบบ</button><a class="accountOrders" href="#order/mine" onclick="panel.close()"><b>คำสั่งซื้อของฉัน</b><span>'+(orders.length?orders.length+' รายการ':'ยังไม่มีรายการ')+'</span></a><div id="shopLinks"></div>');accountLine();askBook().then(b=>{let e=$('shopLinks');if(b&&e)e.innerHTML='<a class="accountOrders" href="#prices" onclick="panel.close()"><b>ราคาและต้นทุน</b><span>สำหรับร้าน</span></a><a class="accountOrders" href="#inbox" onclick="panel.close()"><b>คำสั่งซื้อจากลูกค้า</b><span>สำหรับร้าน</span></a>'})}
+function logout(){safe(async()=>{if(!await leaveAccount())return notify('ยังส่งข้อมูลล่าสุดขึ้นบัญชีไม่ครบ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');await (await storeAuth()).logout();chosen=working=backup=null;user=null;plans=localRooms();filterRoom=0;if($('intro'))refreshIntro();user=null;cart=[];orders=[];edit=-1;$('count').hidden=true;$('userLabel').textContent='เข้าสู่ระบบ';panel.close();location.hash='home';notify('ออกจากระบบแล้ว')})}
+function add(){if(!user)return login(add);dropDraft();let next=cart.slice();if(edit>=0&&next[edit])next[edit]={...o};else next.push({...o});save(next)}
 function save(next){if(!user){if(next.length>60)return notify('ตะกร้าเต็มแล้ว (60 รายการ)');cart=next;edit=-1;try{localStorage.setItem(guestKey,JSON.stringify(cart))}catch{notify('เบราว์เซอร์นี้เก็บตะกร้าไม่ได้ รายการจะหายเมื่อปิดหน้า')}countCart();if($('settings'))settings();return basket()}safe(async()=>{await sync({items:next});edit=-1;if($('settings'))settings();basket()})}
 function change(i,n){let next=cart.map(v=>({...v}));if(!n||next[i].qty+n<1)next.splice(i,1);else next[i].qty=Math.min(99,next[i].qty+n);save(next)}
-function revise(i){if(!here(cart[i])||!meshes.Props)return void bring(cart[i],'Props').then(()=>revise(i))
-roomEdit=null;releaseStage();o={...cart[i]};edit=i;page='design';history.replaceState(null,'','#design/'+o.id);document.body.className=page;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#design'));slideNav();panel.close();editor();scrollTo(0,0)}
+const revise=i=>resume(cart[i],i)
+// goes on with a piece; at: its place in the basket, -1 when it is not in there
+function resume(v,i=-1){if(!here(v)||!meshes.Props)return void bring(v,'Props').then(()=>resume(v,i))
+roomEdit=null;releaseStage();o={...v};edit=i;page='design';history.replaceState(null,'','#design/'+o.id);document.body.className=page;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#design'));slideNav();panel.close();editor();scrollTo(0,0)}
 function basket(){
 dialog('ตะกร้าของฉัน',cart.length?cart.map((v,i)=>'<div class="section"><div class="row"><div class="tiny">'+thumb(v)+'</div><div style="flex:1"><h3>'+v.name+'</h3><small>'+spec(v)+'</small></div></div><div class="row"><button class="link" onclick="revise('+i+')">แก้ไขแบบ</button><button onclick="change('+i+',0)">ลบ</button></div><div class="row"><span class="qty"><button onclick="change('+i+',-1)">−</button>'+v.qty+'<button onclick="change('+i+',1)">+</button></span><b>'+money(cost(v)*v.qty)+'</b></div></div>').join('')+basketSum()+'<small>ขั้นถัดไปปักหมุดจุดจัดส่งเพื่อดูค่าส่ง ยังไม่มีการชำระเงิน</small><a class="cta" href="#order" onclick="panel.close()">ไปหน้าสั่งซื้อ</a>':'<p>ยังไม่มีสินค้าในตะกร้า</p><a class="cta" href="#design" onclick="panel.close()">เลือกสินค้า</a>')
 }
@@ -94,7 +98,9 @@ app.innerHTML='<div class="loader">กำลังโหลดโมเดล 3D
 try{
  plans=localRooms();cart=guestCart();countCart()
  pageNeeds()?.catch(()=>{}) // on its way while the account is asked
- try{const profile=storeFirebaseConfig&&(await storeAuth()).current();if(profile){user=profile;plans=[];await Promise.all([sync().then(mergeGuest),api('rooms').then(v=>plans=v)])}}catch{notify('โหลดข้อมูลบัญชีไม่สำเร็จ')}
+ let fares=loadPrices()
+ try{let session={user:(await storeAuth()).current()};if(session?.user){user=session.user;plans=[];let n=await enterAccount();if(n)setTimeout(()=>notify('ย้าย '+n+' ห้องที่สร้างไว้เข้าบัญชีแล้ว'),1500);askBook()}}catch{notify('โหลดข้อมูลบัญชีไม่สำเร็จ')}
+ await Promise.race([fares,new Promise(r=>setTimeout(r,2500))])
  window.addEventListener('hashchange',route)
  route()
  // the first page is there; now the rest, so every other page opens without waiting. The full size of the surfaces comes last
@@ -106,7 +112,7 @@ start()
 // ---- top bar: the orange chip glides to the page that is open, a soft light follows the pointer, the bag nods when something goes in
 var shutMenu=()=>{}
 function slideNav(){
- let nav=document.querySelector('nav'),on=nav.querySelector('.active'),chip=nav.querySelector('.slider');chip.style.opacity=on?1:0;if(!on)return
+ appBar();let nav=document.querySelector('nav'),on=nav.querySelector('.active'),chip=nav.querySelector('.slider');chip.style.opacity=on?1:0;if(!on)return
  for(let a of nav.querySelectorAll('a'))on===a?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')
  nav.style.setProperty('--x',on.offsetLeft+'px');nav.style.setProperty('--w',on.offsetWidth+'px')
 }
@@ -117,7 +123,7 @@ function slideNav(){
  let n=$('count').textContent;new MutationObserver(()=>{let t=$('count').textContent;if(t!==n&&+t>+n){let b=bar.querySelector('.bag');b.classList.remove('nod');void b.offsetWidth;b.classList.add('nod')}n=t}).observe($('count'),{childList:true,characterData:true,subtree:true})
  slideNav()
  // small screens: the menu comes down from the top bar
- let burger=bar.querySelector('.burger'),me=nav.querySelector('.menuMe'),name=()=>{me.querySelector('b').textContent=user?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัครสมาชิก';me.querySelector('small').textContent=user?.email||'เก็บห้องแยกตามบัญชีในเครื่องนี้'}
+ let burger=bar.querySelector('.burger'),me=nav.querySelector('.menuMe'),name=()=>{me.querySelector('b').textContent=user?'บัญชีของฉัน':'เข้าสู่ระบบ / สมัครสมาชิก';me.querySelector('small').textContent=user?.email||'เก็บแบบและห้องไว้ในบัญชี'}
  let small=matchMedia('(max-width:900px)'),set=on=>{on=on&&small.matches;name();bar.classList.toggle('menuOpen',on);burger.setAttribute('aria-expanded',on);burger.setAttribute('aria-label',on?'ปิดเมนู':'เปิดเมนู');nav.inert=small.matches&&!on;document.documentElement.classList.toggle('menuLock',on)}
  shutMenu=()=>set(false);burger.onclick=()=>set(!bar.classList.contains('menuOpen'))
  nav.addEventListener('click',e=>{if(e.target.closest('a'))set(false)});bar.querySelector('.menuShade').onclick=shutMenu;small.addEventListener('change',shutMenu);addEventListener('hashchange',shutMenu)

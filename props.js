@@ -29,8 +29,8 @@ const propRows=[
 ["basket","ตะกร้าสาน","หนังสือและของโชว์",36,36,31,"#b9976b",{}],
 ["deskclock","นาฬิกาตั้งโต๊ะ","หนังสือและของโชว์",17,7,18,"#8f5f3b",{"clock":[0,0.094,0.0325]}],
 ["wallclock","นาฬิกาแขวน","หนังสือและของโชว์",34,4,34,"#c69867",{"wall":1,"clock":[0,0.17,0.012]}],
-["frontwasher","เครื่องซักผ้าฝาหน้า","เครื่องใช้ไฟฟ้า",60,60,85,"#eef0ee",{"floor":1,"solid":1}],
-["topwasher","เครื่องซักผ้าฝาบน","เครื่องใช้ไฟฟ้า",57,57,99,"#eef0ee",{"floor":1,"solid":1}],
+["frontwasher","เครื่องซักผ้าฝาหน้า","ซักผ้า",60,60,85,"#eef0ee",{"floor":1,"solid":1}],
+["topwasher","เครื่องซักผ้าฝาบน","ซักผ้า",57,57,99,"#eef0ee",{"floor":1,"solid":1}],
 ["aircon","แอร์ติดผนัง","เครื่องใช้ไฟฟ้า",86,21,30,"#f3f4f2",{"wall":1,"high":1,"cool":1}],
 ["airtower","แอร์ตั้งพื้น","เครื่องใช้ไฟฟ้า",50,33,178,"#f3f4f2",{"floor":1,"solid":1,"cool":1}],
 ["fridge_mini","ตู้เย็นมินิบาร์ 1.7 คิว","ตู้เย็น",45,47,50,"#f3f4f2",{"floor":1,"solid":1,"cool":1}],
@@ -193,7 +193,23 @@ propRows.push(
  ["gym_ball","ลูกบอลโยคะ","ออกกำลังกาย",65,65,62,"#8fa3b5",{"floor":1,"kit":1}],
  ["gym_medball","เมดิซินบอล","ออกกำลังกาย",28,28,28,"#a9552f",{"floor":1,"kit":1}],
  ["gym_roller","โฟมโรลเลอร์","ออกกำลังกาย",45,15,15,"#6f7560",{"floor":1,"kit":1}],
- ["gym_step","สเต็ปแอโรบิก","ออกกำลังกาย",70,30,15,"#3a4c5a",{"floor":1,"kit":1}])
+ ["gym_step","สเต็ปแอโรบิก","ออกกำลังกาย",70,30,15,"#3a4c5a",{"floor":1,"kit":1}],
+ // laundry (laundry.js): baskets that are carried to the washer, and racks that hold real clothes
+ ["bin_plastic","ตะกร้าผ้าพลาสติก","ซักผ้า",58,40,28,"#f1efe9",{"floor":1,"kit":1}],
+ ["bin_rope","ตะกร้าผ้าเชือกถัก","ซักผ้า",44,44,34,"#d9c6a3",{"floor":1,"kit":1}],
+ ["bin_wire","ตะกร้าผ้าลวดหูไม้","ซักผ้า",46,34,32,"#2b2c2e",{"floor":1,"kit":1}],
+ ["bin_canvas","ตะกร้าผ้าแคนวาสทรงสูง","ซักผ้า",40,34,50,"#e6dccb",{"floor":1,"kit":1}],
+ ["bin_wicker","ตะกร้าหวายทรงสูง","ซักผ้า",44,34,52,"#b98a55",{"floor":1,"kit":1}],
+ ["bin_fold","ตะกร้าผ้าพับแบน","ซักผ้า",56,38,26,"#8fa3a0",{"floor":1,"kit":1}],
+ ["dry_x","ราวตากผ้าพับขาไขว้","ซักผ้า",110,56,98,"#f1f1ee",{"floor":1,"solid":1,"kit":1}],
+ ["dry_wing","ราวตากผ้าปีกผีเสื้อ","ซักผ้า",164,56,108,"#f1f1ee",{"floor":1,"solid":1,"kit":1}],
+ ["dry_rail","ราวแขวนผ้ามีล้อ","ซักผ้า",104,44,158,"#2b2c2e",{"floor":1,"solid":1,"kit":1}],
+ ["dry_double","ราวตากผ้าคู่ 2 ระดับ","ซักผ้า",122,56,154,"#c9ced1",{"floor":1,"solid":1,"kit":1}],
+ ["dry_tower","ราวตากผ้า 3 ชั้น","ซักผ้า",76,62,152,"#f1f1ee",{"floor":1,"solid":1,"kit":1}],
+ ["dry_wood","ราวตากผ้าไม้ทรง A","ซักผ้า",92,58,126,"#b98a55",{"floor":1,"solid":1,"kit":1}],
+ ["dry_line","ราวเชือกสองเสา","ซักผ้า",190,54,168,"#c9ced1",{"floor":1,"solid":1,"kit":1}],
+ ["dry_spin","ราวตากผ้าร่มหมุน","ซักผ้า",150,150,176,"#c9ced1",{"floor":1,"solid":1,"kit":1}],
+ ["dry_wall","ราวตากผ้าติดผนัง","ซักผ้า",90,46,24,"#c9ced1",{"wall":1,"kit":1,"hang":1.52}])
 propRows.forEach(([key,kind,group,w,d,h,color,extra],i)=>products[1000+i]={name:key,kind,room:-1,w,d,h,price:0,type:extra.wall?'wall':'prop',color,id:1000+i,mat:0,finish:0,surface:0,qty:1,prop:key,group,...extra})
 const isProp=v=>!!products[v.id].prop,isLoose=v=>isProp(v)&&!isDecor(v),goods=products.filter(p=>!p.prop),props=products.filter(p=>p.prop),propGroups=[...new Set(props.map(p=>p.group))]
 const screens={computer:[.598,.334,0,.2975,-.1128,0],laptop:[.31,.195,0,.115,-.1385,-.30],tv:[1.22,.676,0,.402,.0141,0]}
@@ -204,10 +220,11 @@ function propUnit(v){
  if(base.cool)group.add(coolUnit(v));else for(let {g,col,tex,part} of meshes.Props){
   let [key,hand]=part.split('|');if(key!==base.prop||tex==='screen')continue
   let own=col.toLowerCase()===base.color.toLowerCase(),m=new T.Mesh(g,partMat(own?v.color:col,tex,v.finish))
-  m.castShadow=tex!=='glow'&&tex!=='glassjar';m.receiveShadow=!(base.solid&&tex==='ceramic');m.userData.product=v.id;m.userData.tex=tex;m.userData.col=col
+  m.castShadow=tex!=='glow'&&tex!=='glassjar';m.receiveShadow=!(base.solid&&tex==='ceramic');m.userData.product=v.id;m.userData.tex=tex;m.userData.col=col;if(base.prop==='basket'&&col==='#e8dfd0')m.userData.pile=1
   if(hand){m.position.set(...base.clock);m.rotation.z=-6.28319*(hand==='hour'?(now.getHours()%12+now.getMinutes()/60)/12:now.getMinutes()/60);m.castShadow=false}
   group.add(m)
  }
+ if(isWasher(base.prop))realDrum(group,base.prop,v.id)
  let s=screens[base.prop];if(s){let m=new T.Mesh(viewPlane,picture(base.prop==='tv'?5:0,s[0],s[1]));m.scale.set(s[0],s[1],1);m.position.set(s[2],s[3],s[4]);m.rotation.x=s[5];m.userData.product=v.id;m.userData.screen=true;group.add(m)}
  group.scale.set(v.w/base.w,v.h/base.h,v.d/base.d);return group
 }

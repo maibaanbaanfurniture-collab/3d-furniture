@@ -12,7 +12,7 @@ function columnsOf(root,skip=()=>false){
   list.push([V,I,N,M.determinant()<0])
  })
  if(box.isEmpty())return null
- let q=cellSize,X0=box.min.x,Z0=box.min.z,nx=Math.max(1,Math.ceil((box.max.x-X0)/q)),nz=Math.max(1,Math.ceil((box.max.z-Z0)/q));if(nx*nz>160000)return null
+ let q=cellSize,X0=box.min.x,Z0=box.min.z,nx=Math.max(1,Math.ceil((box.max.x-X0)/q)),nz=Math.max(1,Math.ceil((box.max.z-Z0)/q));if(!(nx*nz<=160000))return null
  let hits=new Array(nx*nz)
  for(let [V,I,N,flip] of list)for(let i=0;i<N;i+=3){
   let A=(I?I[i]:i)*3,B=(I?I[i+1]:i+1)*3,C=(I?I[i+2]:i+2)*3,ax=V[A],ay=V[A+1],az=V[A+2],bx=V[B],by=V[B+1],bz=V[B+2],cx=V[C],cy=V[C+1],cz=V[C+2],d=(bx-ax)*(cz-az)-(cx-ax)*(bz-az);if(Math.abs(d)<1e-9)continue

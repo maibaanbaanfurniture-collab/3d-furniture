@@ -59,15 +59,17 @@ const craftLabels={slope:{top:'แผ่นบนลาดเอียง',frame
 const partName=(v,k)=>{let [a]=k.split(':');return partLabels[products[v.id].like!=null&&products[v.id].room===1?products[v.id].like:v.id]?.[a]||craftLabels[products[v.id].make?.f]?.[a]||(isWindow(v)&&(a==='frame'?'วงกบ':a==='door'&&!isDoor(v)?'บานหน้าต่าง':''))||(isDecor(v)&&a==='metal'?'ตะขอ':'')||partNames[a]}
 function lookFor(v,key){
  let t=v.tint||{},k=key.split(':')[0];if(t[key])return t[key];if(t[k])return t[k]
- if(keepsOwn.test(k))return null
- return upholstered(v)&&!isFabric(k)?{surface:0,color:naturalOf(v),finish:0}:v
+ // the inside of a cabinet and the boxes of its drawers are of the same board or timber
+ if(keepsOwn.test(k))return /^(inner|tray)$/.test(k)&&!upholstered(v)&&!isProp(v)&&(isBoard(v)||realWood(v)!=null)?{surface:v.surface,color:v.color,finish:v.finish||0,...(v.panel?{panel:v.panel}:{})}:null
+ return upholstered(v)&&!isFabric(k)?{surface:isBoard(v)?5:0,color:naturalOf(v),finish:0}:v
 }
 // natural wood has no paint: its colour is that of the timber
-const naturalOf=(v,base=products[v.id])=>v.mat===base.mat?upholstered(v)?seatWood:base.color:colors[v.mat]
+const naturalOf=(v,base=products[v.id])=>v.mat===base.mat?upholstered(v)?seatWood:base.color:woodHex(v.mat)
 const lookText=(v,look,key='all')=>{
  if(isFabric(key)||key==='all'&&upholstered(v)){let p=look&&paintOf(look.color);return p?'ผ้าสี '+p.name+' '+p.code:'ผ้าสีเดิมของแบบ'}
  if(!look)return 'สีเดิมของแบบ'
  if(isPaint(look)){let p=paintOf(look.color);return skins[look.surface]+' '+(p?p.name+' '+p.code+(p.kind==='stain'?' (โชว์ลายไม้ ':' ('):'(')+(p?.kind==='stain'?stainFilm:films[look.finish])+')'}
+ if(look.surface===5)return 'ไม่ปิดผิว สีเขียวของแผ่น HMR'
  return (ppFor(look)?skins[look.surface]+' '+ppSpec(look):look.surface>1?skins[look.surface]+' (ยังไม่เลือกลาย)':'สีไม้ธรรมชาติ')+' เคลือบ'+coats[look.finish||0]
 }
 // one line about colours for the cart, the quote and the drawing
@@ -75,24 +77,21 @@ function lookLines(v){
  let out=[[partName(v,'all'),lookText(v,v)]],t=v.tint||{};for(let k in t){let n=/:(\d+)$/.exec(k)?.[1];out.push([partName(v,k)+(n==null?'':' '+(+n+1)),lookText(v,t[k],k)])}
  ;(v.add||[]).forEach((a,i)=>a.c&&out.push([fxTypes[a.t].name+' ('+(i+1)+')',lookText(v,a.c,'frame')]));return out
 }
-// share of each part in the work of finishing, used for the price
-const partShare={frame:.40,leg:.06,top:.14,board:.30,door:.25,drawer:.12,tray:.07,inner:.10,plinth:.02,slat:.08,head:.20,metal:.03,handle:.02},skinPrice=[1,1.1,1.16,1.07,1.06]
-function finishFactor(v){
- let f=l=>skinPrice[l.surface]*(isPaint(l)&&isStain(l)?1:[1,1.04,1.09][l.finish||0]),base=upholstered(v)?1:f(v),t=v.tint||{},sum=base
- for(let k in t){let [a,n]=k.split(':'),s=partShare[a];if(s&&!isFabric(a))sum+=s*(upholstered(v)?.35:1)*(n!=null?.4:1)*(f(t[k])-base)}
- return sum
-}
 // brings anything made before the colour card existed (or edited by hand) back to colours that can be ordered
 function tidyLook(l,v,{metal=false,fabric=false,base}={}){
  let q={...l};if(q.panel&&!ppFor(q))delete q.panel
  if(fabric){q.surface=0;delete q.panel;if(q.color.toLowerCase()!==base?.toLowerCase()&&paintOf(q.color)?.kind!=='solid')q.color=nearestPaint(q.color,true).hex;return q}
  if(metal&&!isPaint(q))q.surface=1
  if(isPaint(q)){let p=paintOf(q.color);if(!p||metal&&p.kind!=='solid')q.color=nearestPaint(q.color,metal||q.surface===1).hex}
- else if(q.surface===0&&q.color.toLowerCase()!==base?.toLowerCase()&&q.color!==naturalOf(v)&&!colors.slice(0,6).includes(q.color)){q.surface=4;q.color=nearestPaint(q.color).hex}
+ else if(q.surface===5||q.surface===0&&isBoard(v)){Object.assign(q,rawLook(v));delete q.panel} // a board has no timber to show, and timber is no board
+ else if(q.surface===0&&q.color.toLowerCase()!==base?.toLowerCase()&&q.color!==naturalOf(v)&&realWood(q)!==(v.mat||0)){
+  // the free tones of before are the real timber now
+  if(realWood(q)!=null||colors.slice(0,6).includes(q.color))q.color=woodHex(v.mat);else{q.surface=4;q.color=nearestPaint(q.color).hex}}
  return q
 }
 function tidyItem(v,base=products[v.id]){
  if(isProp(v))return v
+ if(v.mat===5){v=JSON.parse(JSON.stringify(v).replaceAll('#dfbd8a',woodHex(2)));v.mat=2} // glued pine is no longer made
  let q=tidyLook(v,v,{fabric:upholstered(v),base:base.color});if(v.surface!==q.surface||v.color!==q.color||v.panel!==q.panel){v={...v,...q};if(!q.panel)delete v.panel}
  if(v.tint){let t={};for(let k in v.tint)t[k]=tidyLook(v.tint[k],v,{metal:/^(handle|metal)/.test(k),fabric:isFabric(k)});v={...v,tint:t}}
  return v

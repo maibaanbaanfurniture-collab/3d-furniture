@@ -46,9 +46,9 @@ function login(next=account){
    if(!profile){if(box.open){mode='in';first();say('ส่งลิงก์ยืนยันแล้ว เปิดลิงก์ในอีเมลแล้วกลับมาเข้าสู่ระบบ',true)}return}
    if(!box.open){await A.logout();return}
    user=profile;plans=[];cart=[];orders=[];edit=-1
-   try{plans=await api('rooms');await sync();await mergeGuest()}catch{countCart()}
    if($('roomDock'))cancelPlan()
-   if($('intro')){chosen=plans[0]||null;refreshIntro()}
+   try{await enterAccount()}catch{countCart();notify('โหลดข้อมูลในเครื่องไม่สำเร็จ')}
+   if($('intro'))refreshIntro();else if($('grid'))catalog()
    if(box.open)third()
   })
  }

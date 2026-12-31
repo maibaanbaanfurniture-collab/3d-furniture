@@ -10,12 +10,25 @@ function storeAuth(){
   const app=apps.getApps().find(a=>a.name==='tfw-store')||apps.initializeApp(storeFirebaseConfig,'tfw-store')
   const auth=sdk.getAuth(app)
   auth.languageCode='th'
-  await sdk.setPersistence(auth,sdk.browserSessionPersistence)
+  try{await sdk.setPersistence(auth,sdk.browserLocalPersistence)}
+  catch{notify('อุปกรณ์นี้จำการเข้าสู่ระบบไม่ได้ กรุณาอนุญาตให้เว็บไซต์เก็บข้อมูล')}
   await auth.authStateReady()
-  const profile=u=>u&&u.emailVerified?{id:u.uid,email:u.email}:null
+  const profile=u=>{
+   if(!u?.emailVerified)return null
+   putText('tfw.lastEmail',u.email)
+   return {id:u.uid,email:u.email}
+  }
+  sdk.onAuthStateChanged(auth,u=>{
+   if(user&&user.id!==u?.uid&&!explicitLogout)location.reload()
+  })
+  let explicitLogout=false
   return {
    current:()=>profile(auth.currentUser),
-   logout:()=>sdk.signOut(auth),
+   async logout(){
+    explicitLogout=true
+    try{await sdk.signOut(auth);putText('tfw.lastEmail',null)}
+    finally{setTimeout(()=>{explicitLogout=false},0)}
+   },
    reset:email=>sdk.sendPasswordResetEmail(auth,email),
    async google(){
     const provider=new sdk.GoogleAuthProvider()
@@ -48,7 +61,8 @@ function authMessage(e){
  })[e.code]||'เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง'
 }
 function deviceAccountData(path,data){
- if(!user||!['cart','rooms','saves'].includes(path))throw Error('401')
+ if(!user)throw Error('401')
+ if(!['cart','rooms','saves'].includes(path))throw Error('offline')
  const key='tfw.device.v1.'+user.id+'.'+path
  const rows=JSON.parse(localStorage.getItem(key)||'[]')
  if(path==='saves'){

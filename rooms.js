@@ -20,7 +20,7 @@ function cancelPlan(){if(location.hash==='#myrooms'&&!working){location.hash=roo
 function refreshIntro(){releaseStage();hideRooms();intro()}
 function roomList(){
  let row=v=>{let i=plans.indexOf(v);return '<div class="saved"><button class="planItem '+(chosen?.id===v.id?'current':'')+'" onclick="chooseRoom('+i+')">'+shotBox(v.id)+'<span>'+esc(v.name)+'<small>'+v.w+' × '+v.d+' ม. · '+sizeText(v)+(openRoom(v)?' · '+roomKinds.find(k=>k[0]===v.kind)[1]:'')+(v.cuts?.length?' · '+shapeLabel(v):'')+'</small></span></button><a class="link" href="'+walkHash(v)+'">เดินชม</a><button class="link" onclick="editRoom('+i+')">แก้ไข</button><button class="link binRoom" aria-label="ลบ '+esc(v.name)+'" title="ลบห้อง" onclick="askDelete('+i+')">'+glyph(binPath)+'</button></div>'},saved=houses().map(h=>h.length>1?'<section class="house"><h4>'+esc(houseName(h))+'<small>'+h.length+' ห้องเชื่อมกัน · '+areaText(h)+'</small></h4>'+h.map(row).join('')+'</section>':row(h[0])).join('')
- dock('รูปแบบห้อง','<div class="dockBody"><button id="createRoom" class="cta" onclick="editRoom(-1)">＋ สร้างห้องใหม่</button><h3>ห้องของฉัน</h3>'+(saved||'<small>ยังไม่มีห้องที่บันทึก</small>')+'<p class="sub">'+(user?'บันทึกห้องและเฟอร์นิเจอร์แยกตามบัญชีในเบราว์เซอร์นี้':'บันทึกในเครื่องนี้ · เข้าสู่ระบบเมื่อไรก็ได้ ห้องและของที่จัดไว้จะย้ายเข้าบัญชีให้')+'</p></div>')
+ dock('รูปแบบห้อง','<div class="dockBody"><button id="createRoom" class="cta" onclick="editRoom(-1)">＋ สร้างห้องใหม่</button><button class="link" style="padding:12px 0" id="scanRooms" onclick="scanRooms()">ค้นหาและกู้ห้องเดิมในเครื่อง</button><h3>ห้องของฉัน</h3>'+(saved||'<small>ยังไม่มีห้องที่บันทึก</small>')+'<p class="sub">'+(user?'บันทึกห้องและเฟอร์นิเจอร์แยกตามบัญชีในเบราว์เซอร์นี้':'บันทึกในเครื่องนี้ · เข้าสู่ระบบเมื่อไรก็ได้ ห้องและของที่จัดไว้จะย้ายเข้าบัญชีให้')+'</p></div>')
  fillShots()
 }
 const binPath='M4 6.500h16M9.500 6.500V4h5v2.500M6 6.500l1 13.500h10l1-13.500M10 10.500v6M14 10.500v6'
@@ -363,4 +363,92 @@ function fillShots(){
  let see=new IntersectionObserver(rows=>{for(let r of rows)if(r.isIntersecting){see.unobserve(r.target);queue.push(r.target)}
   if(queue.length&&!busyShot){busyShot=true;setTimeout(next,320)}})
  document.querySelectorAll('.roomShot').forEach(b=>{let {sig}=shotState(b.dataset.room),old=shots.get(b.dataset.room);if(old){b.replaceChildren(old.c);b.classList.add('ready')}if(old?.sig!==sig)see.observe(b)})
+}
+
+// Search only this account and unclaimed guest records on this origin.
+function rememberRoomSpecs(){
+ const who=ownerOfPage()||'guest'
+ for(const v of plans){
+  const k='tfw.roomSpec.'+who+'.'+v.id,raw=JSON.stringify(v)
+  if(textOf(k)!==raw)putText(k,raw)
+ }
+}
+function scanRooms(){
+ const owner=ownerOfPage(),found=[],seen=new Set(),specs=new Map()
+ let errors=false
+ function parse(t,fallback){try{return JSON.parse(t||'null')??fallback}catch{errors=true;return fallback}}
+ function add(suffix,data,source,guest=false){
+  const match=/^([\w-]+)\.([012])$/.exec(suffix)
+  if(!match||!data||typeof data!=='object'||Array.isArray(data))return
+  const [,id,n]=match,set=Number(n),live=(guest?localRooms():plans).find(p=>p.id===id),spec=specs.get(guest+'|'+id),original=live||spec?.room
+  const count=Object.values(data).filter(r=>r?.v&&!r.removed).length
+  const active=!!live&&original.set===set&&(!owner||!guest)&&plainText(readLayout(layoutKey(original)))===plainText(data)
+  if(!active&&!count&&(!original||original.set!==set))return
+  const sig=guest+'|'+suffix+'|'+plainText(data)
+  if(seen.has(sig))return
+  seen.add(sig)
+  found.push({original,set,data,count,active,source:!live&&spec?spec.label:source})
+ }
+ try{
+  for(const who of (owner?[owner,'guest']:['guest'])){
+   const prefix=layPrefix(who),guest=who==='guest'
+   const records=parse(textOf(guest?localKey:'tfw.device.v1.'+owner+'.rooms'),[])
+   const savedPrefix='tfw.roomSpec.'+who+'.'
+   const candidates=Object.keys(localStorage).filter(k=>k.startsWith(savedPrefix)).map(k=>parse(textOf(k),null))
+   for(const raw of [...candidates,...(Array.isArray(records)?records:[])]){
+    if(!raw||typeof raw.id!=='string'||!/^[\w-]+$/.test(raw.id))continue
+    let room=raw,label='ข้อมูลห้องสำรอง'
+    try{
+     if(!roomValid(raw)){
+      const color=c=>/^#[a-f0-9]{6}$/i.test(c)
+      room={id:raw.id,name:String(raw.name||'ห้องเดิม').slice(0,60),w:+raw.w,d:+raw.d,
+       wall:color(raw.wall)?raw.wall:'#ede1cf',floor:color(raw.floor)?raw.floor:'#bb895d',
+       pattern:floorKinds[+raw.pattern]?+raw.pattern:0,set:[1,2].includes(+raw.set)?+raw.set:0}
+      if(!roomValid(room))continue
+      for(const key of ['h','cuts','paint','sides','tile','posts','skirt','kind','view']){
+       if(raw[key]!==undefined&&roomValid({...room,[key]:raw[key]}))room[key]=raw[key]
+      }
+      label='กู้บางส่วน · รายละเอียดที่อ่านไม่ได้ใช้ค่าเริ่มต้น'
+     }
+     specs.set(guest+'|'+room.id,{room,label})
+    }catch{errors=true}
+   }
+   for(const v of guest?localRooms():plans)add(v.id+'.'+v.set,readLayout(prefix+v.id+'.'+v.set),'ในเครื่อง',guest)
+   for(const k of Object.keys(localStorage)){
+    if(k.startsWith(prefix))add(k.slice(prefix.length),parse(textOf(k),{}),guest?'ก่อนเข้าสู่ระบบ':'ผังในเครื่อง',guest)
+   }
+   for(const [key,{room:v}] of specs)if(key.startsWith(guest+'|'))add(v.id+'.'+v.set,readLayout(prefix+v.id+'.'+v.set),'ห้องเดิม',guest)
+  }
+  if(owner){
+   const backup='tfw.restore.'+owner+'.'
+   for(const k of Object.keys(localStorage))if(k.startsWith(backup))add(k.slice(backup.length),parse(textOf(k),{}),'สำเนาก่อนซิงก์')
+   for(const r of parse(textOf('tfw.device.v1.'+owner+'.saves'),[]))if(r.name?.startsWith('room:'))add(r.name.slice(5),r.data,'ข้อมูลที่บันทึก')
+   for(const [name,s] of Object.entries(parse(textOf(bookKey(owner)),{})))if(name.startsWith('room:'))add(name.slice(5),parse(s.data,{}),'ประวัติในเครื่อง')
+  }
+ }catch{errors=true}
+ found.sort((a,b)=>Number(a.active)-Number(b.active))
+ dialog('ค้นหาห้องเดิม','<p class="sub">'+(owner?esc(user.email):'โหมดผู้เยี่ยมชม · เข้าสู่ระบบเพื่อค้นหาของบัญชี')+'</p>'+
+ (errors?'<p>อ่านข้อมูลบางส่วนไม่ได้ กรุณาเก็บข้อมูลเว็บไซต์ไว้</p>':'')+
+ (found.length?'':'<p>ไม่พบห้องในพื้นที่นี้ ลองเปิดจากเบราว์เซอร์หรือไอคอนแอปที่ใช้สร้างงาน แล้วตรวจสอบบัญชีเดิม</p>')+
+ found.map((v,i)=>'<div style="border-top:1px solid #bbb6;padding:14px 0"><b>'+esc(v.original?.name||'ผังเดิม '+(i+1))+'</b><p class="sub">'+v.source+(v.original?' · '+v.original.w+' × '+v.original.d+' ม.':'')+' · '+sets[v.set]+' · บันทึกไว้ '+v.count+' ชิ้น'+(!v.original?' · ไม่พบขนาดเดิม จะใช้ 5 × 4.5 ม.':'')+'</p><button class="link" data-restore="'+i+'">'+(v.active?'เปิดห้องนี้':'กู้เป็นห้องใหม่')+'</button></div>').join(''))
+ for(const btn of panel.querySelectorAll('[data-restore]'))btn.onclick=()=>{
+  if(owner!==ownerOfPage())return panel.close()
+  const {original,set,data,active}=found[+btn.dataset.restore]
+  if(active){panel.close();return chooseRoom(plans.indexOf(original))}
+  let name=original?.name||'ห้องกู้คืน',i=1
+  while(plans.some(p=>roomKey(p.name)===roomKey(name)))name='ห้องกู้คืน '+(++i)
+  const v={...(original||{w:5,d:4.5,wall:'#ede1cf',floor:'#bb895d',pattern:1}),id:crypto.randomUUID(),name,set}
+  const key=layoutKey(v),store=owner?'tfw.device.v1.'+owner+'.rooms':localKey
+  try{
+   const rows=JSON.parse(localStorage.getItem(store)||'[]')
+   if(!Array.isArray(rows)||!roomValid(v))throw Error()
+   const copy=structuredClone(data)
+   for(const r of Object.values(copy))if(r?.view?.room)delete r.view
+   const value=JSON.stringify(copy)
+   localStorage.setItem(key,value)
+   if(localStorage.getItem(key)!==value)throw Error()
+   localStorage.setItem(store,JSON.stringify([v,...rows]))
+  }catch{putText(key,null);$('msg').textContent='กู้สำเนาไม่สำเร็จ ตรวจพื้นที่ว่าง ข้อมูลต้นทางยังอยู่';return}
+  plans.unshift(v);touchSaves();panel.close();chooseRoom(0)
+ }
 }

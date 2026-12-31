@@ -29,7 +29,7 @@ if(r==='login'){history.replaceState(null,'','#home');setTimeout(()=>user?accoun
 page=['design','inbox','about','coupon','order','guide','prices'].includes(r)?r:'home'
 document.body.className=page
 document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page));slideNav()
-if(page==='home'){roomEdit=null;if(r==='room')walkIn(chosen);else{intro();if(r==='myrooms')roomList()}}
+if(page==='home'){roomEdit=null;if(r==='room')walkIn(chosen);else{intro();if(r==='myrooms'){roomList();if(id==='recover')scanRooms()}}}
 else if(page==='inbox')inbox()
 else if(page==='prices')booksPage(id)
 else if(page==='about')about()
@@ -88,6 +88,7 @@ dialog('ตะกร้าของฉัน',cart.length?cart.map((v,i)=>'<div 
 let releaseStage=()=>{},stageResize=()=>{}
 function intro(){
  chosen??=plans[0]||null
+ rememberRoomSpecs()
  if(user&&chosen&&plans.includes(chosen))putText('tfw.lastRoom.'+user.id,chosen.id)
  if(chosen&&!everything.done)return hold(bringAll(),()=>{if(page==='home')intro()})
  app.innerHTML=chosen?studioHTML():firstRoomHTML()

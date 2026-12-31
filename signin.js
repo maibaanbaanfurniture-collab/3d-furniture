@@ -5,7 +5,7 @@ const googleMark='<svg class="gMark" viewBox="0 0 48 48" aria-hidden="true"><pat
 function login(next=account){
  if(!storeFirebaseConfig)return notify('ระบบบัญชียังไม่เปิดให้บริการ')
  let old=$('signin');old?.remove();clearInterval(signTimer);clearInterval(signTick)
- let box=document.createElement('dialog'),email='',mode='in',busyNow=false,A=null
+ let box=document.createElement('dialog'),email=textOf('tfw.lastEmail')||'',mode='in',busyNow=false,A=null
  box.id='signin';box.setAttribute('aria-labelledby','signTitle');document.body.append(box)
  box.innerHTML='<div class="signCard"><section class="signForm"><div class="signTop"><button type="button" class="signBack" aria-label="กลับ">'+svg('M20 12H5M11 6l-6 6 6 6')+'</button><button type="button" class="signSwap"></button></div><div class="signBody"></div></section>'+
  '<section class="signShow" aria-hidden="true">'+signShots.map(([f],i)=>'<div class="shot'+(i?'':' on')+'" data-src="'+signPath+f+'"></div>').join('')+'<div class="signWords">'+signShots.map(([,a,b],i)=>'<div class="'+(i?'':'on')+'"><b>'+a+'</b><p>'+b+'</p></div>').join('')+'</div><div class="signDots">'+signShots.map((s,i)=>'<i class="'+(i?'':'on')+'"></i>').join('')+'</div></section></div>'

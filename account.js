@@ -110,10 +110,27 @@ async function adoptRooms(){
  for(const {from,src} of writes)if(textOf(from)===src)putText(from,null)
  return pending.length
 }
+function protectLayout(name,data){
+ const key='tfw.restore.'+ownerOfPage()+'.'+name.slice(5)
+ if(data&&Object.keys(data).length&&!textOf(key))putText(key,JSON.stringify(data))
+}
 // after signing in, and when a page opens with somebody signed in
 async function enterAccount(){
  openBook();let was=chosen?.id,bad=null,ask=p=>p.catch(e=>{bad??=e;return null}),[list,rows]=await Promise.all([ask(api('rooms')),ask(api('saves')),ask(sync().then(mergeGuest))])
- if(list){plans=list;chosen=null}if(list&&rows)takeSaves(rows,true)
+ if(list){plans=list;chosen=null}if(list&&rows){
+  // Preserve conflicting local snapshots before reconciliation can replace either version.
+  const sources=new Map(rows.map(r=>[r.name,r.data]))
+  for(const [name,s] of Object.entries(book))if(name.startsWith('room:')){
+   const old=readMap(s.data),saved=sources.get(name)
+   if(!saved&&nowOf(name)==null&&plans.some(p=>name.startsWith('room:'+p.id+'.')))setNow(name,old)
+   if(Object.keys(old).length&&plainText(old)!==plainText(saved)&&plainText(old)!==plainText(readMap(nowOf(name))))protectLayout(name,old)
+  }
+  for(const [name,data] of sources)if(name.startsWith('room:')&&nowOf(name)!=null){
+   const local=readMap(nowOf(name))
+   if(plainText(local)!==plainText(data))protectLayout(name,Object.keys(local).length?local:data)
+  }
+  takeSaves(rows,true)
+ }
  let moved=0;if(list)try{chosen=localRooms().find(v=>v.id===was)||null;moved=await adoptRooms();if(!plans.includes(chosen))chosen=null}catch(e){bad??=e;chosen=null}
  chosen??=plans.find(v=>v.id===was)||plans.find(v=>v.id===textOf('tfw.lastRoom.'+ownerOfPage()))||null;askedAt=Date.now();touchSaves(300);if(bad)throw bad;return moved
 }

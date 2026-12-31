@@ -22,7 +22,7 @@ let sharpen=async()=>{}
 const txReady=(async()=>{
  if(!renderer)return
  let most=renderer.capabilities.getMaxAnisotropy(),half=gfx.small
- let set=(n,t)=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...txSize[n.replace(/-[nm]$/,'')]);t.anisotropy=Math.min(half?4:8,most);t.needsUpdate=true;return t}
+ let set=(n,t)=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...txSize[n.replace(/-[nm]$/,'')]);t.anisotropy=Math.min(gfx.top?8:4,most);t.needsUpdate=true;return t}
  // KTX2: stays compressed in graphics memory, a quarter to an eighth of the size. The first small one shows whether it works here
  let packed=async()=>{
   if(gfx.soft&&!gfx.pack)throw Error('no graphics card')

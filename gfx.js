@@ -7,7 +7,7 @@ const gfx=(()=>{
  // a computer without a graphics card draws in software: compressed pictures would be slower there, not faster
  try{let c=renderer.getContext(),x=c.getExtension('WEBGL_debug_renderer_info');soft=/swiftshader|llvmpipe|software|basic render/i.test(x?c.getParameter(x.UNMASKED_RENDERER_WEBGL):'');if(soft)level=0}catch{}
  try{own=localStorage.getItem('tfw.gfx')}catch{}
- let g={level:own!==null&&/^[012]$/.test(own)?+own:level,fixed:own!==null,scale:1,textures:'',ms:0,soft}
+ let g={touch:coarse||navigator.maxTouchPoints>0,weak,level:own!==null&&/^[012]$/.test(own)?+own:level,fixed:own!==null,scale:1,textures:'',ms:0,soft}
  g.top=g.level;g.small=g.level<2;return g
 })()
 const envU={envFill:{value:1},shadeN:{value:16},shadeFind:{value:8},shadeFit:{value:new T.Vector2(1,1)}}
@@ -17,13 +17,16 @@ function gfxApply(){
 gfxApply()
 // how many screen pixels are drawn for each point; every stage asks here
 function gfxRatio(r,w,h){
- // Main mobile canvases only. Keep the old thumbnail and desktop budgets.
- if(!gfx.touch||!renderer||!w||!h||Math.max(w,h)<300)
+ // Keep the main canvas crisp even when shadow quality drops.
+ if(!renderer||!w||!h||Math.max(w,h)<300)
   return Math.max(1,Math.min(r,[1.5,2,2.2][gfx.level])*gfx.scale)
  const low=gfx.weak||gfx.soft||(gfx.fixed&&gfx.top===0)||renderer.capabilities.maxTextureSize<4096
- const cap=Math.min(devicePixelRatio||1,low?2:3,Math.sqrt((low?1400000:3000000)/(w*h)),(low?2048:3072)/Math.max(w,h))
+ const density=gfx.touch?Math.min(3,Math.max(1.5,devicePixelRatio||1)):r
+ const pixels=low?1500000:gfx.touch?3100000:4600000
+ const limit=Math.min(renderer.capabilities.maxTextureSize,low?2048:gfx.touch?3072:4096)
+ const cap=Math.min(density,low?2:3,Math.sqrt(pixels/(w*h)),limit/Math.max(w,h))
  // Adapt shadow quality independently so lowering the lighting tier never resets pixel density.
- const floor=low?1.5:2
+ const floor=low?1.5:gfx.touch?2.25:1.5
  return Math.max(1,Math.min(cap,Math.max(floor,cap*gfx.scale)))
 }
 // While something moves the pictures follow each other closely. If they come too slowly the picture gets a little coarser first,

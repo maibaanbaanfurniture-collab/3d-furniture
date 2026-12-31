@@ -18,10 +18,10 @@ const woodPics={}
 function woodPic(i){
  let w=realWoods[i];return woodPics[i]??=(()=>{
   let plain=hex=>{let c=document.createElement('canvas');c.width=c.height=4;let x=c.getContext('2d');x.fillStyle=hex;x.fillRect(0,0,4,4);return c}
-  let make=(c,colour)=>{let t=new T.Texture(c);t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(.5,w.full?.25:.5);if(colour)t.colorSpace=T.SRGBColorSpace;t.anisotropy=gfx.small?4:8;t.needsUpdate=true;return t}
+  let make=(c,colour)=>{let t=new T.Texture(c);t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(.5,w.full?.25:.5);if(colour)t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(gfx.top?8:4,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t}
   let p={ok:false,map:renderer&&make(plain(w.tone||w.hex),true),normal:renderer&&make(plain('#8080ff')),mask:w.full&&renderer&&make(plain('#ff9b00'))},small=matchMedia('(max-width:760px)').matches
   let get=async(n,t,whole)=>{let im=new Image();im.src=txPath+n+'.webp'+modelsV;await im.decode();let c=im;if(!whole&&(small||gfx.small)){c=document.createElement('canvas');c.width=im.width/2;c.height=im.height/2;let x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height)}t.dispose();t.image=c;t.needsUpdate=true}
-  p.ready=(renderer?Promise.all([get(w.key,p.map,w.full&&gfx.level),get(w.key+'-n',p.normal),...(w.full?[get(w.key+'-m',p.mask)]:[])]):Promise.resolve()).then(()=>{p.ok=true}).catch(e=>{console.warn('timber',e);p.ok=true})
+  p.ready=(renderer?Promise.all([get(w.key,p.map,gfx.top>0&&!gfx.soft),get(w.key+'-n',p.normal),...(w.full?[get(w.key+'-m',p.mask)]:[])]):Promise.resolve()).then(()=>{p.ok=true}).catch(e=>{console.warn('timber',e);p.ok=true})
   // 4K, on a computer with a graphics card, once the piece is on show. The colour comes as a picture, relief and gloss packed for the card
   let begun=false;p.finer=async()=>{
    if(!w.full||begun||!p.ok||gfx.level<2||small||gfx.soft&&!gfx.pack)return false;begun=true

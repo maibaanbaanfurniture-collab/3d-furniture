@@ -55,32 +55,67 @@ function sendSaves(last){return saveRun??=(async()=>{
  if(again)touchSaves(Math.min(60000,3000*2**saveBad))
 })()}
 // what the account has and this device has not. Gives back whether a room looks different now
-function takeSaves(rows){
+function takeSaves(rows,initial=false){
  openBook();let changed=false,seen=new Set()
- for(let {name,data,rev} of rows){seen.add(name);let s=book[name],text=nowOf(name),mine=text??'{}';if(s?.rev===rev)continue
-  let dirty=text!=null&&(s?plainText(readMap(mine))!==plainText(readMap(s.data)):mine!=='{}'),isRoom=name.startsWith('room:');if(isRoom&&page==='home'&&studio&&roomBusy()){stirred=true;continue}
+ for(let {name,data,rev} of rows){seen.add(name);let s=book[name],text=nowOf(name),mine=text??'{}';if(s?.rev===rev&&!(name.startsWith('room:')&&text==null))continue
+  let dirty=text!=null&&(s?plainText(readMap(mine))!==plainText(readMap(s.data)):mine!=='{}'),isRoom=name.startsWith('room:');if(!initial&&isRoom&&page==='home'&&studio&&roomBusy()){stirred=true;continue}
   let next=!dirty?data:name==='prefs'&&!s?prefsJoin(data,readMap(mine)):name==='draft'?((readMap(mine).at||0)>(data.at||0)?readMap(mine):data):threeWay(readMap(s?.data||'{}'),data,readMap(mine))
-  if(isRoom&&plainText(next)!==plainText(readMap(mine)))changed=true;setNow(name,next);book[name]={rev,data:plainText(next)===plainText(data)?nowOf(name)??'{}':JSON.stringify(data)}}
+  if(isRoom&&plainText(next)!==plainText(readMap(mine)))changed=true
+  if(isRoom){
+   const value=JSON.stringify(next)
+   if(text!==value&&(!putText(saveSpot(name),value)||textOf(saveSpot(name))!==value))throw Error('storage')
+  }else setNow(name,next)
+  book[name]={rev,data:plainText(next)===plainText(data)?nowOf(name)??'{}':JSON.stringify(data)}}
  // records that are gone from the account belong to rooms that were taken away on another device
- for(let name of Object.keys(book))if(!seen.has(name)){if(name.startsWith('room:')&&!plans.some(v=>name.startsWith('room:'+v.id+'.')))putText(saveSpot(name),null);delete book[name]}
+ for(let name of Object.keys(book))if(!seen.has(name)){delete book[name]}
  keepBook();return changed
 }
 // ---- rooms made before signing in move into the account with everything in them; doors between them stay joined
 async function adoptRooms(){
- let guests=localRooms(),map=new Map(),list=layPrefix('guest');if(!guests.length)return 0
- for(let v of [...guests].reverse()){
-  let {id,...spec}=v,base=spec.name.trim(),made=null;for(let n=1;n<30&&!made;n++){let name=n>1?base.slice(0,56)+' '+n:base;if(plans.some(p=>roomKey(p.name)===roomKey(name)))continue;try{made=await api('rooms',{...spec,name})}catch(e){if(e.message!=='409')throw e}}
-  if(!made)continue;map.set(id,made.id);plans=[made,...plans];for(let set of [0,1,2]){let t=textOf(list+id+'.'+set);if(t&&t!=='{}')putText(layoutKey({...made,set}),t);putText(list+id+'.'+set,null)}
-  putText(localKey,JSON.stringify(localRooms().filter(p=>p.id!==id)))}
- for(let v of plans)for(let set of [0,1,2]){let k=layoutKey({...v,set}),data=readMap(textOf(k)||'{}'),any=false;for(let r of Object.values(data))if(map.has(r?.view?.room)){r.view={...r.view,room:map.get(r.view.room)};any=true}if(any)putText(k,JSON.stringify(data))}
- if(chosen&&map.has(chosen.id))chosen=plans.find(p=>p.id===map.get(chosen.id));return map.size
+ const guests=localRooms()
+ if(!guests.length)return 0
+ const owner=ownerOfPage(),roomStore='tfw.device.v1.'+owner+'.rooms'
+ const raw=JSON.parse(localStorage.getItem(roomStore)||'[]')
+ const used=new Set(raw.map(v=>v.id)),names=new Set(raw.map(v=>roomKey(v.name)))
+ const map=new Map(),pending=[],writes=[]
+ for(const v of guests){
+  let id=v.id,base=v.name.trim(),name=base
+  while(used.has(id)||[0,1,2].some(set=>localStorage.getItem(layoutKey({id,set}))!==null))id=crypto.randomUUID()
+  for(let n=2;names.has(roomKey(name));n++)name=base.slice(0,51)+' '+n
+  used.add(id);names.add(roomKey(name));map.set(v.id,id);pending.push({...v,id,name})
+ }
+ // Stage the entire linked house before changing the guest index.
+ for(const v of guests)for(const set of [0,1,2]){
+  const from=layPrefix('guest')+v.id+'.'+set,to=layoutKey({id:map.get(v.id),set})
+  const src=localStorage.getItem(from)
+  if(src===null)continue
+  const layout=JSON.parse(src)
+  for(const piece of Object.values(layout))if(map.has(piece?.view?.room))piece.view.room=map.get(piece.view.room)
+  writes.push({from,to,src,value:JSON.stringify(layout)})
+ }
+ const created=[]
+ try{
+  for(const {to,value} of writes){
+   localStorage.setItem(to,value);created.push(to)
+   if(localStorage.getItem(to)!==value)throw Error('storage')
+  }
+  const saved=JSON.stringify([...pending,...raw])
+  localStorage.setItem(roomStore,saved)
+  if(localStorage.getItem(roomStore)!==saved)throw Error('storage')
+ }catch(e){for(const k of created)putText(k,null);throw e}
+ plans=[...pending,...plans]
+ if(chosen&&map.has(chosen.id))chosen=pending.find(p=>p.id===map.get(chosen.id))
+ const rest=JSON.parse(localStorage.getItem(localKey)||'[]').filter(v=>!map.has(v.id))
+ localStorage.setItem(localKey,JSON.stringify(rest))
+ for(const {from,src} of writes)if(textOf(from)===src)putText(from,null)
+ return pending.length
 }
 // after signing in, and when a page opens with somebody signed in
 async function enterAccount(){
  openBook();let was=chosen?.id,bad=null,ask=p=>p.catch(e=>{bad??=e;return null}),[list,rows]=await Promise.all([ask(api('rooms')),ask(api('saves')),ask(sync().then(mergeGuest))])
- if(list){plans=list;chosen=null}if(list&&rows)takeSaves(rows)
+ if(list){plans=list;chosen=null}if(list&&rows)takeSaves(rows,true)
  let moved=0;if(list)try{chosen=localRooms().find(v=>v.id===was)||null;moved=await adoptRooms();if(!plans.includes(chosen))chosen=null}catch(e){bad??=e;chosen=null}
- chosen??=plans.find(v=>v.id===was)||null;askedAt=Date.now();touchSaves(300);if(bad)throw bad;return moved
+ chosen??=plans.find(v=>v.id===was)||plans.find(v=>v.id===textOf('tfw.lastRoom.'+ownerOfPage()))||null;askedAt=Date.now();touchSaves(300);if(bad)throw bad;return moved
 }
 // ---- the same account open somewhere else: look again when the page comes back to the front
 async function lookAgain(){
@@ -95,10 +130,10 @@ async function lookAgain(){
 addEventListener('focus',lookAgain);addEventListener('online',()=>{saveBad=0;touchSaves(200)})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(user&&unsent().length){clearTimeout(saveWait);sendSaves(true)}}else lookAgain()});addEventListener('pagehide',()=>{if(user&&unsent().length)sendSaves(true)})
 setInterval(()=>{if(user&&!document.hidden&&!saveRun&&unsent().length)touchSaves(0)},20000)
-// before signing out everything goes up; then this device forgets it, others may use it
+// Layouts are already keyed by UID. Never erase them on logout.
 async function leaveAccount(){
  let o=ownerOfPage();clearTimeout(saveWait);await saveRun;await sendSaves();if(unsent().length)return false
- for(let k of Object.keys(localStorage))if(k.startsWith(layPrefix(o)))putText(k,null);for(let k of [bookKey(o),'tfw.draft','tfw.likes','tfw.coupons','tfw.hideRooms'])putText(k,null);book={};bookOf=null;prefsPut({});return true
+ for(let k of [bookKey(o),'tfw.draft','tfw.likes','tfw.coupons','tfw.hideRooms'])putText(k,null);book={};bookOf=null;prefsPut({});return true
 }
 // ---- the basket on two devices at once: things put in or taken out elsewhere since are kept
 let cartBase=null

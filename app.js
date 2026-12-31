@@ -22,7 +22,7 @@ waitingFor++;releaseStage();hideRooms();working=backup=null;panel.close();$('she
 if(r==='shop'){r='design';history.replaceState(null,'','#design'+(id?'/'+id:''))}
 // a room by its address; without one, the newest
 if(!r||r==='living'||r==='room'&&!plans.some(v=>String(v.id)===id)){r='home';history.replaceState(null,'','#home')}
-if(r==='home'||r==='room'){chosen=plans.find(v=>String(v.id)===id)||plans[0]||null;if(r==='home'&&id&&String(chosen?.id)!==id)history.replaceState(null,'',roomHash())}
+if(r==='home'||r==='room'){chosen=plans.find(v=>String(v.id)===id)||(user&&plans.find(v=>v.id===textOf('tfw.lastRoom.'+user.id)))||plans[0]||null;if(r==='home'&&id&&String(chosen?.id)!==id)history.replaceState(null,'',roomHash())}
 if(r==='myrooms'||r==='room')decor=false
 if(!location.hash.endsWith('/piece')&&r!=='home')roomEdit=null
 if(r==='login'){history.replaceState(null,'','#home');setTimeout(()=>user?account():login(()=>{}),0)}
@@ -73,7 +73,7 @@ async function inbox(id,status){
 app.innerHTML='<div class="wrap">กำลังตรวจสอบสิทธิ์ผู้ดูแล…</div>'
 try{let rows=inboxRows=await api('inbox',id?{id,status}:null);askBook();if(page==='inbox')app.innerHTML='<div class="wrap"><h1>คำสั่งซื้อจากลูกค้า</h1>'+(rows.map(v=>historyCard(v,true)).join('')||'<p class="section">ยังไม่มีคำขอ</p>')+'</div>'}catch{if(page==='inbox')app.innerHTML='<div class="wrap">เปิดหน้านี้ด้วยบัญชีผู้ดูแล Hatchable ของร้านเท่านั้น</div>'}}
 function account(){if(!user)return login()
-dialog('บัญชีของฉัน','<p>'+esc(user.email)+'</p><p class="syncLine" id="syncLine" role="status"></p><button class="link" onclick="logout()">ออกจากระบบ</button><a class="accountOrders" href="#order/mine" onclick="panel.close()"><b>คำสั่งซื้อของฉัน</b><span>'+(orders.length?orders.length+' รายการ':'ยังไม่มีรายการ')+'</span></a><div id="shopLinks"></div>');accountLine();askBook().then(b=>{let e=$('shopLinks');if(b&&e)e.innerHTML='<a class="accountOrders" href="#prices" onclick="panel.close()"><b>ราคาและต้นทุน</b><span>สำหรับร้าน</span></a><a class="accountOrders" href="#inbox" onclick="panel.close()"><b>คำสั่งซื้อจากลูกค้า</b><span>สำหรับร้าน</span></a>'})}
+dialog('บัญชีของฉัน','<p>'+esc(user.email)+'</p><p class="syncLine" id="syncLine" role="status"></p><button class="link" onclick="panel.close();location.hash=&quot;myrooms&quot;">ห้องของฉัน ('+plans.length+')</button> · <button class="link" onclick="logout()">ออกจากระบบ</button><a class="accountOrders" href="#order/mine" onclick="panel.close()"><b>คำสั่งซื้อของฉัน</b><span>'+(orders.length?orders.length+' รายการ':'ยังไม่มีรายการ')+'</span></a><div id="shopLinks"></div>');accountLine();askBook().then(b=>{let e=$('shopLinks');if(b&&e)e.innerHTML='<a class="accountOrders" href="#prices" onclick="panel.close()"><b>ราคาและต้นทุน</b><span>สำหรับร้าน</span></a><a class="accountOrders" href="#inbox" onclick="panel.close()"><b>คำสั่งซื้อจากลูกค้า</b><span>สำหรับร้าน</span></a>'})}
 function logout(){safe(async()=>{if(!await leaveAccount())return notify('ยังส่งข้อมูลล่าสุดขึ้นบัญชีไม่ครบ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');await (await storeAuth()).logout();chosen=working=backup=null;user=null;plans=localRooms();filterRoom=0;if($('intro'))refreshIntro();user=null;cart=[];orders=[];edit=-1;$('count').hidden=true;$('userLabel').textContent='เข้าสู่ระบบ';panel.close();location.hash='home';notify('ออกจากระบบแล้ว')})}
 function add(){if(!user)return login(add);dropDraft();let next=cart.slice();if(edit>=0&&next[edit])next[edit]={...o};else next.push({...o});save(next)}
 function save(next){if(!user){if(next.length>60)return notify('ตะกร้าเต็มแล้ว (60 รายการ)');cart=next;edit=-1;try{localStorage.setItem(guestKey,JSON.stringify(cart))}catch{notify('เบราว์เซอร์นี้เก็บตะกร้าไม่ได้ รายการจะหายเมื่อปิดหน้า')}countCart();if($('settings'))settings();return basket()}safe(async()=>{await sync({items:next});edit=-1;if($('settings'))settings();basket()})}
@@ -88,6 +88,7 @@ dialog('ตะกร้าของฉัน',cart.length?cart.map((v,i)=>'<div 
 let releaseStage=()=>{},stageResize=()=>{}
 function intro(){
  chosen??=plans[0]||null
+ if(user&&chosen&&plans.includes(chosen))putText('tfw.lastRoom.'+user.id,chosen.id)
  if(chosen&&!everything.done)return hold(bringAll(),()=>{if(page==='home')intro()})
  app.innerHTML=chosen?studioHTML():firstRoomHTML()
  if(chosen)previewPlan()

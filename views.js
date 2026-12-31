@@ -75,11 +75,13 @@ function otherSide(rec){
  return r&&!r.removed&&r.v&&products[r.v.id]&&isDoor(r.v)?{v,k,data,r}:null
 }
 // what opens into one room opens out of the other, and its hinges are on the other hand there
-const sameDoor=(from,to)=>{if(from.out)delete to.out;else to.out=1;if(from.right)delete to.right;else to.right=1;to.v=JSON.parse(JSON.stringify(from.v));if(from.open===undefined)delete to.open;else to.open=from.open}
+const sameDoor=(from,to)=>{if(from.out)delete to.out;else to.out=1;if(from.right)delete to.right;else to.right=1;to.v=JSON.parse(JSON.stringify(from.v));sameOpen(from,to)}
+// how far it stands open; the panels of a sliding door are counted from the left, so from the other side they come the other way round
+const sameOpen=(from,to)=>{if(from.open===undefined)delete to.open;else to.open=from.open;if(from.leaf)to.leaf=styleOf(from.v)==='Shoji'?[...from.leaf].reverse():[...from.leaf];else delete to.leaf}
 // after a change on this side; onlyOpen: the door was only opened or closed. Gives back the room on the other side
 function tellTwin(rec,onlyOpen){
  let q=otherSide(rec);if(!q)return null
- if(onlyOpen){if(q.r.open===rec.open)return q.v;q.r.open=rec.open}else sameDoor(rec,q.r)
+ if(onlyOpen){let was=JSON.stringify([q.r.open,q.r.leaf]);sameOpen(rec,q.r);if(JSON.stringify([q.r.open,q.r.leaf])===was)return q.v}else sameDoor(rec,q.r)
  persist(q.k,q.data);return q.v
 }
 // doors that were joined before this rule may still differ: both rooms then follow the same one of the two

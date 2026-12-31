@@ -27,6 +27,8 @@ function fridgeLeaf(q){
  if(q.glass)return {pivot:[-W/2,0,z0+.01],axis:'y',far:-1.8,grip:[W/2-.018,1.02,front+.026]}
  let e=doorEdges(q,bigDoor(q));return {...e,pivot:[e.side>0?e.l:e.r,0,z0],axis:'y',far:e.side>0?-1.8:1.8,grip:[e.x,Math.min(e.y,1.15),front+.024]}
 }
+// any other door of it: swings like the large one, or runs out like a drawer
+function fridgeDoor(q,i){let e=doorEdges(q,i),{d:D}=q,front=D/2-.028,z0=front-.052;return e.side?{...e,pivot:[e.side>0?e.l:e.r,0,z0],axis:'y',far:e.side>0?-1.8:1.8,grip:[e.x,e.y,front+.024]}:{...e,bin:1,pivot:[0,0,0],axis:'z',far:Math.min(.36,D*.52),grip:[e.x,e.y,front+.024]}}
 // where the bottle stands that people take: in front on the shelf nearest to the height y
 function fridgeBottle(q,y){
  let {w:W,d:D,h:H}=q,back=-D/2,z0=D/2-.080;if(q.glass){let low=.16,step=(H-.16-low)/5,i=Math.max(0,Math.min(4,Math.round((y-low)/step)));return [0,low+step*i+.005,z0-.075,i]}
@@ -47,6 +49,9 @@ function fridgeInside(q,s,add){
  let x0=Math.max(s.l+.014,-W/2+t),x1=Math.min(s.r-.014,W/2-t),y0=Math.max(s.lo+.012,foot+t),y1=Math.min(s.hi-.012,H-t),cx=(x0+x1)/2,cw=x1-x0,cy=(y0+y1)/2,ch=y1-y0,cz=(back+.03+z0)/2,cd=z0-back-.03
  add(bars([[x0+.003,cy,cz,.006,ch,cd,.001],[x1-.003,cy,cz,.006,ch,cd,.001],[cx,y0+.003,cz,cw,.006,cd,.001],[cx,y1-.003,cz,cw,.006,cd,.001],[cx,cy,back+.03,cw,ch,.006,.001]]),white)
  let rim=[];if(s.l>-W/2+.02)rim.push([s.l,cy,cz,.03,ch,cd,.002]);if(s.r<W/2-.02)rim.push([s.r,cy,cz,.03,ch,cd,.002]);if(s.lo>.08)rim.push([0,s.lo,cz,W-2*t,.03,cd,.002]);if(s.hi<H-.03)rim.push([0,s.hi,cz,W-2*t,.03,cd,.002]);if(rim.length)add(bars(rim),white)
+ if(s.bin){ // an open box behind the front, with something in it; it comes out with the front
+  let w=cw-.03,h=ch*.62,l=cd-.05,y=y0+.012,z=z0-.004-l/2,e=.006;add(bars([[cx,y,z,w,e,l,.001],[cx-w/2,y+h/2,z,e,h,l,.001],[cx+w/2,y+h/2,z,e,h,l,.001],[cx,y+h/2,z-l/2,w,h,e,.001]]),white,true)
+  let cols=['#e9a23b','#8fb7c9','#5f8f55','#f3cdbf'];for(let i=0;i<4;i++)add(bars([[cx+(i-1.5)*w*.235,y+.004+h*.36,z+(i%2?.05:-.03),w*.2,h*.7,l*.42,.005]]),partMat(cols[i],'plain'),true);return}
  add(bars([[cx,y1-.014,z0-.10,cw*.6,.010,.03,.002]]),lit)
  // a drawer for greens at the bottom, shelves above it
  let base=y0+.006,big=ch>.7;if(big){add(bars([[cx,base+.085,cz+.01,cw-.03,.15,cd-.05,.006]]),glass);for(let i=0;i<5;i++)ball(.038,cx+(i-2)*cw*.17,base+.055,cz+.05*(i%2?1:-1),['#7ea04a','#c8402f','#e9a23b','#7ea04a','#b5402f'][i]);base+=.18}
@@ -86,9 +91,9 @@ function fridgeMaker(q){return (add,skin)=>{
   let show=new T.PlaneGeometry(.07,.035);show.translate(W/2-.09,H-.07,face+.0006);add(show,coolFigures(true));return
  }
  box(foot,H,back,z0-.006,skin,.012,'shut');add(bars([[0,(foot+.02+H-.012)/2,z0-.003,W-.03,H-foot-.032,.010,.001]]),dark,'shut')
- let y0=foot+.012,span=H-y0,main=bigDoor(q),of=(x,y)=>q.doors.findIndex((_,i)=>{let e=doorEdges(q,i);return x>=e.l&&x<=e.r&&y>=e.lo&&y<=e.hi})===main?'leaf':undefined
+ let y0=foot+.012,span=H-y0,main=bigDoor(q),tag=i=>i===main?'leaf':i<0?undefined:'leaf'+i,of=(x,y)=>tag(q.doors.findIndex((_,i)=>{let e=doorEdges(q,i);return x>=e.l&&x<=e.r&&y>=e.lo&&y<=e.hi}))
  q.doors.forEach((_,i)=>{
-  let {l,r,lo,hi,side,grip,x,y,len}=doorEdges(q,i),use=i===main?'leaf':undefined;add(plate(l,lo,r,hi,face,thick),skin,use)
+  let {l,r,lo,hi,side,grip,x,y,len}=doorEdges(q,i),use=tag(i);add(plate(l,lo,r,hi,face,thick),skin,use)
   if(grip==='bar')add(bars([[x,y,face+.024,.016,len,.012,.005],[x,y-len/2+.03,face+.009,.014,.02,.022,.002],[x,y+len/2-.03,face+.009,.014,.02,.022,.002]]),steel,use)
   else if(grip==='pull')add(bars([[x,y,face+.024,len,.016,.012,.005],...[-1,1].map(s=>[x+s*(len/2-.03),y,face+.009,.02,.014,.022,.002])]),steel,use)
   else{add(bars([[x,y,face+.001,.016,len,.005,.002]]),dark,use);add(bars([[x-side*.012,y,face+.004,.008,len+.01,.010,.003]]),steel,use)}
@@ -96,6 +101,6 @@ function fridgeMaker(q){return (add,skin)=>{
  // hinge caps, the vent at the bottom, a badge
  add(bars([-1,1].map(s=>[s*(W/2-.05),H+.002,face-.045,.06,.008,.05,.002])),dark);add(bars([[0,foot+.004,z0-.01,W-.05,.016,.012,.002]]),dark)
  if(q.show){let g=new T.PlaneGeometry(.066,.033);g.translate(-W/2+q.show[0]*W,y0+q.show[1]*span,face+.0008);add(g,coolFigures(true),of(-W/2+q.show[0]*W,y0+q.show[1]*span))}
- if(q.water){let x=-W/2+q.water[0]*W,y=y0+q.water[1]*span;add(plate(x-.095,y-.17,x+.095,y+.17,face+.003,.01,.014,.002),coolMat('tap',{color:'#23282a',roughness:.35}));add(plate(x-.075,y-.15,x+.075,y+.05,face+.0042,.004,.012,.001),coolMat('well',{color:'#0f1213',roughness:.7}));add(bars([[x,y+.035,face+.012,.05,.026,.022,.004],[x,y-.143,face+.012,.13,.008,.026,.002]]),steel);let g=new T.PlaneGeometry(.07,.035);g.translate(x,y+.11,face+.0036);add(g,coolFigures(true))}
+ if(q.water){let x=-W/2+q.water[0]*W,y=y0+q.water[1]*span,use=of(x,y);add(plate(x-.095,y-.17,x+.095,y+.17,face+.003,.01,.014,.002),coolMat('tap',{color:'#23282a',roughness:.35}),use);add(plate(x-.075,y-.15,x+.075,y+.05,face+.0042,.004,.012,.001),coolMat('well',{color:'#0f1213',roughness:.7}),use);add(bars([[x,y+.035,face+.012,.05,.026,.022,.004],[x,y-.143,face+.012,.13,.008,.026,.002]]),steel,use);let g=new T.PlaneGeometry(.07,.035);g.translate(x,y+.11,face+.0036);add(g,coolFigures(true),use)}
 }}
 for(let k in fridgeKinds)coolMakers[k]=fridgeMaker(fridgeKinds[k])

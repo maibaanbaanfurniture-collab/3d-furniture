@@ -9,7 +9,7 @@ const products=[
 ['Kagami','กระจกกลม',9,70,4,70,2490,'wall','#a37350'],['Kake','ราวแขวนผ้า',9,75,8,12,790,'wall','#885339'],['Akari','โคมไฟผนัง',9,16,18,32,1690,'wall','#c69867'],
 ['Tobira','ประตูบานเปิดเดี่ยว',10,90,10,205,8900,'door','#a8713f'],['Koshi','ประตูบานเกล็ด',10,90,10,205,9900,'door','#b98b63'],['Hikari','ประตูกระจกบานคู่',10,160,10,210,17900,'door','#8a5a38'],
 ['Shoji','ประตูบานเลื่อนโชจิ',10,240,12,205,19900,'door','#c69867'],['Kurado','ประตูแขวนรางเลื่อน',10,100,10,210,12900,'door','#976441'],['Genkan','ประตูบ้านบานแม่ลูก',10,150,12,215,24900,'door','#7a4a2c']
-].map(([name,kind,room,w,d,h,price,type,color],id)=>({name,kind,room,w,d,h,price,type,color,id,mat:0,finish:0,surface:0,qty:1,...(type==='wall'?{opt:0}:{})}))
+].map(([name,kind,room,w,d,h,price,type,color],id)=>({name,kind,room,w,d,h,price,type,color,id,mat:1,finish:0,surface:0,qty:1,...(type==='wall'?{opt:0}:{})}))
 const rooms=['ทั้งหมด','ห้องนอน','ห้องนั่งเล่น','ห้องครัว','ห้องน้ำ','ห้องทำงาน','สวน','DIY','หน้าต่าง','ของตกแต่ง','ประตู','เด็ก','สัตว์เลี้ยง','ใต้บันได'],roomOrder=[0,1,2,3,4,5,13,11,12,6,7,8,10,9],woods=['ไม้โอ๊ค','ไม้ยางพาราประสาน','ไม้สน','ไม้ผสม','ไม้ HMR','ไม้สน','ไม้สัก'],coats=['กึ่งเงากึ่งด้าน','ด้าน','เงา'],skins=['สีธรรมชาติ','พ่นสี','ลามิเนต','เมลามีน','ทาสี','ไม่ปิดผิว'],colors=['#c69867','#dbbd95','#e1c391','#a37350','#8a684e','#673b22','#eee6d9','#555e50','#32302e']
 const full=o=>tidyItem({...products[o.id],...o}),money=n=>Number.isFinite(n)?'฿'+Math.round(n).toLocaleString('th-TH'):'สอบถามราคา' // what a piece costs: cost(v) in price.js
 let renderer,T=window.THREE,grain
@@ -30,7 +30,7 @@ grain=new T.CanvasTexture(c);grain.anisotropy=Math.min(8,renderer.capabilities.g
 return grain}
 let meshes={},materials=new Map()
 // raise this whenever a file in /models changes, so nobody keeps an old copy
-const modelsV='?v=117'
+const modelsV='?v=120'
 // The files are .glb packed with gzip (tools/models/pack.py). Every file is fetched once, when something first needs it
 const assetLoads={},asset=name=>assetLoads[name]??=loadAsset(name).catch(e=>{delete assetLoads[name];throw e})
 async function loadAsset(name){
@@ -206,8 +206,8 @@ function partMat(col,tex,finish){
 }
 function furniture(v,all=false){
  if(isProp(v))return propUnit(v)
- if(isWindow(v))return evenGrain(dressUp(windowUnit(v),v,[1,1,1],all))
- if(products[v.id].type==='wall')return evenGrain(dressUp(decorUnit(v),v,[1,1,1],all))
+ if(isWindow(v))return evenGrain(dressUp(settleFaces(windowUnit(v),true),v,[1,1,1],all))
+ if(products[v.id].type==='wall')return evenGrain(dressUp(settleFaces(decorUnit(v)),v,[1,1,1],all))
  let base=products[v.id],bed=bedOf[v.id],S=sizeOf(v),group=new T.Group()
  function add(to,{g,col,tex,part}){
  let key=partKey(v.id,{col,tex,part}),m=partSkin(v,{col,tex},key),K=to.userData.stretch||S,mesh=new T.Mesh(m.panel?ppMesh(g,K):m.normalMap&&/wood|metal|cane/.test(tex)?trueUV(g,K):g,m);if(key)mesh.userData.look=key
@@ -227,7 +227,7 @@ function furniture(v,all=false){
  if(v.head===3&&!all&&v.id===7){let q=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200).multiply(new T.Matrix4().makeScale(v.w/180,tall,1)).multiply(new T.Matrix4().makeTranslation(0,0,1.05)));q.userData.example=true;for(let m of meshes.Yume)if(m.part?.startsWith('deco:'))add(q,m)}
  }
  }
- group.scale.set(...S);return evenGrain(dressUp(group,v,S,all))
+ group.scale.set(...S);return evenGrain(dressUp(settleFaces(group),v,S,all))
 }
 function lights(scene,inside){
  let env=shine(),key=new T.DirectionalLight(env?inside?0xffffff:0xfff9f0:0xffedd2,env?inside?1.62:1.6:inside?2.65:2)

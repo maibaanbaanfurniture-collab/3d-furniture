@@ -30,8 +30,10 @@ function doorUnit(v){
  let view=new T.Mesh(viewPlane,yard());view.scale.set(iw+.02,H-F+.01,1);view.position.set(0,(H-F)/2,-D/2+.046);view.userData.view=view.userData.scenery=true;view.userData.product=v.id;group.add(view)
  bar(group,'frame','wood',()=>[[-(W-F)/2,H/2,0,F,H,D,.004],[(W-F)/2,H/2,0,F,H,D,.004],[0,H-F/2,0,iw,F,D,.004]]);bar(group,'sill',deep,()=>[[0,.006,.012,iw,.012,D-.03,.002]])
  // the way it opens: out: away from this room, right: hinged on the other side. A leaf is mirrored as a whole, so its lock stays right
- let out=0,right=0,swings=[],swing=(p,to)=>{swings.push([p,p.position.x,p.position.z]);moves.push(o=>p.rotation.y=to*o*(out?-.86:1)*(right?-1:1))}
- let hand=(a,b)=>{out=a?1:0;right=b?1:0;for(let [p,x,z] of swings){p.position.set(right?-x:x,p.position.y,out?-z:z);p.scale.set(right?-1:1,1,out?-1:1)}view.position.z=out?-D/2-.004:-D/2+.046;for(let f of moves)f(at)}
+ // leaves that open by themselves: ats is how far each one stands open, in the order of leafHubs()
+ let ats=[],hubsOwn=[],moveBy=(p,f)=>{let i=hubsOwn.indexOf(p);if(i<0)i=hubsOwn.push(p)-1;f.leaf=i;moves.push(f)},pose=()=>{for(let f of moves)f(ats[f.leaf]??at)}
+ let out=0,right=0,swings=[],swing=(p,to)=>{swings.push([p,p.position.x,p.position.z]);moveBy(p,o=>p.rotation.y=to*o*(out?-.86:1)*(right?-1:1))}
+ let hand=(a,b)=>{out=a?1:0;right=b?1:0;for(let [p,x,z] of swings){p.position.set(right?-x:x,p.position.y,out?-z:z);p.scale.set(right?-1:1,1,out?-1:1)}view.position.z=out?-D/2-.004:-D/2+.046;pose()}
  let glass=(p,x,y,w,h,z=-t/2)=>{let q=mesh(p,viewPlane,pane(),false);q.scale.set(w,h,1);q.position.set(x,y,z);q.receiveShadow=false;q.userData.view=true;q.renderOrder=3;return q}
  // a lever on both faces of a leaf; x is the centre of the lock, s points back to the hinge
  let lever=(p,x,s,m=brass,y=Math.min(1,H*.48))=>{for(let f of [0,-t])bar(p,'lever'+[s,f===0,x.toFixed(3)],m,()=>{let k=f===0?1:-1,z=f;return [[x,y,z+k*.004,.038,.13,.008,.003],[x,y+.018,z+k*.022,.016,.016,.036,.004],[x-s*.052,y+.018,z+k*.042,.125,.017,.012,.004]]})}
@@ -55,11 +57,11 @@ function doorUnit(v){
   glass(p,-s*w/2,y0+(b+h-q)/2,w-2*q,h-q-b);if(s>0)lever(p,-(w-q/2),-1);else bar(p,'bolt',brass,()=>[[w-q/2,Math.min(1,H*.48),.004,.012,.16,.008,.003]]);swing(p,s*1.75)}
  if(kind==='Shoji'){
   let n=4,pw=iw/n+.012,th=Math.min(.024,D*.22),h=ih+.006,f=.034,kick=st.kick!=null?Math.max(f*1.4,h*st.kick):Math.min(.34,h*.17),mid=h*.52,z1=front-.006-th/2,z2=z1-th-.004
-  for(let i=0;i<n;i++){let inner=i===1||i===2,x=-iw/2+iw*(i+.5)/n,p=hub(x,0,inner?z1:z2)
+  for(let i=0;i<n;i++){let inner=i===1||i===2,x=-iw/2+iw*(i+.5)/n+(inner?(i===1?-.0063:.0063):0),p=hub(x,0,inner?z1:z2) // the two that slide meet in the middle
    bar(p,'panel','wood',()=>{let r=(a,b,d=th,c=.003)=>[0,y0+(a+b)/2,0,pw-2*f,b-a,d,c],out=[[-(pw-f)/2,y0+h/2,0,f,h,th,.003],[(pw-f)/2,y0+h/2,0,f,h,th,.003],r(0,f*1.3),r(h-f,h),r(kick,kick+f*.9),[0,y0+(f+kick)/2,0,pw-2*f,kick-f,th*.4,0]]
     let a0=kick+f*.9,a1=h-f,rows=st.grid?st.grid[1]:Math.max(3,Math.round((a1-a0)/.26)),cols=st.grid?st.grid[0]:2;for(let k=1;k<rows;k++)out.push([0,y0+a0+(a1-a0)*k/rows,th*.22,pw-2*f,.011,th*.45,.002]);for(let k=1;k<=cols;k++)out.push([-(pw-2*f)/2+(pw-2*f)*k/(cols+1),y0+(a0+a1)/2,th*.22,.011,a1-a0,th*.45,.002]);return out})
    let q=mesh(p,viewPlane,paper(),false);q.scale.set(pw-2*f,h-kick-f*1.5,1);q.position.set(0,y0+(kick+h)/2,-th*.1)
-   if(inner){let s=i===1?1:-1;bar(p,'pull'+s,deep,()=>[[s*(pw/2-f/2),Math.min(.95,H*.46),th/2,.018,.10,.004,.002]]);moves.push(o=>p.position.x=x-s*o*(iw/4-.004))}}
+   if(inner){let s=i===1?1:-1;bar(p,'pull'+s,deep,()=>[[s*(pw/2-f/2),Math.min(.95,H*.46),th/2,.018,.10,.004,.002]]);moveBy(p,o=>p.position.x=x-s*o*(iw/4-.004))}}
  }
  if(kind==='Kurado'){
   // hangs from a steel rail and rolls along the wall towards the side with more room
@@ -70,7 +72,7 @@ function doorUnit(v){
   for(let s of [-1,1]){bar(p,'strap'+s,black,()=>[[s*(w/2-q/2),H-.03,.003,.036,.24,.006,.002]]);let r=mesh(p,cached('door-wheel',()=>{let g=new T.CylinderGeometry(.038,.038,.018,28);g.rotateX(Math.PI/2);return g}),black);r.position.set(s*(w/2-q/2),H+.105,-.006)}
   bar(p,'grip',black,()=>[[-(w/2-q/2),Math.min(1.02,H*.48),.03,.018,.32,.014,.005],[-(w/2-q/2),Math.min(1.02,H*.48)+.13,.013,.016,.016,.026,.003],[-(w/2-q/2),Math.min(1.02,H*.48)-.13,.013,.016,.016,.026,.003]])
   bar(rail,'rail',black,()=>[[W/2,H+.058,front+t+.008,W*2+.1,.034,.008,.002],...[-.42,.1,.62,1.14,1.42].map(k=>[W*k,H+.058,front/2+(t+.008)/2-D*.12,.022,.022,front+t+D*.2,.003])])
-  moves.push(o=>{p.position.x=dir*o*(W+.01);rail.scale.x=dir});group.userData.side=d=>{dir=d;p.scale.x=d;for(let f of moves)f(at)};let z0=p.position.z;hand=a=>{out=a?1:0;p.position.z=out?-z0:z0;p.scale.z=rail.scale.z=out?-1:1};group.userData.rolls=true
+  moveBy(p,o=>{p.position.x=dir*o*(W+.01);rail.scale.x=dir});group.userData.side=d=>{dir=d;p.scale.x=d;pose()};let z0=p.position.z;hand=a=>{out=a?1:0;p.position.z=out?-z0:z0;p.scale.z=rail.scale.z=out?-1:1};group.userData.rolls=true
  }
  if(kind==='Koshi'){
   let p=hub(-iw/2+.003,0,front-.004),w=iw-.006,h=ih,q=Math.min(.092,w*.13),b=Math.min(.17,h*.09),lock=h*(st.split||.45),one=st.split===0,in_=w-2*q
@@ -88,7 +90,7 @@ function doorUnit(v){
   glass(a,(g0+g1)/2,y0+ih*.54,g1-g0,ih*.76)
   for(let f of [1,-1])bar(a,'grip'+f,black,()=>{let z=f>0?0:-t,x=wa-.062;return [[x,H*.5,z+f*.045,.022,Math.min(1.1,H*.52),.022,.006],[x,H*.5+Math.min(.4,H*.19),z+f*.02,.016,.016,.044,.003],[x,H*.5-Math.min(.4,H*.19),z+f*.02,.016,.016,.044,.003]]})
   let b=hub(iw/2-.003,0,front-.004),wb=iw-part-.005;bar(b,'side','wood',()=>boards(-wb,0,ih,.003));bar(b,'sideback',deep,()=>[[-wb/2,y0+ih/2,-t/2,wb,ih-.01,t*.6,0]]);swing(a,-1.75);swing(b,1.75)}
- group.userData.setOpen=o=>{at=o;for(let f of moves)f(o)}
+ group.userData.setOpen=o=>{at=o;ats=hubsOwn.map(()=>o);pose()};group.userData.setLeaves=l=>{ats=[...l];at=l.reduce((a,b)=>a+b,0)/l.length;pose()};group.userData.leafHubs=()=>hubsOwn;group.userData.leafAt=()=>[...ats]
  if(kind!=='Shoji')group.userData.hand=hand;group.userData.swings=swings.length
  // the whole doorway counts as opening: the leaves themselves throw the right shadow on the floor
  group.userData.opening=()=>({hw:iw/2,hh:(H-F)/2,cy:(H-F)/2});if(kind==='Hikari')group.userData.clear=.72

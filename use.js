@@ -33,9 +33,10 @@ function cutLeaf(g,inside){ // [the triangles inside, the rest]
  for(let i=0;i<idx.length;i+=3){let c=k=>(p.getComponent(idx[i],k)+p.getComponent(idx[i+1],k)+p.getComponent(idx[i+2],k))/3;(inside(c(0),c(1),c(2))?a:b).push(idx[i],idx[i+1],idx[i+2])}
  let r=[a,b].map(l=>{let q=g.clone();q.setIndex(l);return q});leafCuts.set(g,r);return r
 }
-function leafOf(it){
- let g=it.root.children[0];if(!g)return null;if(g.userData.leaf)return g.userData.leaf
- let key=products[it.rec.v.id].prop,list=[],shut=[],inner=null,box=g,pivot,axis='y',far,grip
+// which: another door of a fridge than the large one
+function leafOf(it,which){
+ let g=it.root.children[0],key=products[it.rec.v.id].prop;if(!g)return null;if(which!=null&&(!fridgeKinds[key]?.doors||which===bigDoor(fridgeKinds[key])))which=null;let slot='leaf'+(which??'');if(g.userData[slot])return g.userData[slot]
+ let list=[],shut=[],inner=null,box=g,pivot,axis='y',far,grip
  let take=(m,f)=>{let [a,b]=cutLeaf(m.geometry,f);if(!a.index.count)return;if(!b.index.count)return list.push(m);let q=m.clone();q.geometry=a;m.geometry=b;m.parent.add(q);list.push(q)}
  if(key==='frontwasher'){
   for(let m of [...g.children]){let c=m.userData.col;if(['#46565d','#8c9295','#2c3033'].includes(c))list.push(m);else if(c==='#c4c8ca')take(m,(x,y)=>y<.65)}
@@ -44,20 +45,20 @@ function leafOf(it){
   for(let m of [...g.children]){let c=m.userData.col;if(c==='#29343a')list.push(m);else if(c==='#c4c8ca')take(m,(x,y,z)=>z>-.09&&Math.abs(x)<.25)}
   pivot=[0,.893,-.088];axis='x';far=-1.25;grip=[0,.905,.20]
  }else{
-  let q=fridgeKinds[key],s=fridgeLeaf(q);if(!s)return null;box=g.children.find(c=>c.isGroup)||g
-  for(let m of box.children){if(m.userData.use==='leaf')list.push(m);if(m.userData.use==='shut')shut.push(m)}
+  let q=fridgeKinds[key];if(!q)return null;let s=which==null?fridgeLeaf(q):fridgeDoor(q,which);box=g.children.find(c=>c.isGroup)||g
+  for(let m of box.children){if(m.userData.use===slot)list.push(m);if(m.userData.use==='shut')shut.push(m)}
   inner=new T.Group();if(!q.glass)fridgeInside(q,s,(geo,m,leaf)=>{let n=new T.Mesh(geo,m==='skin'?shut[0].material:m);n.castShadow=n.receiveShadow=!leaf;if(leaf){n.visible=false;n.userData.back=true;list.push(n);box.add(n)}else inner.add(n)});box.add(inner)
   pivot=s.pivot;axis=s.axis;far=s.far;grip=s.grip
  }
  for(let m of list){m.userData.resident=true;m.userData.p0=m.position.clone()}
- let v=new T.Vector3(),ax=new T.Vector3(axis==='x'?1:0,axis==='y'?1:0,0),o=new T.Vector3(...pivot),now=0
+ let v=new T.Vector3(),ax=new T.Vector3(axis==='x'?1:0,axis==='y'?1:0,0),o=new T.Vector3(...pivot),now=0,ajar=box.userData.ajar??=new Set() // the doors that are open: the solid case is only there while all are shut
  let leaf={pivot,parts:list,far:k=>{let n=now;leaf.move(k);let p=leaf.at();leaf.move(n);return p},side:Math.sign(grip[0]-pivot[0])||1,grip,k:()=>now,
-  move(k){if(k===now)return;now=k;for(let m of list){m.quaternion.setFromAxisAngle(ax,far*k);m.position.copy(m.userData.p0).sub(o).applyAxisAngle(ax,far*k).add(o);if(m.userData.back)m.visible=k>0}for(let m of shut)m.visible=k===0;if(inner)inner.visible=k>0},
+  move(k){if(k===now)return;now=k;for(let m of list){if(axis==='z')m.position.copy(m.userData.p0).setZ(m.userData.p0.z+far*k);else{m.quaternion.setFromAxisAngle(ax,far*k);m.position.copy(m.userData.p0).sub(o).applyAxisAngle(ax,far*k).add(o)}if(m.userData.back)m.visible=k>0}if(k>0)ajar.add(slot);else ajar.delete(slot);for(let m of shut)m.visible=!ajar.size;if(inner)inner.visible=k>0},
   at:()=>{box.updateWorldMatrix(true,false);return v.set(...grip).sub(o).applyAxisAngle(ax,far*now).add(o).applyMatrix4(box.matrixWorld).clone()},
   on:(x,y,z)=>{box.updateWorldMatrix(true,false);return new T.Vector3(x,y,z).sub(o).applyAxisAngle(ax,far*now).add(o).applyMatrix4(box.matrixWorld)},
   way:(x,y,z)=>{box.updateWorldMatrix(true,false);return new T.Vector3(x,y,z).applyAxisAngle(ax,far*now).transformDirection(box.matrixWorld)},
   spot:(x,y,z)=>{box.updateWorldMatrix(true,false);return new T.Vector3(x,y,z).applyMatrix4(box.matrixWorld)}}
- if(inner)inner.visible=false;return g.userData.leaf=leaf
+ if(inner)inner.visible=false;return g.userData[slot]=leaf
 }
 // ---- things to hold. up is +y, the holder looks along +z and has +x on the left
 const heldKept={}

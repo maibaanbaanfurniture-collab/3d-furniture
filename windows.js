@@ -222,33 +222,35 @@ function windowUnit(v){
   }
   put(p,.014,.11,.022,s*(w-.03),-.03,t/2+.014,dark)
  }
- let swing=(p,to)=>moves.push(o=>p.rotation.y=to*o)
+ // leaves that open by themselves: ats is how far each one stands open, in the order of leafHubs()
+ let at=1,ats=[],hubsOwn=[],moveBy=(p,f)=>{let i=hubsOwn.indexOf(p);if(i<0)i=hubsOwn.push(p)-1;f.leaf=i;moves.push(f)},pose=()=>{for(let f of moves)f(ats[f.leaf]??at)}
+ let swing=(p,to)=>moveBy(p,o=>p.rotation.y=to*o)
  if((kind==='Mado'||kind==='Kura')&&st.one){let p=hub(-iw/2,mid,front-t*.4);leaf(p,iw-.005,ih-.006,1,kind==='Kura'?'plank':'panel');swing(p,-2.2)}
  else if(kind==='Mado'||kind==='Kura')for(let s of [-1,1]){let p=hub(s*iw/2,mid,front-t*.4);leaf(p,iw/2-.003,ih-.006,-s,kind==='Kura'?'plank':'panel');swing(p,s*2.55)}
  if(kind==='Naya'){
   put(group,W*2,.035,.02,0,H+.055,front+.022,dark)
-  for(let s of [-1,1]){let p=hub(0,H/2,front+t/2+.012);leaf(p,W/2+.005,H+.03,s,'plank');for(let q of [.2,.8])put(p,.03,.13,.012,s*(W/2)*q,H/2+.03,t/2+.012,dark);moves.push(o=>p.position.x=s*o*W/2)}
+  for(let s of [-1,1]){let p=hub(0,H/2,front+t/2+.012);leaf(p,W/2-.0005,H+.03,s,'plank');for(let q of [.2,.8])put(p,.03,.13,.012,s*(W/2)*q,H/2+.03,t/2+.012,dark);moveBy(p,o=>p.position.x=s*o*W/2)}
  }
  if(kind==='Engawa'){
   // two pairs of folding leaves; the inner leaf rides on the edge of the outer one
   let w=iw/4-.002
-  for(let s of [-1,1]){let a=hub(s*iw/2,mid,front-t*.4),b=new T.Group();leaf(a,w,ih-.006,-s);b.position.set(-s*w,0,0);a.add(b);leaf(b,w,ih-.006,-s);moves.push(o=>{a.rotation.y=s*2.25*o;b.rotation.y=-s*2.86*o})}
+  for(let s of [-1,1]){let a=hub(s*iw/2,mid,front-t*.4),b=new T.Group();leaf(a,w,ih-.006,-s);b.position.set(-s*w,0,0);a.add(b);leaf(b,w,ih-.006,-s);moveBy(a,o=>{a.rotation.y=s*2.25*o;b.rotation.y=-s*2.86*o})}
  }
  if(kind==='Kage'){
   let r=Math.min(.055,iw*.1);let nb=st.bays||(iw>1?2:1),bays=Array.from({length:nb},(_,i)=>{let e=(iw-r)/nb;return [-iw/2+r+e*i,-iw/2+e*(i+1)]});for(let i=0;i<=nb;i++)put(group,r,ih,t,-iw/2+r/2+(iw-r)*i/nb,H/2,front-t)
   let n=Math.max(4,Math.round(ih/(st.blade||.085))),step=ih/n
-  for(let [a,b] of bays)for(let i=0;i<n;i++){let p=hub((a+b)/2,F+step*(i+.5),front-t);put(p,b-a-.004,step*1.12,.011,0,0,0);moves.push(o=>p.rotation.x=.12+(Math.PI/2+.42)*o)}
+  for(let [a,b] of bays)for(let i=0;i<n;i++){let p=hub((a+b)/2,F+step*(i+.5),front-t);put(p,b-a-.004,step*1.12,.011,0,0,0);moveBy(group,o=>p.rotation.x=.12+(Math.PI/2+.42)*o)}
   put(group,.012,ih*.7,.012,iw/2-r-.03,H*.45,front+.012,dark)
  }
  if(kind==='Sudare'){
   put(group,iw,.07,.06,0,H-F-.035,front-.02,edge)
   for(let s of iw>1?[0]:[])put(group,.035,ih,.03,s,H/2,-D/2+.03,dark)
   let sl=st.slat||.045,n=Math.max(8,Math.round(ih/sl)),top=H-F-.08,span=ih-.09,cords=[]
-  for(let i=0;i<n;i++){let p=hub(0,top,front-.02),bar=put(p,iw-.02,sl*.96,.007,0,0,0,i===n-1?edge:undefined);moves.push(o=>{let drop=Math.max(.04+i*.0085,(i+1)/n*span*(1-o));p.position.y=top-drop;p.rotation.x=.22+o*.9*(drop>.05+i*.0085?1:0)})}
+  for(let i=0;i<n;i++){let p=hub(0,top,front-.02),bar=put(p,iw-.02,sl*.96,.007,0,0,0,i===n-1?edge:undefined);moveBy(group,o=>{let drop=Math.max(.04+i*.0085,(i+1)/n*span*(1-o));p.position.y=top-drop;p.rotation.x=.22+o*.9*(drop>.05+i*.0085?1:0)})}
   for(let x of [-.38,.38]){let c=put(group,.022,1,.003,x*iw,0,front-.012,edge);cords.push(c)}
-  moves.push(o=>{for(let c of cords){let l=Math.max(.05,span*(1-o)+.02);c.scale.y=l;c.position.y=top-l/2}})
+  moveBy(group,o=>{for(let c of cords){let l=Math.max(.05,span*(1-o)+.02);c.scale.y=l;c.position.y=top-l/2}})
  }
- group.userData.setOpen=o=>{for(let f of moves)f(o)}
+ group.userData.setOpen=o=>{at=o;ats=hubsOwn.map(()=>o);pose()};group.userData.setLeaves=l=>{ats=[...l];at=l.reduce((a,b)=>a+b,0)/l.length;pose()};group.userData.leafHubs=()=>hubsOwn;group.userData.leafAt=()=>[...ats]
  // clear opening for the light at a given amount; blinds clear from the bottom up
  group.userData.opening=o=>{let lift=1,wide=kind==='Naya'?o:1;if(kind==='Sudare'){let n=Math.max(8,Math.round(ih/(st.slat||.045)));lift=Math.max(.02,(ih-.11-Math.max(.04+(n-1)*.0085,(ih-.09)*(1-o)))/ih)} // below the lowest slat only: gaps above the blind let no sun in
   return {hw:iw/2*wide,hh:ih/2*lift,cy:F+ih/2*lift}}

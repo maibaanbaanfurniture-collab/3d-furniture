@@ -222,7 +222,7 @@ function dressUp(group,v,S,all){
    // two doors hinged on the same board only open square, so they do not run into each other
    let twin=[...leaves.values()].some(q=>q!==l&&q.type==='door'&&Math.abs((right?q.box.min.x:q.box.max.x)-hx)<.03&&q.box.min.y<b.max.y&&q.box.max.y>b.min.y&&((q.pulls.reduce((b,m)=>b.union(boxOf(m.geometry)),new T.Box3()).getCenter(new T.Vector3()).x<(q.box.min.x+q.box.max.x)/2)!==right)),turn=(right?1:-1)*(twin?1.5:1.92)
    let P=new T.Matrix4().makeTranslation(hx,0,b.min.z),N=new T.Matrix4().makeTranslation(-hx,0,-b.min.z),R=new T.Matrix4()
-   mv.reach=(b.max.x-b.min.x)*S[0];mv.move=k=>{M.copy(P).multiply(inv).multiply(R.makeRotationY(turn*k)).multiply(scale).multiply(N)}
+   mv.turn=turn;mv.reach=(b.max.x-b.min.x)*S[0];mv.move=k=>{M.copy(P).multiply(inv).multiply(R.makeRotationY(turn*k)).multiply(scale).multiply(N)}
   }else{let far=(b.max.z-b.min.z)*.80;mv.reach=far*S[2];mv.move=k=>M.makeTranslation(0,0,far*k)}
   mv.set=k=>{mv.k=k;mv.move(k);meshes.forEach(place);for(let r of riders)r()};mv.M=M;movers.push(mv)
  }

@@ -635,7 +635,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
    let sx=item.rec.v.w/g.userData.base.w,sy=item.rec.v.h/g.userData.base.h,sz=item.rec.v.d/g.userData.base.d
    return {x:(hingeX-1.75)*sx,z:(hingeZ+2.3)*sz,grip:grip*sx,y:handleY*sy,door}
   }
-  let {g:f}=dims(item),n=which??mainDoor(item.rec.v),kept=(item.hinges??={})[n];if(kept)return kept;let leaf=f?.children.filter(m=>m.userData.part==='door:'+n)||[],pull=f?.children.filter(m=>m.visible&&m.userData.part==='pull:'+n)||[];if(!leaf.length||!pull.length)return null
+  let {g:f}=dims(item),n=which??mainDoor(item.rec.v),kept=(item.hinges??={})[n];shutPart(item,'door:'+n);if(kept)return kept;let leaf=f?.children.filter(m=>m.userData.part==='door:'+n)||[],pull=f?.children.filter(m=>m.visible&&m.userData.part==='pull:'+n)||[];if(!leaf.length||!pull.length)return null
   item.root.updateMatrixWorld(true)
   let inv=item.root.matrixWorld.clone().invert(),box=l=>l.reduce((b,m)=>{m.geometry.computeBoundingBox();return b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld).applyMatrix4(inv))},new T.Box3())
   // measure in the piece's own frame: undo its turn first so boxes stay tight
@@ -1080,6 +1080,7 @@ function addResident(scene,refresh,layout,mini=true){
   },
   // doors between the rooms open for whoever comes near, and close again
   doors(){let s=scene.userData.suite,eye=scene.userData.eye?.();for(let r of s?.list||[]){let near=d=>crew.list.some(o=>{if(!o.shown)return false;let p=o.spot(),[u,n]=s.through(r,p.x,p.z);return Math.hypot(u,n+r.thick/2)<d}),you=()=>{if(!eye)return false;let [u,n]=s.through(r,eye.x,eye.z);return Math.hypot(u,n+r.thick/2)<2.1}
+   if(r.kept&&near(.8)&&!r.doorA.aim&&Math.max(...r.doorA.root.children[0].userData.leafAt())<.3)r.kept=null // shut in front of somebody who is on the way through
    if(!r.kept&&near(1.15))r.kept=[r.up.scene.userData.swingDoor?.(r.doorA,1),r.scene.userData.swingDoor?.(r.doorB,1)];else if(r.kept&&!near(1.7)&&!you()){r.kept.forEach(f=>f?.());r.kept=null}}},
   // a free place in the room on show
   spare(near=0){let api=crew.list[0].api,s=scene.userData.suite,best=null;for(let i=0;i<34;i++)for(let j=0;j<34;j++){let X=(i/33-.5)*(api.inside.w-.7),Z=(j/33-.5)*(api.inside.d-.7);if(!api.inside(X,Z,.24)||api.solid(X,Z,.24)||s?.blocked(X,Z,.24)||crew.list.some(o=>o.shown&&Math.hypot(o.spot().x-X,o.spot().z-Z)<.8))continue;let c=Math.abs(Math.hypot(X,Z)-near)+Math.random()*.4;if(!best||c<best[0])best=[c,X,Z]}return best&&{x:best[1],z:best[2],yaw:.6}},

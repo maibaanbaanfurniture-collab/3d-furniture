@@ -90,7 +90,7 @@ function lookWords(l=paintNow(),k=paintPart){
  if(x)return [skins[l.surface],l.surface===2?x.pl.split(' (')[0]:x.code,x.name]
  if(p&&(isPaint(l)||fabric))return [fabric?'สีผ้า':isStain(l)?'สีย้อมไม้':skins[l.surface],'รหัส '+p.code,p.name]
  if(l.surface===5)return [woods[4],'เนื้อแผ่นสีเขียว','ไม่ปิดผิว']
- if(l.surface===0&&!fabric){let w=realWood(l);return ['สีธรรมชาติ',w!=null?'เนื้อไม้จริง':'โทนในแคตตาล็อก',woods[w??o.mat]]}
+ if(l.surface===0&&!fabric){let w=realWood(l);return [w!=null?'สีธรรมชาติ':'ย้อมสี',w!=null?'เนื้อไม้จริง':'สีเดิมของแบบ',woods[w??o.mat]]}
  if(!fabric&&l.surface>1&&l.surface<4)return [skins[l.surface],'แตะลายที่ชอบด้านล่าง','ยังไม่ได้เลือกลาย']
  return [fabric?'ผ้า':metalPart(k)?'โลหะ':'วัสดุเดิม','','สีเดิมของแบบ']
 }

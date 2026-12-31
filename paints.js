@@ -70,7 +70,7 @@ const lookText=(v,look,key='all')=>{
  if(!look)return 'สีเดิมของแบบ'
  if(isPaint(look)){let p=paintOf(look.color);return skins[look.surface]+' '+(p?p.name+' '+p.code+(p.kind==='stain'?' (โชว์ลายไม้ ':' ('):'(')+(p?.kind==='stain'?stainFilm:films[look.finish])+')'}
  if(look.surface===5)return 'ไม่ปิดผิว สีเขียวของแผ่น HMR'
- return (ppFor(look)?skins[look.surface]+' '+ppSpec(look):look.surface>1?skins[look.surface]+' (ยังไม่เลือกลาย)':'สีไม้ธรรมชาติ')+' เคลือบ'+coats[look.finish||0]
+ return (ppFor(look)?skins[look.surface]+' '+ppSpec(look):look.surface>1?skins[look.surface]+' (ยังไม่เลือกลาย)':realWood(look)===undefined?'ย้อมสีตามแบบ':'สีไม้ธรรมชาติ')+' เคลือบ'+coats[look.finish||0]
 }
 // one line about colours for the cart, the quote and the drawing
 function lookLines(v){

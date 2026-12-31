@@ -301,7 +301,7 @@ return best
 // what hangs on a wall comes and goes with it
 function show1({root,rec}){let w=wallOf(rec),on=way.az===null||wallFaces(w.k,way.az,way.el);if(root.visible!==on){root.visible=on;scene.backdrop=null}}
 scene.userData.hung=(az,el)=>{if(way.az===az&&way.el===el)return;way.az=az;way.el=el;for(let t of items.values())if(onWall(t.rec.v))show1(t)}
-function position({root,rec}){if(custom&&isWindow(rec.v)&&root.children[0]){root.children[0].position.z=-sinkOf(rec.v);root.children[0].userData.hand?.(rec.out,rec.right)}if(onWall(rec.v)){hang(rec);root.children[0]?.userData.side?.((rec.u>wallOf(rec).mid?-1:1)*(rec.wall==='B'||rec.wall==='R'?1:-1));show1({root,rec});if(isSlat(rec.v))for(let t of items.values())if(onWall(t.rec.v)&&!isSlat(t.rec.v))position(t);root.position.set(rec.x,rec.y,rec.z);root.rotation.y=rec.deg*Math.PI/180;root.updateMatrixWorld(true);sunShape();follow(root.userData.uid);return}
+function position({root,rec}){if(custom&&isWindow(rec.v)&&root.children[0]){root.children[0].position.z=-sinkOf(rec.v);root.children[0].userData.hand?.(rec.out,rec.right);if(rec.leaf)root.children[0].userData.setLeaves(leafNow({root,rec}))}if(onWall(rec.v)){hang(rec);root.children[0]?.userData.side?.((rec.u>wallOf(rec).mid?-1:1)*(rec.wall==='B'||rec.wall==='R'?1:-1));show1({root,rec});if(isSlat(rec.v))for(let t of items.values())if(onWall(t.rec.v)&&!isSlat(t.rec.v))position(t);root.position.set(rec.x,rec.y,rec.z);root.rotation.y=rec.deg*Math.PI/180;root.updateMatrixWorld(true);sunShape();follow(root.userData.uid);return}
 if(products[rec.v.id].ceil){rec.y=roomH-rec.v.h/100-.002;delete rec.on}
 root.position.set(rec.x,isLoose(rec.v)||rec.on?Math.max(.002,rec.y||0):.001,rec.z);root.rotation.y=rec.deg*Math.PI/180;root.updateMatrixWorld(true);follow(root.userData.uid)}
 // ---- props rest on whatever is under them and travel with it
@@ -317,11 +317,11 @@ let glass=new Set((scene.userData.walls||[]).filter(q=>q.ghost).flatMap(q=>[q.fa
 return scene.children.filter(m=>m.visible&&!m.isLight&&!skip.has(m)&&!glass.has(m)&&!m.userData.person&&!m.userData.beam)
 }
 // ---- nothing may stand inside anything else (solid.js): pieces slide to the nearest free place, small things rest on what is below
-function solidOf(it){let sig=JSON.stringify([it.rec.v,it.rec.s,it.rec.open,it.rec.wall]),g=it.root.children[0];if(it.solid?.sig!==sig||it.solid.g!==g)it.solid={sig,g,k:columnsOf(it.root)};return it.solid.k}
+function solidOf(it){let sig=JSON.stringify([it.rec.v,it.rec.s,it.rec.open,it.rec.leaf,it.rec.wall]),g=it.root.children[0];if(it.solid?.sig!==sig||it.solid.g!==g)it.solid={sig,g,k:columnsOf(it.root)};return it.solid.k}
 // a door or a window needs the room that its leaves sweep through, however far they stand open just now
 function sweepOf(it){
 if(!isWindow(it.rec.v))return solidOf(it);let g=it.root.children[0],sig=JSON.stringify([it.rec.v,it.rec.out,it.rec.right,it.rec.wall,it.rec.u>wallOf(it.rec).mid]);if(!g?.userData.setOpen)return solidOf(it)
-if(it.sweep?.sig!==sig||it.sweep.g!==g){let now=it.rec.open??restOpen(it.rec.v),all=new T.Group();for(let o of [0,.17,.34,.5,.67,.84,1]){g.userData.setOpen(o);all.add(g.clone(true))}g.userData.setOpen(now);it.sweep={sig,g,k:columnsOf(all)}}
+if(it.sweep?.sig!==sig||it.sweep.g!==g){let now=leafNow(it),all=new T.Group();for(let o of [0,.17,.34,.5,.67,.84,1]){g.userData.setOpen(o);all.add(g.clone(true))}g.userData.setLeaves(now);it.sweep={sig,g,k:columnsOf(all)}}
 return it.sweep.k
 }
 const poseOf=it=>({x:it.root.position.x,y:it.root.position.y,z:it.root.position.z,deg:it.rec.deg})
@@ -586,24 +586,23 @@ add('R',t,H,D,W/2+t/2,H/2,0,paint);add('R',.02,.1,D,W/2-.01,.05,0,foot);add('R',
 scene.userData.ghosts=(az,el)=>{for(let [n,m] of twins)n.material=m.material;for(let k in sides){let on=wallFaces(k,az,el);for(let m of sides[k])if(m.visible!==on){m.visible=on;scene.backdrop=null}}scene.userData.hung(az,el)}
 }
 let ro,side,active,drag,prior,ghost,apiState={moving:false}
-function openWindow(it,to){
-let from=it.rec.open??restOpen(it.rec.v),t0=performance.now(),run=it.run=(it.run||0)+1;it.rec.open=to
+// to: how far each leaf is to stand open. It is kept with the room, and the other side of a joined door is told
+function turnLeaves(it,to){
+let from=it.root.children[0].userData.leafAt(),t0=performance.now(),run=it.run=(it.run||0)+1;keepAjar(it.rec,to);it.aim=to
 data[it.uid]=it.rec;persist(key,data);tellTwin(it.rec,true)
 let step=t=>{if(it.run!==run||!it.root.parent)return
-let k=Math.min(1,(t-t0)/1100),q=from+(to-from)*k*k*(3-2*k);it.rec.open=q;it.root.children[0].userData.setOpen(q);it.beam?.userData.shape();scene.backdrop=null
-if(k<1)requestAnimationFrame(step);else it.rec.open=to
+let k=Math.max(0,Math.min(1,(t-t0)/1100)),q=k<1?from.map((n,i)=>n+(to[i]-n)*k*k*(3-2*k)):to;keepAjar(it.rec,q);it.root.children[0].userData.setLeaves(q);it.beam?.userData.shape();scene.backdrop=null
+if(k<1)requestAnimationFrame(step);else it.aim=null
 refresh()}
 requestAnimationFrame(step)
 }
+const openWindow=(it,to)=>turnLeaves(it,it.root.children[0].userData.leafAt().map(()=>to))
 // somebody comes through: the door stands wide open for a while, and goes back to how the customer left it. Nothing is saved
-scene.userData.swingDoor=(it,to)=>{let now=it.rec.open??restOpen(it.rec.v),home=now,go=goal=>{let from=now,t0=performance.now(),run=it.run=(it.run||0)+1,step=t=>{if(it.run!==run||!it.root.parent)return;let k=Math.min(1,Math.max(0,(t-t0)/900));now=from+(goal-from)*k*k*(3-2*k);it.root.children[0].userData.setOpen(now);scene.backdrop=null;refresh();if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
-if(home<.75)go(to);return ()=>{if(home<.75&&(it.rec.open??restOpen(it.rec.v))===home)go(home)}}
+scene.userData.swingDoor=(it,to)=>{let home=leafNow(it),shut=Math.min(...home)<.75,unit=()=>it.root.children[0].userData,go=goal=>{let from=unit().leafAt(),t0=performance.now(),run=it.run=(it.run||0)+1;it.aim=goal;let step=t=>{if(it.run!==run||!it.root.parent)return;let k=Math.min(1,Math.max(0,(t-t0)/900));unit().setLeaves(from.map((n,i)=>n+(goal[i]-n)*k*k*(3-2*k)));scene.backdrop=null;refresh();if(k<1)requestAnimationFrame(step);else it.aim=null};requestAnimationFrame(step)}
+if(shut)go(home.map(()=>to));return ()=>{if(shut&&leafNow(it).join()===home.join())go(home)}}
 scene.userData.stands=(x,z)=>[...items.values()].some(t=>{let r=t.rec,v=r.v;if(onWall(v)||r.on||(r.y||0)>.1||v.h<=4||products[v.id].drape)return false;let a=-r.deg*Math.PI/180,c=Math.cos(a),n=Math.sin(a),dx=x-r.x,dz=z-r.z;return Math.abs(dx*c+dz*n)<v.w/200+.16&&Math.abs(-dx*n+dz*c)<v.d/200+.16})
-// tapping a window during the walk-through opens or closes it
-scene.userData.tapWindow=(r,limit=1e9)=>{
-let hit=r.intersectObjects([...items.values()].filter(t=>isWindow(t.rec.v)).map(t=>t.root),true)[0];if(!hit||hit.distance>limit)return false
-let m=hit.object;while(!m.userData.uid)m=m.parent;let it=items.get(m.userData.uid);openWindow(it,(it.rec.open??restOpen(it.rec.v))>.05?0:1);return true
-}
+// clicked during the walk-through: that leaf opens or closes, the others stay as they are
+scene.userData.turnLeaf=(it,i)=>{let l=it.aim||it.root.children[0].userData.leafAt();turnLeaves(it,l.map((k,n)=>n===i?k>.05?0:1:k))}
 function clean(){scene.userData.sun=null;beams.forEach(b=>b.geometry.dispose());ro?.disconnect();side?.remove();ghost?.remove();owned.forEach(g=>g.dispose());if(studio===apiState)studio=null}
 if(!mini)return clean
 studio=apiState
@@ -800,7 +799,7 @@ dial()
 function turn(v,keep=true){let was={...r};r.deg=((Math.round(v)%360)+360)%360;if(item.wish?.key!==r.x+'_'+r.z)item.wish={x:r.x,z:r.z};r.x=item.wish.x;r.z=item.wish.z;bound(r,r.x,r.z);if(!fit(item,r.x,r.z,1.2)){Object.assign(r,was);if(keep)notify('หมุนไม่ได้ ชนกับของข้างๆ ลองย้ายออกก่อน')}item.wish.key=r.x+'_'+r.z;position(item);if(keep)save();else repaint();dial()}
 if(number)number.onchange=()=>turn(+number.value||0)
 if(range&&!glass){let snapTo=n=>{let q=Math.round(n/45)*45;return Math.abs(q-n)<=7?q%360:n};range.oninput=()=>turn(snapTo(+range.value),false);range.onchange=()=>turn(snapTo(+range.value))}
-if(glass){range.oninput=()=>{let k=range.value/100;value.textContent=range.value+'%';range.style.setProperty('--v',k);item.run=(item.run||0)+1;r.open=k;item.root.children[0].userData.setOpen(k);item.beam?.userData.shape();repaint()};range.onchange=()=>{save();tellTwin(r,true)}}
+if(glass){range.oninput=()=>{let k=range.value/100;value.textContent=range.value+'%';range.style.setProperty('--v',k);item.run=(item.run||0)+1;item.aim=null;r.open=k;delete r.leaf;item.root.children[0].userData.setOpen(k);item.beam?.userData.shape();repaint()};range.onchange=()=>{save();tellTwin(r,true)}}
 wheel.querySelector('.shutCard').onclick=()=>close()
 let run={wide:()=>{openWindow(item,1);close()},half:()=>{openWindow(item,.5);close()},shut:()=>{openWindow(item,0);close()},
 right:()=>turn((Math.floor((r.deg+.5)/90)+1)*90),

@@ -44,11 +44,11 @@ function login(next=account){
    let profile
    try{profile=await action()}catch(e){say(authMessage(e));return}
    if(!profile){if(box.open){mode='in';first();say('ส่งลิงก์ยืนยันแล้ว เปิดลิงก์ในอีเมลแล้วกลับมาเข้าสู่ระบบ',true)}return}
-   if(!box.open){await A.logout();return}
+   if(!box.open){location.reload();return}
    user=profile;plans=[];cart=[];orders=[];edit=-1
    if($('roomDock'))cancelPlan()
    try{await enterAccount()}catch{countCart();notify('โหลดข้อมูลในเครื่องไม่สำเร็จ')}
-   if($('intro'))refreshIntro();else if($('grid'))catalog()
+   if($('intro')){refreshIntro();if(location.hash==='#myrooms')roomList()}else if($('grid'))catalog()
    if(box.open)third()
   })
  }
@@ -60,3 +60,4 @@ function login(next=account){
  box.querySelector('.signBack').onclick=shut
  first();if(panel.open)panel.close();if(!history.state?.signin)history.pushState({signin:1},'');box.showModal()
 }
+

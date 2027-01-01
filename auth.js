@@ -10,9 +10,9 @@ function storeAuth(){
   const app=apps.getApps().find(a=>a.name==='tfw-store')||apps.initializeApp(storeFirebaseConfig,'tfw-store')
   const auth=sdk.getAuth(app)
   auth.languageCode='th'
-  try{await sdk.setPersistence(auth,sdk.browserLocalPersistence)}
-  catch{notify('อุปกรณ์นี้จำการเข้าสู่ระบบไม่ได้ กรุณาอนุญาตให้เว็บไซต์เก็บข้อมูล')}
   await auth.authStateReady()
+  try{await sdk.setPersistence(auth,sdk.browserLocalPersistence)}
+  catch{try{await sdk.setPersistence(auth,sdk.indexedDBLocalPersistence)}catch{notify('อุปกรณ์นี้จำการเข้าสู่ระบบไม่ได้ กรุณาอนุญาตให้เว็บไซต์เก็บข้อมูล')}}
   const profile=u=>{
    if(!u?.emailVerified)return null
    putText('tfw.lastEmail',u.email)
@@ -24,6 +24,11 @@ function storeAuth(){
   let explicitLogout=false
   return {
    current:()=>profile(auth.currentUser),
+   token(uid){
+    const u=auth.currentUser
+    if(!u?.emailVerified||u.uid!==uid)throw Error('session')
+    return u.getIdToken()
+   },
    async logout(){
     explicitLogout=true
     try{await sdk.signOut(auth);putText('tfw.lastEmail',null)}
@@ -83,5 +88,8 @@ function deviceAccountData(path,data){
  if(!data.remove&&rest.some(p=>roomKey(p.name)===roomKey(data.name)))throw Error('409')
  const v={...data,id:data.id||crypto.randomUUID()}
  localStorage.setItem(key,JSON.stringify(data.remove?rest:[v,...rest]))
+ if(data.remove)flagDeletion(user.id,v.id)
+ queueCloud(150)
  return v
 }
+

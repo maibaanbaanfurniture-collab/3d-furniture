@@ -37,7 +37,7 @@ function unsent(){
 }
 // a room that is being looked at is only changed when nobody has a hand on it
 const roomBusy=()=>page==='home'&&(!!studio?.moving||!!working||!!$('roomDock')||panel.open||!!document.querySelector('dialog[open]')||location.hash.startsWith('#room')||$('wheel')&&!$('wheel').hidden)
-function touchSaves(wait=1200){if(!user)return;clearTimeout(saveWait);saveWait=setTimeout(sendSaves,wait)}
+function touchSaves(wait=1200){if(!user)return;queueCloud(Math.min(wait,600));clearTimeout(saveWait);saveWait=setTimeout(sendSaves,wait)}
 async function postSave(name,text,rev){return api('saves',{name,data:readMap(text),rev})}
 function sendSaves(last){return saveRun??=(async()=>{
  let again=false;await null // so that saveRun is set before anything here ends
@@ -132,7 +132,10 @@ async function enterAccount(){
   takeSaves(rows,true)
  }
  let moved=0;if(list)try{chosen=localRooms().find(v=>v.id===was)||null;moved=await adoptRooms();if(!plans.includes(chosen))chosen=null}catch(e){bad??=e;chosen=null}
- chosen??=plans.find(v=>v.id===was)||plans.find(v=>v.id===textOf('tfw.lastRoom.'+ownerOfPage()))||null;askedAt=Date.now();touchSaves(300);if(bad)throw bad;return moved
+ chosen??=plans.find(v=>v.id===was)||plans.find(v=>v.id===textOf('tfw.lastRoom.'+ownerOfPage()))||null;askedAt=Date.now();if(bad)throw bad
+ await syncCloud(true)
+ clearTimeout(saveWait);saveWait=setTimeout(sendSaves,300)
+ return moved
 }
 // ---- the same account open somewhere else: look again when the page comes back to the front
 async function lookAgain(){
@@ -149,7 +152,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(user&&u
 setInterval(()=>{if(user&&!document.hidden&&!saveRun&&unsent().length)touchSaves(0)},20000)
 // Layouts are already keyed by UID. Never erase them on logout.
 async function leaveAccount(){
- let o=ownerOfPage();clearTimeout(saveWait);await saveRun;await sendSaves();if(unsent().length)return false
+ let o=ownerOfPage();clearTimeout(saveWait);clearTimeout(cloudTimer);await saveRun;await sendSaves()
+ if(cloudTask)await cloudTask
+ if(cloudPending&&!(await syncCloud())&&!confirm('ยังซิงก์ไม่สำเร็จ งานล่าสุดจะอยู่ในเครื่องนี้จนกว่าจะเข้าสู่ระบบบัญชีเดิมอีกครั้ง ต้องการออกจากระบบไหม?'))return false
+ cloudStatus='';cloudPending=false
  for(let k of [bookKey(o),'tfw.draft','tfw.likes','tfw.coupons','tfw.hideRooms'])putText(k,null);book={};bookOf=null;prefsPut({});return true
 }
 // ---- the basket on two devices at once: things put in or taken out elsewhere since are kept
@@ -170,4 +176,5 @@ function draftHTML(){
 }
 function openDraft(){let d=draftNow();if(d)resume(d.v,d.from?cart.findIndex(v=>plainText(v)===d.from):-1)}
 // ---- said in the account card
-function accountLine(){let e=$('syncLine');if(!e)return;let n=unsent().length;e.className='syncLine'+(n?' wait':'');e.innerHTML=svg(n?'M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5':'M5 12.500l4.500 4.500L19 7.500')+'<span>'+(n?saveBad?'ยังส่งขึ้นบัญชีไม่ได้ จะลองใหม่เมื่อมีอินเทอร์เน็ต':'กำลังบันทึกขึ้นบัญชี':'บันทึกแยกตามบัญชีในเครื่องนี้แล้ว')+'</span>'}
+function accountLine(){if(user)cloudLine(cloudStatus||'กำลังตรวจสอบห้อง…')}
+

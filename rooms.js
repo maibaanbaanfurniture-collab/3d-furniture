@@ -20,7 +20,7 @@ function cancelPlan(){if(location.hash==='#myrooms'&&!working){location.hash=roo
 function refreshIntro(){releaseStage();hideRooms();intro()}
 function roomList(){
  let row=v=>{let i=plans.indexOf(v);return '<div class="saved"><button class="planItem '+(chosen?.id===v.id?'current':'')+'" onclick="chooseRoom('+i+')">'+shotBox(v.id)+'<span>'+esc(v.name)+'<small>'+v.w+' × '+v.d+' ม. · '+sizeText(v)+(openRoom(v)?' · '+roomKinds.find(k=>k[0]===v.kind)[1]:'')+(v.cuts?.length?' · '+shapeLabel(v):'')+'</small></span></button><a class="link" href="'+walkHash(v)+'">เดินชม</a><button class="link" onclick="editRoom('+i+')">แก้ไข</button><button class="link binRoom" aria-label="ลบ '+esc(v.name)+'" title="ลบห้อง" onclick="askDelete('+i+')">'+glyph(binPath)+'</button></div>'},saved=houses().map(h=>h.length>1?'<section class="house"><h4>'+esc(houseName(h))+'<small>'+h.length+' ห้องเชื่อมกัน · '+areaText(h)+'</small></h4>'+h.map(row).join('')+'</section>':row(h[0])).join('')
- dock('รูปแบบห้อง','<div class="dockBody"><button id="createRoom" class="cta" onclick="editRoom(-1)">＋ สร้างห้องใหม่</button><button class="link" style="padding:12px 0" id="scanRooms" onclick="scanRooms()">ค้นหาและกู้ห้องเดิมในเครื่อง</button><h3>ห้องของฉัน</h3>'+(saved||'<small>ยังไม่มีห้องที่บันทึก</small>')+'<p class="sub">'+(user?'บันทึกห้องและเฟอร์นิเจอร์แยกตามบัญชีในเบราว์เซอร์นี้':'บันทึกในเครื่องนี้ · เข้าสู่ระบบเมื่อไรก็ได้ ห้องและของที่จัดไว้จะย้ายเข้าบัญชีให้')+'</p></div>')
+ dock('รูปแบบห้อง','<div class="dockBody"><button id="createRoom" class="cta" onclick="editRoom(-1)">＋ สร้างห้องใหม่</button><button class="link" style="padding:12px 0" id="scanRooms" onclick="scanRooms()">ค้นหาและกู้ห้องเดิมในเครื่อง</button><h3>ห้องของฉัน</h3>'+(saved||'<small>ยังไม่มีห้องที่บันทึก</small>')+'<p class="sub" id="roomCloud" role="status">'+(user?esc(cloudStatus):'เข้าสู่ระบบก่อนสร้างห้อง เพื่อเปิดแบบได้ทุกอุปกรณ์')+'</p></div>')
  fillShots()
 }
 const binPath='M4 6.500h16M9.500 6.500V4h5v2.500M6 6.500l1 13.500h10l1-13.500M10 10.500v6M14 10.500v6'
@@ -47,6 +47,7 @@ function chooseRoom(i){
  refreshIntro()
 }
 function editRoom(i){
+ if(!user)return login(()=>editRoom(i))
  if(!everything.done){notify('กำลังเตรียมโมเดล 3D…');return void bringAll().then(()=>{if(page==='home')editRoom(i)},()=>notify('โหลดโมเดลไม่ได้ กรุณาลองอีกครั้ง'))}
  backup=chosen
  working=i<0?{name:freeName('ห้องใหม่'),w:4,d:5,h:2.7,wall:'#e2d3bf',floor:'#b6875e',pattern:0,set:0,cuts:[],paint:{},sides:{},stairs:[]}:{...plans[i],h:wallHigh(plans[i]),sides:{...plans[i].sides},stairs:stairsIn(plans[i]),paint:{...plans[i].paint},cuts:(plans[i].cuts||[]).map(c=>({...c})),...(plans[i].posts?{posts:plans[i].posts.map(p=>({...p}))}:{})};delete working.beams
@@ -110,6 +111,7 @@ function readPlan(){
 function fitPlan(v){let m=roomShape(v).main;return !v.set||!!m&&m.w>=2.5&&m.d>=2.6}
 async function commitRoom(e){
  e.preventDefault()
+ if(!user)return login(()=>editRoom(-1))
  let v={...working,name:working.name.trim(),paint:ownPaint(working),sides:ownSides(working)},steps=v.stairs;delete v.stairs;if(!v.cuts.length)delete v.cuts;if(!Object.keys(v.sides).length)delete v.sides;if(!Object.keys(v.paint).length)delete v.paint;if(!openRoom(v)){delete v.kind;delete v.view}delete v.beams;for(let k of ['tile','posts','skirt'])if(v[k]===undefined||v[k]?.length===0)delete v[k]
  if(!roomValid(v)||problem(v))return
  let btn=$('savePlan');btn.disabled=true
@@ -122,7 +124,7 @@ async function commitRoom(e){
  localStorage.setItem(localKey,JSON.stringify([v,...local.filter(p=>p.id!==v.id)]))
  }
  if(!btn.isConnected)return
- plans=[v,...plans.filter(p=>p.id!==v.id)];keepStairs(v,steps);chosen=v;working=backup=bucket=null;let there=location.hash===roomHash();location.hash=roomHash();if(there||!$('roomDock'))refreshIntro();notify('บันทึกห้องแล้ว')
+ plans=[v,...plans.filter(p=>p.id!==v.id)];keepStairs(v,steps);chosen=v;working=backup=bucket=null;let there=location.hash===roomHash();location.hash=roomHash();if(there||!$('roomDock'))refreshIntro();notify('บันทึกในเครื่องแล้ว · กำลังซิงก์')
  }catch(error){btn.disabled=false;let msg=$('nameIssue');if(msg){msg.textContent=error.message==='409'?'มีชื่อนี้แล้ว กรุณาเปลี่ยนชื่อห้อง':'บันทึกไม่สำเร็จ โปรดลองอีกครั้ง';msg.scrollIntoView({block:'center'})}}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.open&&$('roomDock'))cancelPlan()})
@@ -434,6 +436,7 @@ function scanRooms(){
  for(const btn of panel.querySelectorAll('[data-restore]'))btn.onclick=()=>{
   if(owner!==ownerOfPage())return panel.close()
   const {original,set,data,active}=found[+btn.dataset.restore]
+  if(!user)return login(scanRooms)
   if(active){panel.close();return chooseRoom(plans.indexOf(original))}
   let name=original?.name||'ห้องกู้คืน',i=1
   while(plans.some(p=>roomKey(p.name)===roomKey(name)))name='ห้องกู้คืน '+(++i)
@@ -452,3 +455,4 @@ function scanRooms(){
   plans.unshift(v);touchSaves();panel.close();chooseRoom(0)
  }
 }
+

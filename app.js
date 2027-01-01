@@ -66,7 +66,7 @@ if(data?.items&&!data.send){let now=await api('cart');data={...data,items:joinCa
 let state=await api('cart',data);cart=state.cart.map(full);cartBase=state.cart;orders=state.orders;if($('decorDock'))studio?.redraw?.()
 $('count').hidden=!cart.length;$('count').textContent=cart.reduce((n,v)=>n+v.qty,0);$('userLabel').textContent='บัญชีของฉัน'
 }
-async function safe(fn){if(busy)return;busy=true;try{await fn()}catch(e){if(e.message==='401'){user=null;cart=[];orders=[];$('count').hidden=true;login()}else notify('ทำรายการไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง')}finally{busy=false}}
+async function safe(fn){if(busy)return;busy=true;try{await fn()}catch(e){if(e.message==='401'){if(!user)login();else notify('กรุณาลองใหม่อีกครั้ง')}else notify('ทำรายการไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง')}finally{busy=false}}
 function historyCard(v,admin=false){return '<div class="section"><strong>#'+v.id.slice(0,8)+' · '+(v.status==='done'?'ดำเนินการแล้ว':'รอร้านตรวจสอบ')+'</strong><p class="sub">'+new Date(v.submitted).toLocaleString('th-TH')+(admin?' · '+esc(v.email):'')+'</p>'+(v.coupon?'<p class="sub">คูปอง <b>'+esc(v.coupon)+'</b>'+(admin?' · ตรวจเงื่อนไขก่อนให้ส่วนลด':'')+'</p>':'')+(admin&&v.ship?.by&&v.ship.by!=='shop'?'<p class="sub"><b>'+wayName(v.ship.by)+'</b><br><b>'+esc(v.ship.name)+'</b> · '+esc(v.ship.phone)+(v.ship.note?'<br>หมายเหตุ: '+esc(v.ship.note):'')+'<br>ไม่มีค่าส่ง</p>':admin&&v.ship?'<p class="sub"><b>'+esc(v.ship.name)+'</b> · '+esc(v.ship.phone)+'<br>'+esc(addressLine(v.ship))+(v.ship.note?'<br>หมายเหตุ: '+esc(v.ship.note):'')+'<br><a class="link" target="_blank" rel="noopener" href="'+mapsLink([v.ship.lat,v.ship.lng])+'">เปิดหมุดใน Google Maps</a> · '+v.ship.km+' กม. · ค่าส่ง '+money(v.ship.fee)+'</p>':'')+v.items.map((i,n)=>'<p>'+products[i.id].name+' × '+i.qty+(v.quote?.each?.[n]!=null?' · '+money(v.quote.each[n]*i.qty):'')+'<br><small>'+spec(i)+'</small></p>').join('')+(v.quote?'<p class="sub">ราคาที่ลูกค้าเห็นตอนสั่ง <b>'+money(v.quote.total)+'</b>'+(v.quote.off?' หลังหักส่วนลด '+money(v.quote.off):'')+'</p>':'')+(admin?'<button class="link" onclick="orderCost(\''+v.id+'\')">เปิดใบต้นทุน</button> <button class="link" onclick="inbox(\''+v.id+'\',\''+(v.status==='done'?'new':'done')+'\')">'+(v.status==='done'?'เปิดรายการอีกครั้ง':'ทำเครื่องหมายว่าดำเนินการแล้ว')+'</button>':'')+'</div>'}
 let inboxRows=[]
 function orderCost(id){let v=inboxRows.find(q=>q.id===id);if(!v)return;costOf={...costOf,list:v.items.map(full),charge:{},name:'#'+id.slice(0,8)};bookTab='cost';location.hash='prices/cost'}
@@ -74,8 +74,8 @@ async function inbox(id,status){
 app.innerHTML='<div class="wrap">กำลังตรวจสอบสิทธิ์ผู้ดูแล…</div>'
 try{let rows=inboxRows=await api('inbox',id?{id,status}:null);askBook();if(page==='inbox')app.innerHTML='<div class="wrap"><h1>คำสั่งซื้อจากลูกค้า</h1>'+(rows.map(v=>historyCard(v,true)).join('')||'<p class="section">ยังไม่มีคำขอ</p>')+'</div>'}catch{if(page==='inbox')app.innerHTML='<div class="wrap">เปิดหน้านี้ด้วยบัญชีผู้ดูแล Hatchable ของร้านเท่านั้น</div>'}}
 function account(){if(!user)return login()
-dialog('บัญชีของฉัน','<p>'+esc(user.email)+'</p><p class="syncLine" id="syncLine" role="status"></p><button class="link" onclick="panel.close();location.hash=&quot;myrooms&quot;">ห้องของฉัน ('+plans.length+')</button> · <button class="link" onclick="logout()">ออกจากระบบ</button><a class="accountOrders" href="#order/mine" onclick="panel.close()"><b>คำสั่งซื้อของฉัน</b><span>'+(orders.length?orders.length+' รายการ':'ยังไม่มีรายการ')+'</span></a><div id="shopLinks"></div>');accountLine();askBook().then(b=>{let e=$('shopLinks');if(b&&e)e.innerHTML='<a class="accountOrders" href="#prices" onclick="panel.close()"><b>ราคาและต้นทุน</b><span>สำหรับร้าน</span></a><a class="accountOrders" href="#inbox" onclick="panel.close()"><b>คำสั่งซื้อจากลูกค้า</b><span>สำหรับร้าน</span></a>'})}
-function logout(){safe(async()=>{if(!await leaveAccount())return notify('ยังส่งข้อมูลล่าสุดขึ้นบัญชีไม่ครบ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');await (await storeAuth()).logout();chosen=working=backup=null;user=null;plans=localRooms();filterRoom=0;if($('intro'))refreshIntro();user=null;cart=[];orders=[];edit=-1;$('count').hidden=true;$('userLabel').textContent='เข้าสู่ระบบ';panel.close();location.hash='home';notify('ออกจากระบบแล้ว')})}
+dialog('บัญชีของฉัน','<p>'+esc(user.email)+'</p><p class="syncLine" id="syncLine" role="status"></p><button class="link" onclick="panel.close();location.hash=&quot;myrooms&quot;">ห้องของฉัน ('+plans.length+')</button> · <button class="link" onclick="syncCloud()">ซิงก์ตอนนี้</button> · <button class="link" onclick="logout()">ออกจากระบบ</button><a class="accountOrders" href="#order/mine" onclick="panel.close()"><b>คำสั่งซื้อของฉัน</b><span>'+(orders.length?orders.length+' รายการ':'ยังไม่มีรายการ')+'</span></a><div id="shopLinks"></div>');accountLine();askBook().then(b=>{let e=$('shopLinks');if(b&&e)e.innerHTML='<a class="accountOrders" href="#prices" onclick="panel.close()"><b>ราคาและต้นทุน</b><span>สำหรับร้าน</span></a><a class="accountOrders" href="#inbox" onclick="panel.close()"><b>คำสั่งซื้อจากลูกค้า</b><span>สำหรับร้าน</span></a>'})}
+function logout(){safe(async()=>{if(!await leaveAccount())return;await (await storeAuth()).logout();chosen=working=backup=null;user=null;plans=localRooms();filterRoom=0;if($('intro'))refreshIntro();user=null;cart=[];orders=[];edit=-1;$('count').hidden=true;$('userLabel').textContent='เข้าสู่ระบบ';panel.close();location.hash='home';notify('ออกจากระบบแล้ว')})}
 function add(){if(!user)return login(add);dropDraft();let next=cart.slice();if(edit>=0&&next[edit])next[edit]={...o};else next.push({...o});save(next)}
 function save(next){if(!user){if(next.length>60)return notify('ตะกร้าเต็มแล้ว (60 รายการ)');cart=next;edit=-1;try{localStorage.setItem(guestKey,JSON.stringify(cart))}catch{notify('เบราว์เซอร์นี้เก็บตะกร้าไม่ได้ รายการจะหายเมื่อปิดหน้า')}countCart();if($('settings'))settings();return basket()}safe(async()=>{await sync({items:next});edit=-1;if($('settings'))settings();basket()})}
 function change(i,n){let next=cart.map(v=>({...v}));if(!n||next[i].qty+n<1)next.splice(i,1);else next[i].qty=Math.min(99,next[i].qty+n);save(next)}
@@ -135,6 +135,7 @@ function slideNav(){
 
 // Compact import link: centimetres, front-left recess, finishes and corner columns.
 function importOutline(code){
+ if(!user)return login(()=>importOutline(code))
  const parts=code.split('-')
  if(!/^([0-9]{1,5}-){5}([a-f0-9]{6}-){3}([0-9]{1,3}-){4}[0-9]{1,3}$/i.test(code))return notify('ลิงก์แบบห้องไม่ถูกต้อง')
  const [w,d,a,b,h,,,,pw,pd,qw,qd]=parts.map(n=>+n/100)
@@ -144,7 +145,7 @@ function importOutline(code){
   posts:[{x:pw/2,z:pd/2,w:pw,d:pd,c:green,at:'00'},{x:w-qw/2,z:qd/2,w:qw,d:qd,c:wall,at:'20'}]}
  if(a>=w||b>=d||pw+qw>=w||Math.max(pd,qd)>=d-b||!roomValid(spec))return notify('ขนาดห้องไม่ถูกต้อง')
  const same=plans.find(v=>v.outline===code)
- dialog('ห้องใหม่ · '+sizeText(spec),'<p>กว้าง '+w+' ม. × ลึก '+d+' ม. · เว้ามุมซ้าย '+a+' × '+b+' ม.</p><p class="sub">'+(same?'เพิ่มแบบนี้ไว้แล้ว':user?'บันทึกแยกจากห้องเดิมในเครื่องนี้ · '+esc(user.email):'บันทึกในเบราว์เซอร์นี้ เมื่อเข้าสู่ระบบห้องจะย้ายเข้าบัญชี')+'</p><button id="useOutline" class="cta">'+(same?'เปิดห้องที่บันทึกไว้':'เพิ่มในห้องของฉัน')+'</button>')
+ dialog('ห้องใหม่ · '+sizeText(spec),'<p>กว้าง '+w+' ม. × ลึก '+d+' ม. · เว้ามุมซ้าย '+a+' × '+b+' ม.</p><p class="sub">'+(same?'เพิ่มแบบนี้ไว้แล้ว':user?'บันทึกเป็นห้องใหม่ในบัญชี · '+esc(user.email):'บันทึกในเบราว์เซอร์นี้ เมื่อเข้าสู่ระบบห้องจะย้ายเข้าบัญชี')+'</p><button id="useOutline" class="cta">'+(same?'เปิดห้องที่บันทึกไว้':'เพิ่มในห้องของฉัน')+'</button>')
  $('useOutline').onclick=()=>{
   if(same){panel.close();location.hash='#home/'+same.id;return}
   const key=user?'tfw.device.v1.'+user.id+'.rooms':localKey
@@ -158,8 +159,9 @@ function importOutline(code){
     v={...spec,id:crypto.randomUUID(),name,outline:code}
     localStorage.setItem(key,JSON.stringify([v,...rows]))
    }
-   plans=[v,...plans.filter(r=>r.id!==v.id)]
+   plans=[v,...plans.filter(r=>r.id!==v.id)];queueCloud(150)
    panel.close();location.hash='#home/'+v.id
   }catch{$('msg').textContent='บันทึกไม่ได้ โปรดตรวจสอบพื้นที่ว่างในเครื่อง'}
  }
 }
+

@@ -60,7 +60,7 @@ function longHair(){
 function petBody(M){
  let bones={},J=M.joints,at=b=>J[b][1],root=new T.Group(),order=M.names.map(b=>{let q=new T.Bone();bones[b]=q;return q})
  for(let b of M.names){let [par,p]=J[b],o=par?at(par):[0,0,0];bones[b].position.set(p[0]-o[0],p[1]-o[1],p[2]-o[2]);if(par)bones[par].add(bones[b])}
- let mesh=new T.SkinnedMesh(M.g,M.mats);root.add(mesh);mesh.add(bones.root);mesh.updateMatrixWorld(true);let rig=new T.Skeleton(order);mesh.bind(rig,new T.Matrix4());mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;mesh.userData.resident=true;root.userData.person=true
+ let mesh=new T.SkinnedMesh(M.g,M.mats);root.add(mesh);mesh.add(bones.root);mesh.updateMatrixWorld(true);let rig=new T.Skeleton(order);mesh.bind(rig,new T.Matrix4());softSkin(mesh,rig);mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;mesh.userData.resident=true;root.userData.person=true
  if(M.long)for(let m of M.long.mats){let q=new T.SkinnedMesh(M.long.g,m);q.bind(rig,new T.Matrix4());q.frustumCulled=false;q.receiveShadow=true;q.userData.resident=true;root.add(q)}
  let ang=(a,b)=>Math.atan2(b[2]-a[2],a[1]-b[1]),len=(a,b)=>Math.hypot(b[2]-a[2],b[1]-a[1]),legs=[]
  for(let s of ['R','L'])for(let q of ['f','r']){let A=at(q+'u'+s),B=at(q+'l'+s),C=at(q+'f'+s);legs.push({s:s==='L'?1:-1,q,u:bones[q+'u'+s],l:bones[q+'l'+s],f:bones[q+'f'+s],A,C,l1:len(A,B),l2:len(B,C),r1:ang(A,B),r2:ang(B,C),way:q==='f'?-1:1})}
@@ -89,9 +89,18 @@ function petPlan(v,who){
  if(k==='kennel'){if(cat!==(p.kind==='บ้านแมว'))return null;let l=m.lift??.05,por=m.porch||0,x=m.doors===2?-W*.235:0;return end(x,Math.max(-D/2+(cat?.21:.29),D/2-por-(cat?.215:.375)),l+.055,{do:'lie'})}
  if(k==='barrel')return cat?null:end(0,.05,.17,{do:'lie',hop:1})
  if(k==='wedge')return cat?null:end(0,.05,.075,{do:'lie'})
- if(k==='cube')return cat?end(0,0,H-.004,{hop:1}):null
+ if(k==='cube')return cat?H>.95?end(0,-.02,(m.legs?.12:0)+.055,{do:'lie'}):end(0,0,H-.004,{hop:1}):null
  if(k==='loft')return cat?end(-W*.15,-.02,.085,{do:'lie'}):null
+ if(k==='dentable')return cat?end(0,-.02,(m.legs&&m.legs!=='none'?.10:.02)+.055,{do:'lie'}):null
+ if(k==='hammock')return cat?end(-.02,0,H*.68-.018,{hop:1,yaw:1.45}):null
+ if(k==='runwheel'){let R=Math.min(W/2,(H-.05)/2)-.004;return cat?{...end(0,0,H-2*R+.018,{hop:1,yaw:1.35}),do:'sit',verb:'climb'}:null}
  if(k==='igloo')return cat?end(0,-.03,.085,{do:'lie'}):null
+ if(k==='minibed'){let wide=W>D*1.15;return end(wide?(cat?-.03:-.07):0,.02,.19,{hop:1,yaw:wide?1.35:0})}
+ if(cat&&k==='nestbench')return end(-W/2+W/(m.n||2)*.5,-.02,(m.legs==='plinth'?.03:m.lift??.10)+.055,{do:'lie'})
+ if(cat&&k==='blocks')return end(-W/2+W/(m.nx||2)*.5,-.02,.085,{do:'lie'})
+ if(cat&&k==='petcab')return end(-W/4,-.02,(m.bh??.12)+.055,{do:'lie'})
+ if(cat&&k==='tentscratch')return end(0,-.02,.05,{do:'lie'})
+ if(cat&&k==='twinpost')return {from:[-W/2+W/(m.n||2)*.5,D/2+.13],way:[],do:'scratch',verb:'scratch'}
  if(k==='petbed'){if(!cat&&(m.style==='round'||m.style==='bunk'))return null;let wide=W>D*1.15,y={box:.066+Math.min(.09,H*.4)-.012,round:.095,cot:H-.028,bunk:.155,canopy:.078,sofa:.24}[m.style||'box'];return end(wide?(cat?-.03:-.07):0,m.style==='sofa'?.06:0,y,{hop:1,yaw:wide?1.35:0})}
  if(k==='pen')return {from:[0,F],way:[{x:0,z:.15,y:.004},{x:-W*.02,z:-D*.12,y:.004}],do:'lie',verb:'nap'}
  if(k==='steps'||k==='ramp'){let n=m.n||3,way=k==='steps'?Array.from({length:n},(_,i)=>({x:0,z:D/2-D/n*(i+.5),y:H*(i+1)/n,hop:1})):[{x:0,z:D/2-.04,y:.02},{x:0,z:-D/2+.14,y:H-.02}];return {from:[0,F],way,do:'sit',verb:'climb'}}
@@ -139,7 +148,7 @@ function addPets(scene,refresh,crew,held=false){
   function* visit(uid,ask){
    let it=scene.userData.items?.get(uid),P=it&&petPlan(it.rec.v,kind);if(!P||(it.rec.y||0)>.05)return fail(ask)
    let r=it.rec,b=products[r.v.id],sx=r.v.w/b.w,sy=r.v.h/b.h,sz=r.v.d/b.d,at=(x,z)=>spin(r,x*sx,z*sz),turn=r.deg*Math.PI/180,[ax,az]=at(...P.from)
-   if(list.some(o=>o!==me&&o.use?.uid===uid)){if(ask&&typeof notify==='function')notify('มีน้องอีกตัวใช้อยู่');return}
+   if(list.some(o=>o!==me&&o.use?.uid===uid)){if(ask)voice.say(petSay(kind,sayings.wait));return}
    if(!(yield* go(...near(ax,az))))return fail(ask)
    me.use={uid,sig:JSON.stringify([r.x,r.z,r.deg,r.y,r.v]),back:near(ax,az)};if(P.way.length||P.do)yield* line(ax,az,0,K.pace*.7,true)
    let been=[[me.x,me.z,0,0]];for(let q of P.way){let [x,z]=at(q.x,q.z),y=q.y*sy;if(q.hop)yield* hop(x,z,y);else yield* line(x,z,y,K.pace*.62,true);been.push([x,z,y,q.hop])}
@@ -149,8 +158,9 @@ function addPets(scene,refresh,crew,held=false){
    paws=null;shape('stand');for(let q=0;q<.35;q+=yield);let back=been.reverse();for(let i=1;i<back.length;i++){let [x,z,y]=back[i];if(back[i-1][3])yield* hop(x,z,y);else yield* line(x,z,y,K.pace*.62,true)}
    let [bx,bz]=me.use.back;yield* line(bx,bz,0,K.pace*.8,true);me.use=null
   }
+  const voice=speaker(scene,()=>me.on&&!scene.userData.capturing?new T.Vector3(me.x,me.y+(me.lift||0)+(kind==='dog'?.72:.42),me.z):null,()=>$('intro')||$('hero'))
   function near(x,z){return solid(me,x,z,.13)?freeSpot(me,x,z,.9)||[x,z]:[x,z]}
-  function fail(ask){if(ask&&typeof notify==='function')notify(K.label+'เดินไปไม่ถึง ลองขยับของที่ขวางทางออกก่อน')}
+  function fail(ask){if(ask)voice.say(petSay(kind,sayings.way))}
   function* life(){
    yield* wait(rnd(.4,2))
    for(;;){
@@ -181,7 +191,7 @@ function addPets(scene,refresh,crew,held=false){
    let g=me.use?0:api().groundAt(me.x,me.z);me.lift=(me.lift||0)+(g-(me.lift||0))*Math.min(1,dt*9);B.root.position.set(me.x,me.y+me.lift+.004,me.z);B.root.rotation.y=me.yaw;blob.position.set(me.x,.012+me.lift,me.z);blob.scale.set(kind==='dog'?.13:.09,kind==='dog'?.27:.19,1);blob.rotation.z=me.yaw;let k0=me.entering?me.entering.through():1;blob.visible=me.on&&me.y<.05&&k0>0;B.mesh.castShadow=k0>.1
   }
   me.reset=()=>{me.entering?.clear();me.use=null;me.job=me.ask=null;paws=null;gait=0;me.y=0;let s=freeSpot(me,me.x,me.z);if(s)[me.x,me.z]=s;shape('stand');run=life();run.next()}
-  me.see=on=>{if(!on)me.entering?.clear();me.on=on;B.root.visible=blob.visible=on;if(on&&me.y===0&&api().solid(me.x,me.z,.02))me.reset()}
+  me.see=on=>{if(!on){me.entering?.clear();voice.shut()}me.on=on;B.root.visible=blob.visible=on;if(on&&me.y===0&&api().solid(me.x,me.z,.02))me.reset()}
   // comes in from the room next door, like the people: what is still behind the wall is not seen
   me.come=({x,z,nx,nz,to,first})=>{
    me.use=null;me.job=me.ask=null;paws=null;gait=0;me.y=0;Object.assign(me,{x:x-nx*.42,z:z-nz*.42,yaw:Math.atan2(nx,nz)});shape('stand')
@@ -196,14 +206,14 @@ function addPets(scene,refresh,crew,held=false){
    run=(function*(){for(let t=0;t<hold;)t+=yield;for(let q of path){if(me.ask&&api().inside(me.x,me.z,.2))break;yield* line(q[0],q[1],0,K.pace*1.2,true)}me.entering?.clear();yield* life()})();run.next();me.on=true;B.root.visible=true;me.step(.001)
   }
   me.order=uid=>{me.ask={uid};me.stop=false}
-  me.end=()=>{me.entering?.clear();B.root.removeFromParent();blob.removeFromParent();B.rig.dispose();blob.geometry.dispose();blob.material.dispose()}
-  me.body=B;me.skip=(t,dt=.03)=>{for(;t>0;t-=dt)me.step(dt)};me.step(.016);list.push(me);return me
+  me.end=()=>{voice.shut();me.entering?.clear();B.root.removeFromParent();blob.removeFromParent();B.rig.dispose();blob.geometry.dispose();blob.material.dispose()}
+  me.voice=voice;me.body=B;me.skip=(t,dt=.03)=>{for(;t>0;t-=dt)me.step(dt)};me.step(.016);list.push(me);return me
  }
  async function bring(k){let M=await loadPet(k);if(!alive||!want.includes(k)||!api())return null;let me=list.find(o=>o.kind===k)||add(k,M);me.see(!held);refresh();return me}
  function frame(now){
   raf=requestAnimationFrame(frame);let run=!scene.userData.capturing&&!document.hidden&&!$('panel').open&&!document.body.classList.contains('configuring')&&list.some(o=>o.on)&&api()&&scene.userData.items
   if(!run){last=now;return}if(now-last<22)return
-  let dt=Math.min(.1,(now-last)/1000);last=now;for(let o of list)if(o.on)o.step(dt);refresh()
+  let dt=Math.min(.1,(now-last)/1000);last=now;for(let o of list)if(o.on){o.step(dt);o.voice.place()}refresh()
  }
  let save=()=>{try{localStorage.setItem('tfw.pets',want.join())}catch{}}
  let pets={list,get want(){return want},
@@ -225,7 +235,7 @@ function addPets(scene,refresh,crew,held=false){
   tasks:it=>it.rec.y>.05?[]:Object.keys(petKinds).flatMap(k=>{let p=petPlan(it.rec.v,k);return p?[['pet:'+k,petKinds[k].label+petVerbs[p.verb][0],p.verb]]:[]}),
   busy:uid=>{let o=list.find(o=>o.on&&o.ask?.uid===uid);return o?{pet:o.kind,uid}:null},
   stop(uid){for(let o of list)if(o.ask?.uid===uid)o.stop=true},
-  async go(uid,k){if(held)pets.release();if(!want.includes(k)){want=[...want,k];save();if(typeof notify==='function')notify('กำลังเรียก'+petKinds[k].label+'มา')}let me=await bring(k).catch(()=>{notify('โหลด'+petKinds[k].label+'ไม่สำเร็จ ลองอีกครั้ง')});me?.order(uid);crew.list[0]?.update()},
+  async go(uid,k){if(held)pets.release();if(!want.includes(k)){want=[...want,k];save();crew.list.find(o=>o.shown)?.say(sayings.call)}let me=await bring(k).catch(()=>{notify('โหลด'+petKinds[k].label+'ไม่สำเร็จ ลองอีกครั้ง')});me?.order(uid);crew.list[0]?.update()},
   near:(x,z,pad)=>list.some(o=>o.on&&!o.use&&Math.hypot(o.x-x,o.z-z)<o.room+.06+pad),
   end(){alive=false;cancelAnimationFrame(raf);for(let o of list)o.end();list.length=0}}
  raf=requestAnimationFrame(frame);for(let k of want)bring(k).catch(e=>console.warn('pet',e));return pets

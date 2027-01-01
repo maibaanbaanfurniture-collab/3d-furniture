@@ -32,6 +32,12 @@ function takeCut(q,tilt){
   if(full<.55||full<.82&&2*q.V/q.S<t*.7){let L=Math.hypot(...q.s),A=q.V/L,P=q.S/L;bent=true;if(12.566*A/(P*P)>.6&&L*L>A*9){l=L;t=w=Math.min(w,Math.sqrt(A)*1.12);slim=true}else{t=Math.min(t,2*q.V/q.S*1.06);let F=q.V/t/.92;l=Math.min(l,Math.max(Math.hypot(q.s[0],q.s[1]),Math.hypot(q.s[1],q.s[2]),Math.hypot(q.s[0],q.s[2])));w=F/l}}}
  let hollow=t>.058&&w>.19;return {t,w,l,stick:!hollow&&(slim||t>.026&&w<.115&&l>w*2.2||t>.058&&w<.19),hollow,bent}
 }
+// hours at the router for fronts with a cut pattern: about three square metres in an hour. Only the large range is made that way
+const takeCarved=/^(bead|arch|pill|disc|step|diamond|sun|check|wave|ripple|border|cut|slots|cross|panel2|panel3|half|weave|chevron|diag|flute|groove|raised|rib|scale|brick|shore|quilt|band|dune)$/
+function takeCarve(v,doors){
+ let p=products[v.id],k=p.make?.front||p.st?.face;if(p.id<newFrom||!takeCarved.test(k||''))return 0
+ let S=p.st?.face?v.w*v.h/1e4*(isDecor(v)?1:2):[...doors].reduce((s,[n,d])=>s+(n.startsWith('door')||!drawerFace2[k]?Math.max(0,d[1]-d[0])*Math.max(0,d[3]-d[2]):0),0);return S*.35
+}
 function takeOff(v,cuts){
  flushOff=true;let body;try{body=furniture(isWindow(v)?{...v,open:0}:showcase(v),true)}finally{flushOff=false}let rows=new Map(),Q={r:[],x:{},n:{part:0,door:[],drawer:0,hand:0,leaf:0,lamp:0},b:[v.w,v.d,v.h]};body.updateMatrixWorld(true)
  let shown=m=>{for(;m;m=m.parent)if(!m.visible)return false;return true},fx=m=>{for(;m;m=m.parent)if(typeof m.userData.fx==='number')return true;return false},head=m=>{for(;m;m=m.parent)if(m.userData.head)return true;return false},add=(k,n)=>Q.x[k]=(Q.x[k]||0)+n,doors=new Map()
@@ -52,11 +58,12 @@ function takeOff(v,cuts){
    let c=takeCut(q,()=>takeTilt(g,I,m.matrixWorld));if(c.t<.0026){if(c.w*c.l>.004)add(/กระจก/.test(products[v.id].kind)?'mirror':'print',c.w*c.l);continue}
    if(/^กรอบรูป/.test(products[v.id].kind)&&!c.bent&&c.w>c.t*6&&c.w*c.l>.02)c.t=.006,look='inner' // behind the picture is a thin back, however thick it is drawn
    if(c.hollow)c={...c,t:.018,w:c.t,l:2*(c.w+c.l)};let t=Math.max(1,Math.round(c.t*1000)),key=look+'|'+(c.stick?'s':'b')+'|'+t,o=rows.get(key);if(!o)rows.set(key,o=[look,c.stick?1:0,t,0,0,0,0,0]);o[3]+=c.w*c.l;o[4]+=c.t*c.w*c.l;o[5]+=2*(c.w+c.l);o[6]+=q.S;o[7]++;Q.n.part++
-   if(leaf){let d=doors.get(leaf)||doors.set(leaf,[1e9,-1e9]).get(leaf);d[0]=Math.min(d[0],q.b[2]);d[1]=Math.max(d[1],q.b[3])}
+   if(leaf){let d=doors.get(leaf)||doors.set(leaf,[1e9,-1e9,1e9,-1e9]).get(leaf);d[0]=Math.min(d[0],q.b[2]);d[1]=Math.max(d[1],q.b[3]);d[2]=Math.min(d[2],q.b[0]);d[3]=Math.max(d[3],q.b[1])}
    if(cuts)cuts.push({name:woodName?.(v,q.b)||'ชิ้นไม้',look,leaf,tex,...c,box:q.b,S:q.S})}
  })
  for(let m of nameMovers(body.userData.movers||[])){if(m.fx!=null)continue;if(m.type==='drawer')Q.n.drawer++;else if(m.type==='door'){let d=doors.get(m.key);Q.n.door.push(d?Math.round((d[1]-d[0])*100):60)}}
  let hands=new Set();body.traverse(m=>{let k=/^pull:(\d+)$/.exec(m.userData.part||'')?.[1];if(k!=null&&shown(m)&&!fx(m))hands.add(k)});Q.n.hand=hands.size
+ {let h=takeCarve(v,doors);if(h)Q.x.carve=h}
  // leaves that open, not the blades of a blind
  if(isWindow(v)){let b=new T.Box3();Q.n.leaf=Math.max(1,hubsOf(body).filter(g=>g.userData.fx==null&&(b.setFromObject(g),b.max.y-b.min.y>v.h/100*.45&&b.max.x-b.min.x>.12)).length)}
  let r=(n,k)=>+n.toFixed(k);Q.r=[...rows.values()].map(o=>[o[0],o[1],o[2],r(o[3],4),r(o[4]*1000,3),r(o[5],2),r(o[6],3),o[7]]);for(let k in Q.x)Q.x[k]=r(Q.x[k],3);return Q
@@ -80,7 +87,7 @@ function takeOf(v){
    if(q&&k!==String(v.id)){takeKept[k]=q;clearTimeout(takeOf.save);takeOf.save=setTimeout(()=>{let l=Object.keys(takeKept).filter(x=>x!=='v');for(let x of l.slice(0,Math.max(0,l.length-90)))delete takeKept[x];try{localStorage.setItem(takeOwn,JSON.stringify(takeKept))}catch{}},900)}
   }
  }
- if(q){if(takeMem.size>600)takeMem.delete(takeMem.keys().next().value);takeMem.set(k,q);return q}
+ if(q){if(takeMem.size>7000)takeMem.delete(takeMem.keys().next().value);takeMem.set(k,q);return q}
  if(renderer&&!takeCome.has(k)){takeCome.add(k);bring(v).then(()=>repriced(),()=>takeCome.delete(k))}
  return takeGuess(v)
 }
@@ -101,9 +108,11 @@ const rate=k=>{let v=priceBook?.rows.get(k);return typeof v==='number'?v:NaN},ra
 async function loadPrices(){
  let get=u=>fetch(u,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)
  try{setBook(JSON.parse(localStorage.getItem('tfw.rates')),false)}catch{}
- let [t,b]=await Promise.all([takes?null:get('takes.json'+takesV),get('book.json')]);if(t)takes=t;if(b)setBook(typeof bookMine==='function'&&bookDemo()?bookMine(b):b);repriced()
+ let [t,b]=await Promise.all([takes?null:get('takes.json'+takesV),get('book.json')]);if(t){takes=t;takesMore()}if(b)setBook(typeof bookMine==='function'&&bookDemo()?bookMine(b):b);repriced()
 }
-const takesV='?v=120'
+const takesV='?v=130'
+// the large range (range2.js) comes in a file of its own, after everything the first page needs
+function takesMore(){let go=()=>fetch('takes2.json'+takesV,{priority:'low'}).then(r=>r.ok?r.json():null).then(t=>{if(t){Object.assign(takes,t);repriced()}}).catch(()=>{takesMore.asked=0});if(takesMore.asked)return;takesMore.asked=1;page==='home'||!page?setTimeout(go,1500):go()}
 // what is on the screen learns the new price
 function repriced(){
  clearTimeout(repriced.wait);repriced.wait=setTimeout(()=>{priceIn.clear();try{if(page==='design'&&$('price')&&o)refreshPrices();else if(page==='design'&&$('grid')&&market.list)filter(Math.max(24,market.n));if(page==='order'){orderItems();orderBill()}if($('decorDock'))studio?.redraw?.();if(page==='home')retitle()}catch(e){console.warn('reprice',e)}},60)
@@ -146,6 +155,7 @@ function priceLines(v,{sheets=null,cad=true,take=takeOf(v)}={}){
  let paint=0;for(let [k,a] of fins){paint+=a;line('fin',k,a)}
  let n=take.n,leaves=n.door.length+n.drawer,one=Math.min(1,N),more=Math.max(0,N-1),parts=Math.min(n.part,rate('n.hand.partmax'))
  if(n.part){line('make','cnc.cut',one*rate('n.cnc.first')+more*rate('n.cnc.next'))}
+ if(take.x.carve)line('make','cnc.carve',take.x.carve)
  if(cad&&ownDrawing(v))line('make','cnc.cad',1/Math.max(1,v.qty||1))
  line('make','work.hand',rate('n.hand.base')+one*rate('n.hand.first')+more*rate('n.hand.next')+parts*rate('n.hand.part')+leaves*rate('n.hand.leaf'))
  line('bits','glue.pva',glued*rate('n.glue'));line('bits','glue.hpl',side*rate('n.hplglue'));line('bits','bit.screw',parts*rate('n.screw'));line('bits','bit.dowel',parts*rate('n.dowel'));line('bits','bit.sand',paint*rate('n.sand'))

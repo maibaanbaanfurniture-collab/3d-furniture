@@ -56,7 +56,8 @@ function fxFor(v){
  let baked=!!roomEdit?.preview;if(baked||isProp(v))return []
  if(isWindow(v))return isDoor(v)?['led','hook','lock','plug']:['led','shelf','hook','rail']
  if(isDecor(v))return ['led','hook','rail','plug','shelf','lamp']
- return Object.keys(fxTypes).filter(t=>fxTypes[t].zone?t==='door'?zonesOf(v).some(z=>z.kind==='face'||z.kind==='bay'):zonesOf(v).length:true)
+ let soft=/^(sofa|chair|bench|stool)$/.test(products[v.id].type)?/^(peg|board|vent|deco|wine|shoe|divider|arm|stand|cushion|organ)$/:null
+ return Object.keys(fxTypes).filter(t=>!soft?.test(t)&&(fxTypes[t].zone?fxLeafy(t)?zonesOf(v).some(z=>z.kind==='face'||z.kind==='bay'):zonesOf(v).length:true))
 }
 const lineBtn=()=>'<button class="pillBtn mini" id="lineBtn" aria-pressed="'+!!lineMode+'" aria-label="เส้นขนาด" onclick="toggleLines()">'+svg('M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3')+'<span>เส้นขนาด</span></button>'
 function editor(){
@@ -76,7 +77,7 @@ function editor(){
 }
 const canDress=v=>isBed(v)||[1,2,3,8,9,10,11,12,13,14,15,0].includes(v.id)||products[v.id].ex!=null||sampled(v)||isDecor(v)&&['Tana','Hako','Oru'].includes(styleOf(v))
 function pinExamples(){examplesPinned=!examplesPinned;let b=$('dressBtn');b.setAttribute('aria-pressed',examplesPinned);b.lastChild.textContent=examplesPinned?'เอาของออก':'ลองวางของ';stage.dress()}
-const fxPlain=t=>{let k=fxTypes[t],a={t,f:'f',x:0,y:0,z:0};if(k.w)a.w=k.w[2];if(k.h)a.h=k.h[2];if(k.d)a.d=k.d[2];if(k.n)a.n=t==='plug'?1:0;if(t==='wheel')a.f='u';return a}
+const fxPlain=t=>{let k=fxTypes[t],a={t,f:'f',x:0,y:0,z:0};if(k.w)a.w=k.w[2];if(k.h)a.h=k.h[2];if(k.d)a.d=k.d[2];if(k.n)a.n=t==='plug'?1:0;if(fxFooted(t))a.f='u';if(fxTopOnly(t))a.f='t';if(fxMore[t])a.n=fxLast[t]??10;return a}
 // a function as it is about to be put on: in the design picked from the list
 const freshFx=t=>{let a=fxPlain(t);if(setTab==='more'&&fxPick?.t===t&&fxPick.at==null)a.n=fxPick.n;return a}
 function paint(){stage?.refresh()}
@@ -108,9 +109,11 @@ function mountDesign(){
  }
  // the white figure for scale (manikin.js): quick while something changes, smooth once it is at rest
  let fig=null,figBox=null,figWait=0,figNow=0
+ // worked out as if everything that is shown on the piece had already come to rest there
+ function posed(f){if(!examplesPinned||ghost||baked()||asm)return f();let was=dressed;dressed=1;drop();if(extras){extras.visible=true;manDress=extras}try{return f()}finally{manDress=null;dressed=was;drop()}}
  function figure(look){
   clearTimeout(figWait);if(!live)return;let on=man.on&&manFor(o)&&!asm&&body;if(fig){scene.remove(fig);fig=null}
-  if(on){let q=manPose(manNow(),man.h/100,o,body),t=$('manTell');fig=manFigure(q,man.h/100,false);scene.add(fig);figBox=new T.Box3().setFromObject(fig).union(new T.Box3().setFromObject(body));if(t){t.textContent=q.tell;t.classList.toggle('bad',!!q.bad)}
+  if(on){let q=posed(()=>manPose(manNow(),man.h/100,o,body)),t=$('manTell');fig=manFigure(q,man.h/100,false);scene.add(fig);figBox=new T.Box3().setFromObject(fig).union(new T.Box3().setFromObject(body));if(t){t.textContent=q.tell;t.classList.toggle('bad',!!q.bad)}
    if(look){let s=q.view?{...q.view,x:0,y:0,zoom:1}:start();goal={...s,yaw:s.yaw+Math.round((view.yaw-s.yaw)/6.28319)*6.28319}}figWait=setTimeout(()=>{if(!live||!fig||asm)return;scene.remove(fig);fig=manFigure(q,man.h/100,true);scene.add(fig);request()},240)}
   padNow=padNow&&[...padNow];request()
  }
@@ -197,7 +200,7 @@ function mountDesign(){
  function hostSpot(old,j,p,f){
   let h=o.add[j],a={...old,on:'add:'+j,f};if(isWindow(o)&&a.r)a.r=0
   if(a.t==='drawer'){a.x=p.x;a=fitOn(h,a);if(a.w<20||a.h<6)return null;let clash=(o.add||[]).some((b,i)=>b.t==='drawer'&&hostAt(b)===j&&i!==run?.i&&Math.abs(b.x-a.x)<(b.w+a.w)/200-.004);return {a,ok:!clash,kind:'under'}}
-  Object.assign(a,{x:p.x,y:p.y-(a.t==='mirror'?a.h/200:0),z:p.z});a=fitOn(h,a)
+  Object.assign(a,{x:p.x,y:p.y-(fxTall(a)?a.h/200:0),z:p.z});a=fitOn(h,a)
   if(f==='f'&&h.t!=='shelf'){ // rest on the highest rib of the front
    let g=units[j].g,r=new T.Raycaster(),n=new T.Vector3(0,0,-1).transformDirection(g.matrixWorld),top=0,w=(a.w||(a.t==='plug'?fxSpan(a)-.6:4))/200,y0=a.y+(a.h?a.h/200:0);r.far=.06
    for(let i=-3;i<=3;i++){let q=new T.Vector3(a.x+(a.r?0:w*i/3*.96),y0+(a.r?w*i/3*.96:0),.055).applyMatrix4(g.matrixWorld);r.set(q,n);let hit=r.intersectObject(g,true).find(h=>shownUp(h.object)&&!h.object.userData.beam&&ownerOf(h.object)===j);if(hit)top=Math.max(top,.055-hit.distance)}
@@ -222,7 +225,7 @@ function mountDesign(){
   let mates=o.add.filter(b=>hostAt(b)===chosen),order={led:['u','f','t'],drawer:['u'],hook:['f'],grip:['f']}[t]||['t','f','u']
   for(let f of order){if(!fxFits(h,t,f))continue
    let D=(f==='f'?h.h||0:h.d)/100,W=h.w/200,a=freshFx(t);if(f==='f'&&h.t!=='shelf'&&a.h)a.h=Math.min(a.h,Math.round(h.h*.7));for(let [x,y] of [[0,.5],[-.5,.5],[.5,.5],[0,.8],[0,.2],[-.75,.5],[.75,.5],[-.5,.8],[.5,.8],[-.5,.2],[.5,.2]]){
-    let q=hostSpot(a,chosen,new T.Vector3(x*W,f==='f'?y*D+(a.t==='mirror'?a.h/200:0):0,f==='f'?0:y*D),f);if(!q?.ok)continue
+    let q=hostSpot(a,chosen,new T.Vector3(x*W,f==='f'?y*D+(fxTall(a)?a.h/200:0):0,f==='f'?0:y*D),f);if(!q?.ok)continue
     let [w,v]=spread(q.a);if(t!=='drawer'&&mates.some(b=>b.f===f&&Math.abs(b.x-q.a.x)<w+spread(b)[0]+.01&&Math.abs((f==='f'?b.y:b.z)-(f==='f'?q.a.y:q.a.z))<v+spread(b)[1]+.01))continue
     return q}}
   return null
@@ -233,7 +236,7 @@ function mountDesign(){
   if(o.add?.length){let q=onHost(old,r);if(q)return q}
   let lift=body.userData.lift||0;r.ray.origin.y-=lift
   if(k.zone)return zoneSpot(a,(z)=>{let n=new T.Vector3(...faceAt(z.f,0,0,1)),d=r.ray.direction.dot(n);if(d>-.04)return null;let t=(z.at-r.ray.origin.dot(n))/d,p=r.ray.at(t,new T.Vector3());return [faceU(z.f,p)-grab[0],p.y-grab[1],t]})
-  if(old.t==='wheel'){r.ray.origin.y+=lift;let h=r.intersectObject(body,true).find(h=>shownUp(h.object)&&ownerOf(h.object)<0&&!exampleOnly(h.object.userData.part)),p=h?.point;if(!p){let t=-r.ray.origin.y/r.ray.direction.y;if(t<0)return null;p=r.ray.at(t,new T.Vector3());if(Math.abs(p.x)>o.w/200+.25||Math.abs(p.z)>o.d/200+.25)return null}
+  if(fxFooted(old.t)){r.ray.origin.y+=lift;let h=r.intersectObject(body,true).find(h=>shownUp(h.object)&&ownerOf(h.object)<0&&!exampleOnly(h.object.userData.part)),p=h?.point;if(!p){let t=-r.ray.origin.y/r.ray.direction.y;if(t<0)return null;p=r.ray.at(t,new T.Vector3());if(Math.abs(p.x)>o.w/200+.25||Math.abs(p.z)>o.d/200+.25)return null}
    let q=footSpot(p.x,p.z);return q&&{a:share(o,{...a,f:'u'},new T.Vector3(q[0],0,q[1])),ok:true}}
   r.ray.origin.y+=lift
   let h=r.intersectObject(body,true).find(h=>!h.object.userData.beam&&!h.object.userData.view&&shownUp(h.object)&&ownerOf(h.object)<0&&!exampleOnly(h.object.userData.part))
@@ -241,6 +244,7 @@ function mountDesign(){
    if(g){a.f=g.f;if(a.w)a.w=Math.min(a.w,Math.floor(g.half*200));let m=Math.max(0,g.half-(a.w||0)/200),u=Math.max(-m,Math.min(m,faceU(g.f,g.p))),y=g.p.y-lift-(old.t==='mirror'?a.h/200:0);return {a:share(o,a,new T.Vector3(...faceAt(g.f,u,Math.max(0,y),Math.abs(({b:g.p.z,l:g.p.x,r:g.p.x})[g.f])))),ok:true}}}
   if(!h||/^soft/.test(h.object.userData.part||''))return null
   let n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.dot(r.ray.direction)>0)n.negate()
+  if(fxMore[a.t]&&!/^(pocket|cushion)$/.test(a.t)&&/^(fabric|knit|leather)$/.test(h.object.userData.tex||''))return null
   let back=shutHit(h,movers.find(m=>m.meshes.includes(h.object)));if(back)n.transformDirection(h.turned);try{return surface1()}finally{back?.()}
   function surface1(){
   let f=n.y>.7?'t':n.y<-.7?'u':Math.abs(n.x)>Math.abs(n.z)?n.x>0?'r':'l':n.z>0?'f':'b';if(!k.on.includes(f))return null
@@ -248,7 +252,26 @@ function mountDesign(){
   if(isWindow(o)&&a.w&&f!=='t'&&f!=='u'){let y=h.point.y-lift,post=Math.abs(h.point.x)>o.w/200-.09&&y>.10&&y<o.h/100-.10;if(post&&a.t!=='led')return null;if(a.t==='led')a.r=post?1:0}
   a.f=f;let m=movers.find(m=>m.meshes.includes(h.object)),up=h.object;for(;up;up=up.parent)if(up.userData.head)a.on='head';if(m&&m.key!=='sash'&&(f==='f'||f==='b'))a.on=m.key
   if(isWindow(o)&&h.object.parent!==body){if(a.w||['Kage','Sudare'].includes(styleOf(o)))return null;let i=leafIds.indexOf(h.object.parent);if(i>=0)a.on='leaf:'+i}
-  let p=h.point.clone();settleWide(a,p,f,n);p.y-=lift;if(old.t==='mirror')p.y=Math.max(0,p.y-a.h/200);return {a:share(o,a,p),ok:true}}
+  let p=h.point.clone();settleWide(a,p,f,n);p.y-=lift;if(fxTall(a))p.y=Math.max(0,p.y-a.h/200);fxKeep(o,a,p);onLeaf(a,p);let ok=roomFor(a,p,f,m,lift);return {a:share(o,a,p),ok,...(ok?{}:{say:fxTopOnly(a.t)?'ช่องนี้เตี้ยเกินไปสำหรับ'+k.name:'พื้นที่ไม่พอ ลองเลื่อนหรือย่อขนาด'})}}
+ }
+ // the new headings need something behind all of their width and height, on one leaf or on none, and air above what stands on a top
+ function roomFor(a,p,f,m,lift){
+  let k=fxTypes[a.t];if(!fxMore[a.t]||fxFooted(a.t))return true
+  let r=new T.Raycaster(),hit=()=>r.intersectObject(body,true).find(h=>!h.object.userData.beam&&shownUp(h.object)&&ownerOf(h.object)<0&&!exampleOnly(h.object.userData.part))
+  if(k.flat){let rise=fxRise(a,o),w=Math.max(.02,(a.w||12)/200-.02),d=Math.max(.02,(a.d||10)/200-.02);if(f!=='t')return true;r.far=rise;for(let [x,z] of [[0,0],[-w,-d],[w,-d],[-w,d],[w,d]]){r.set(new T.Vector3(p.x+x,p.y+lift+.012,p.z+z),new T.Vector3(0,1,0));if(hit())return false}
+   r.far=.06;let n=0;for(let [x,z] of [[-w,-d],[w,-d],[-w,d],[w,d]]){r.set(new T.Vector3(p.x+x,p.y+lift+.03,p.z+z),new T.Vector3(0,-1,0));if(hit())n++}return n>2}
+  let face=new T.Vector3(...faceAt(f,0,0,1)),side=f==='l'||f==='r'?new T.Vector3(0,0,1):new T.Vector3(1,0,0),w=(a.w||10)/200*.92,h=(a.h||6)/100,n=0;r.far=.12
+  for(let i of [-1,0,1])for(let j of [.06,.5,.94]){r.set(p.clone().addScaledVector(side,w*i).add(new T.Vector3(0,lift+(k.tall?h*j:(j-.5)*h),0)).addScaledVector(face,.06),face.clone().negate());let q=hit();if(q&&movers.find(m=>m.meshes.includes(q.object))===m)n++}
+  return n>(k.tall?7:6)
+ }
+ function allFour(a){let W=o.w/200,D=o.d/200,list=cutFx(o.add,q=>fxFooted(q.t)).list;for(let [x,z] of [[-1,1],[1,1],[-1,-1],[1,-1]]){let q=footSpot(x*W*.98,z*D*.98);if(q)list.push(share(o,{t:a.t,f:'u',n:a.n||0,...(a.h?{h:a.h}:{})},new T.Vector3(q[0],0,q[1])))}select(-1);o.add=list;settings();notify('ใส่'+fxTypes[a.t].name+'ครบ 4 มุมแล้ว')}
+ // what is fixed on one leaf swings with it: it stays within that leaf, never across the gap to the next one
+ function onLeaf(a,p){
+  let m=a.on&&!hostOf(o,a)&&(a.f==='f'||a.f==='b')&&movers.find(m=>m.key===a.on&&m.key!=='sash'&&m.meshes.length);if(!m)return p
+  let S=sizeOf(o),b=new T.Box3();for(let q of m.meshes)if(!/^pull/.test(q.userData.part||''))b.union(boxOf(q.geometry));if(b.isEmpty())return p
+  let x0=b.min.x*S[0]+.004,x1=b.max.x*S[0]-.004,y0=b.min.y*S[1]+.004,y1=b.max.y*S[1]-.004,cl=(v,a,b)=>a>b?(a+b)/2:Math.max(a,Math.min(b,v)),tall=fxTall(a)
+  if(a.w)a.w=Math.max(5,Math.min(a.w,Math.floor((a.r?y1-y0:x1-x0)*100+.001)));if(tall)a.h=Math.max(5,Math.min(a.h,Math.floor((y1-y0)*100+.001)))
+  let w=a.r?.01:(a.w||4)/200,h=a.r?a.w/200:.012;p.x=cl(p.x,x0+w,x1-w);p.y=tall?cl(p.y,y0,y1-a.h/100):cl(p.y,y0+h,y1-h);return p
  }
  // wide things stay within the face and rest on its highest ribs, not down in a groove
  function settleWide(a,p,f,n){
@@ -262,7 +285,7 @@ function mountDesign(){
  // drawers and doors stand in a frame of the piece: keep them inside it, side by side, never on top of each other
  function zoneSpot(a,hitAt){
   let best=null
-  for(let z of zonesOf(o)){if(a.t==='door'&&z.kind!=='face'&&z.kind!=='bay')continue
+  for(let z of zonesOf(o)){if(fxLeafy(a.t)&&z.kind!=='face'&&z.kind!=='bay')continue
    let q=hitAt(z);if(!q)continue;let e=near(z,q[0],q[1])+(q[2]||0)*.001;if(!best||e<best.e)best={z,q,e}}
   if(!best||best.e>.45)return null
   let {z,q}=best,W=z.a[1]-z.a[0],H=z.y[1]-z.y[0],k=fxTypes[a.t],cm=x=>Math.floor(x*100+.001);a.f=z.f
@@ -273,7 +296,8 @@ function mountDesign(){
   // settle against a neighbour, the middle or the edge when close to it
   let tries=[[z.a[0]+w/2,y],[z.a[1]-w/2,y],[(z.a[0]+z.a[1])/2,y],...others.flatMap(b=>[[b[1]+w/2+.004,y],[b[0]-w/2-.004,y],[u,b[3]+.004],[u,b[2]-h-.004],[(b[0]+b[1])/2,b[3]+.004],[(b[0]+b[1])/2,b[2]-h-.004],[b[1]+w/2+.004,b[2]],[b[0]-w/2-.004,b[2]]])].filter(([U,Y])=>U>=z.a[0]+w/2-.001&&U<=z.a[1]-w/2+.001&&Y>=z.y[0]-.001&&Y<=z.y[1]-h+.001&&!clash(U,Y)).map(([U,Y])=>[U,Y,Math.hypot(U-u,Y-y)]).sort((a,b)=>a[2]-b[2])
   let free=!clash(u,y);if(tries[0]&&(tries[0][2]<.03||!free)){[u,y]=tries[0];free=true}
-  return {a:share(o,a,new T.Vector3(...faceAt(z.f,u,y,z.at))),ok:free,kind:z.kind}
+  let out=share(o,a,new T.Vector3(...faceAt(z.f,u,y,z.at)));if(free&&z.kind==='bed'&&bedDepth({...o,add:(o.add||[]).filter((_,i)=>i!==run?.i)},out,z.depth)<.25)return {a:out,ok:false,kind:z.kind,say:'มุมนี้ชนกับลิ้นชักอีกด้าน เลื่อนไปอีกนิด'}
+  return {a:out,ok:free,kind:z.kind}
  }
  // castors go where the piece touches the floor: anywhere under a plinth, otherwise under the nearest leg
  let feet=null,feetOf=''
@@ -287,21 +311,21 @@ function mountDesign(){
   let wide=feet.length<40&&feet.some(q=>Math.hypot(q[0]-b[0],q[1]-b[1])>.2)&&n<3;return wide?[b[0]-Math.sign(b[0])*.045,b[1]-Math.sign(b[1])*.045]:m
  }
  // room taken by a function on its face: half width and half height
- const spread=a=>{let w=(a.w||Math.max(7,fxSpan(a)))/200,h=(a.h||(a.t==='lamp'?26:a.t==='grip'?fxAt(a)?.s===4?32:17:8))/200;return a.r?[h,w]:[w,h]}
- function crowded(a,p){let [w,h]=spread(a),u=faceU(a.f,p)??p.x;return (o.add||[]).some(b=>{if(b.f!==a.f||hostOf(o,b))return false;let q=placeOf(o,b),[W,H]=spread(b),y=q.y+(b.h?b.h/200:0),d=a.f==='t'?Math.abs(p.z-q.z):Math.abs(p.y+(a.h?a.h/200:0)-y);return Math.abs((faceU(b.f,q)??q.x)-u)<w+W+.02&&d<h+H+.02})}
+ const spread=a=>{let w=(a.w||(fxTypes[a.t].flat?a.t==='arm'?30:20:Math.max(7,fxSpan(a))))/200,h=(fxTypes[a.t].flat?a.d||16:a.h||(a.t==='lamp'?26:a.t==='grip'?fxAt(a)?.s===4?32:17:8))/200;return a.r?[h,w]:[w,h]}
+ function crowded(a,p){let [w,h]=spread(a),u=faceU(a.f,p)??p.x;return (o.add||[]).some(b=>{if(b.f!==a.f||hostOf(o,b))return false;let q=placeOf(o,b),[W,H]=spread(b),y=q.y+(b.h&&!fxTypes[b.t].flat?b.h/200:0),d=a.f==='t'?Math.abs(p.z-q.z):Math.abs(p.y+(a.h?a.h/200:0)-y);return Math.abs((faceU(b.f,q)??q.x)-u)<w+W+.02&&d<h+H+.02})}
  // a sensible first place when a function is tapped instead of dragged
  function autoSpot(t){
   let up=onChosen(t);if(up)return up
   let k=fxTypes[t],a=freshFx(t),W=o.w/200,D=o.d/200,H=o.h/100,r=c.getBoundingClientRect(),taken=(o.add||[]).filter(b=>b.t===t).map(b=>placeOf(o,b))
   if(k.zone){let zs=zonesOf(o),got=null;for(let size of [1,.7,.45])for(let z of zs)for(let fy of [.5,.15,.85])for(let fu of [.5,.2,.8,.35,.65]){let q=zoneSpot({...a,w:Math.max(k.w[0],Math.round(a.w*size)),h:Math.max(k.h[0],Math.round(a.h*size))},y=>y.f===z.f&&y.at===z.at&&y.a[0]===z.a[0]&&y.y[0]===z.y[0]?[z.a[0]+(z.a[1]-z.a[0])*fu,z.y[0]+(z.y[1]-z.y[0])*fy,0]:null);if(q?.ok)return q}return got}
-  if(t==='wheel'){for(let [x,z] of [[-W,D],[W,D],[-W,-D],[W,-D],[0,D],[0,-D],[-W,0],[W,0]]){let q=footSpot(x*.98,z*.98);if(q&&!taken.some(p=>Math.hypot(p.x-q[0],p.z-q[1])<.07))return {a:share(o,a,new T.Vector3(q[0],0,q[1])),ok:true}}return null}
+  if(fxFooted(t)){taken=(o.add||[]).filter(b=>fxFooted(b.t)).map(b=>placeOf(o,b));for(let [x,z] of [[-W,D],[W,D],[-W,-D],[W,-D],[0,D],[0,-D],[-W,0],[W,0]]){let q=footSpot(x*.98,z*.98);if(q&&!taken.some(p=>Math.hypot(p.x-q[0],p.z-q[1])<.07))return {a:share(o,a,new T.Vector3(q[0],0,q[1])),ok:true}}return null}
   // try visible points of the model until one is allowed and free
-  let list=[];for(let i=1;i<260;i++){let e={clientX:r.left+r.width*(.22+.6*((i*.618)%1)),clientY:r.top+r.height*(.18+.62*((i*.377+.3)%1))},q=spot(a,e);if(!q)continue;let p=placeOf(o,q.a);if(taken.some(b=>b.distanceTo(p)<.16)||crowded(q.a,p))continue;let u=faceU(q.a.f,p)||p.x,w=(a.w||10)/200,half=(q.a.f==='l'||q.a.f==='r'?D:W);list.push([Math.abs(u)*.4+Math.max(0,Math.abs(u)+w-half)*4+(q.a.f==='f'||q.a.f==='t'?0:.5)+Math.abs(p.y-H*.6)*.3,q])}
+  let list=[],n0=0;for(let i=1;i<260;i++){if(fxMore[t]&&(list.length>9||++n0>90))break;let e={clientX:r.left+r.width*(.22+.6*((i*.618)%1)),clientY:r.top+r.height*(.18+.62*((i*.377+.3)%1))},q=spot(a,e);if(q&&!q.ok&&fxMore[t]&&a.w&&!fxTopOnly(t))for(let s of [.75,.55]){let b={...a,w:Math.max(k.w[0],Math.round(a.w*s))};if(k.h)b.h=Math.max(k.h[0],Math.round(a.h*s));q=spot(b,e);if(!q||q.ok)break}if(!q?.ok)continue;let p=placeOf(o,q.a);if(taken.some(b=>b.distanceTo(p)<.16)||crowded(q.a,p))continue;let u=faceU(q.a.f,p)||p.x,w=(a.w||10)/200,half=(q.a.f==='l'||q.a.f==='r'?D:W);list.push([Math.abs(u)*.4+Math.max(0,Math.abs(u)+w-half)*4+(q.a.f==='f'||q.a.f==='t'?0:.5)+Math.abs(p.y-H*.6)*.3,q])}
   return list.sort((a,b)=>a[0]-b[0])[0]?.[1]||null
  }
  function put(q,say){
   if(!q)return notify('ชิ้นนี้ไม่มีที่ให้วาง'+say),false
-  if(!q.ok)return notify('ตรงนี้มีของอยู่แล้ว ลองเลื่อนไปอีกนิด'),false
+  if(!q.ok)return notify(q.say||'ตรงนี้มีของอยู่แล้ว ลองเลื่อนไปอีกนิด'),false
   if((o.add||[]).length>=40)return notify('ใส่ได้สูงสุด 40 รายการต่อชิ้น'),false
   let next={};if(q.kind==='bed'&&!o.box){next.box=1;notify('เปลี่ยนเป็นฐานทึบให้แล้ว เพื่อใส่ลิ้นชัก')}
   if(q.host>=0||q.kind==='under'&&hostAt(q.a)>=0)notify('ติดบน'+fxTypes[o.add[hostAt(q.a)].t].name+'ให้แล้ว')
@@ -326,7 +350,7 @@ function mountDesign(){
    e.preventDefault();chip.style.transform='translate('+e.clientX+'px,'+e.clientY+'px)';chip.style.marginLeft=e.clientX+chip.offsetWidth+22>innerWidth?-chip.offsetWidth-12+'px':''
    let r=c.getBoundingClientRect(),inside=e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom&&!document.elementFromPoint(e.clientX,e.clientY)?.closest('.settings,.switches,.viewSide')
    build(o.add);q=inside?spot(freshFx(t),e):null;let good=q?.ok
-   build(good?[...(o.add||[]),q.a]:o.add);scene.userData.picked=good?units.at(-1)?.g:null;chip.classList.toggle('on',!!good);chip.classList.toggle('no',inside&&!good);chip.lastChild.textContent=good?measure(q.a):inside?(q?'มีของอยู่แล้ว':'วางตรงนี้ไม่ได้'):fxTypes[t].name;request()
+   build(good?[...(o.add||[]),q.a]:o.add);scene.userData.picked=good?units.at(-1)?.g:null;chip.classList.toggle('on',!!good);chip.classList.toggle('no',inside&&!good);chip.lastChild.textContent=good?measure(q.a):inside?(q?q.say||'มีของอยู่แล้ว':'วางตรงนี้ไม่ได้'):fxTypes[t].name;request()
   }
   let end=e=>{
    b.removeEventListener('pointermove',move);b.removeEventListener('pointerup',end);b.removeEventListener('pointercancel',end);chip?.remove();document.body.classList.remove('fxDragging');clearTimeout(wait);carry=false;b.classList.remove('held')
@@ -344,16 +368,17 @@ function mountDesign(){
   let h=hostOf(o,o.add[i]);if(h){let a={...o.add[i]};if(n)a.f==='f'?a.y=cm/100:a.z=h.d/100-cm/100;else a.x=cm/100-h.w/200+fxHalf(a);return edit1(i,fitOn(h,a))}
   let a={...o.add[i]},p=placeOf(o,a),up=a.f==='t'||a.f==='u',half=a.f==='l'||a.f==='r'?o.d/200:o.w/200,m=cm/100,wide=fxHalf(a)
   let u=faceU(a.f,p),y=p.y,at=Math.abs(({f:p.z,b:p.z,l:p.x,r:p.x})[a.f]||0);run={i}
-  if(up){if(n)p.z=o.d/200-m;else p.x=m-o.w/200+wide;p.x=Math.max(-o.w/200,Math.min(o.w/200,p.x));p.z=Math.max(-o.d/200,Math.min(o.d/200,p.z));if(a.t==='wheel'){let q=footSpot(p.x,p.z);if(q)[p.x,p.z]=q}a=share(o,a,p)}
+  if(up){if(n)p.z=o.d/200-m;else p.x=m-o.w/200+wide;p.x=Math.max(-o.w/200,Math.min(o.w/200,p.x));p.z=Math.max(-o.d/200,Math.min(o.d/200,p.z));if(fxFooted(a.t)){let q=footSpot(p.x,p.z);if(q)[p.x,p.z]=q}fxKeep(o,a,p);a=share(o,a,p)}
   else{if(n)y=m-(body.userData.lift||0);else u=m-half+wide
    if(fxTypes[a.t].zone){let z0=zoneFor(o,a),q=zoneSpot(a,z=>z.f===z0.f&&z.at===z0.at&&z.a[0]===z0.a[0]?[u,y+a.h/200,z.y[0]===z0.y[0]?0:1]:null);if(!q?.ok){run=null;notify('ตรงนั้นวางไม่ได้');return card()}a=q.a}
-   else a=share(o,a,new T.Vector3(...faceAt(a.f,Math.max(-half,Math.min(half,u)),Math.max(0,Math.min(o.h/100,y)),at)))}
+   else{let q=new T.Vector3(...faceAt(a.f,Math.max(-half,Math.min(half,u)),Math.max(0,Math.min(o.h/100,y)),at));fxKeep(o,a,q);onLeaf(a,q);a=share(o,a,q)}}
   run=null;edit1(i,a)
  }
  function edit1(i,a){let h=hostOf(o,a);o.add=fitAll(o.add.map((b,j)=>j===i?h?fitOn(h,a):a:b));settings();card()}
  function resize1(i,part){ // new size: keep it inside its frame
-  let a={...o.add[i],...part},h=hostOf(o,a);if(h)a=fitOn(h,a);else if(fxTypes[a.t].zone){let z0=zoneFor(o,o.add[i]),p=placeOf(o,o.add[i]);run={i};let q=zoneSpot(a,z=>z.f===z0.f&&z.at===z0.at&&z.a[0]===z0.a[0]&&z.y[0]===z0.y[0]?[faceU(a.f,p),p.y+a.h/200,0]:null);run=null;if(!q?.ok)return false;a=q.a}else if(a.w&&!a.r&&part.w){let p=placeOf(o,a),half=a.f==='l'||a.f==='r'?o.d/200:o.w/200,m=Math.max(0,half-a.w/200),ax=a.f==='l'||a.f==='r'?'z':'x';p[ax]=Math.max(-m,Math.min(m,p[ax]));a=share(o,a,p)}
-  o.add=fitAll(o.add.map((b,j)=>j===i?a:b));refreshPrices();return true
+  let a={...o.add[i],...part},h=hostOf(o,a);if(h)a=fitOn(h,a);else if(fxTypes[a.t].zone){let z0=zoneFor(o,o.add[i]),p=placeOf(o,o.add[i]);run={i};let q=zoneSpot(a,z=>z.f===z0.f&&z.at===z0.at&&z.a[0]===z0.a[0]&&z.y[0]===z0.y[0]?[faceU(a.f,p),p.y+a.h/200,0]:null);run=null;if(!q?.ok)return false;a=q.a}else if(a.w&&!a.r&&part.w){let p=placeOf(o,a),half=a.f==='l'||a.f==='r'?o.d/200:o.w/200,m=Math.max(0,half-a.w/200),ax=a.f==='l'||a.f==='r'?'z':'x';p[ax]=Math.max(-m,Math.min(m,p[ax]));fxKeep(o,a,p);onLeaf(a,p);a=share(o,a,p)}else if((part.h||part.d)&&!fxFooted(a.t)){let p=placeOf(o,a);fxKeep(o,a,p);onLeaf(a,p);a=share(o,a,p)}
+  // feet are all of one height, else the piece would stand on one of them
+  o.add=fitAll(o.add.map((b,j)=>j===i?a:a.t==='foot'&&b.t==='foot'?{...b,h:a.h}:b));refreshPrices();return true
  }
  function remove(i){
   let q=cutFx(o.add,(_,j)=>j===i),keep={};for(let k in opens){let n=/^add:(\d+)$/.exec(k)?.[1];if(n==null)keep[k]=opens[k];else if(q.map.has(+n))keep['add:'+q.map.get(+n)]=opens[k]}opens=keep;shown={...keep}
@@ -369,14 +394,14 @@ function mountDesign(){
   (k.w?slide('w',a.t==='led'||a.t==='rail'?'ยาว':'กว้าง'):'')+(k.h?slide('h','สูง'):'')+(k.d?slide('d','ลึก'):'')+
   '<div class="fxPlace">'+d.map(([s,n],j)=>'<label><span>'+s+'</span><input type="number" id="fx-p-'+j+'" data-place="'+j+'" value="'+Math.round(n*100)+'" aria-label="'+s+' เซนติเมตร"></label>').join('')+'</div>'+
   (onto.length?'<div class="fxOn"><small>ติดเพิ่มบน'+k.name+'นี้</small><div>'+onto.map(t=>'<button data-onto="'+t+'" title="'+fxTypes[t].name+' '+money(fxPrice(freshFx(t)))+'" aria-label="ติด'+fxTypes[t].name+'บน'+k.name+'">'+svg(fxTypes[t].icon)+'</button>').join('')+'</div></div>':'')+
-  '<div class="fxActs">'+(fxPaintable(a)?'<button data-act="paint">'+svg('M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10zM7.500 11v.010M11 7.500v.010M15.500 8.500v.010')+'<span>สี</span></button>':'')+(m?'<button data-act="open">'+svg(a.t==='door'?'M5 21V3h9v18M14 6l5 2v13h-5M3 21h18':'M3 8h18v9H3zM9 12h6M12 17v4M9 19l3 2 3-2')+'<span>'+((opens[m.key]||0)>.5?'ปิด':'เปิด')+'</span></button>':'')+(k.turn?'<button data-act="turn">'+svg('M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5')+'<span>หมุน</span></button>':'')+(a.t==='wheel'?'<button data-act="four">'+svg('M4 4h16v16H4zM4 4h3v3H4zM17 4h3v3h-3zM4 17h3v3H4zM17 17h3v3h-3z')+'<span>ครบ 4 มุม</span></button>':'<button data-act="twin">'+svg('M8 8h12v12H8zM16 8V4H4v12h4')+'<span>ทำซ้ำ</span></button>')+'<button data-act="drop" class="remove">'+svg('M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13')+'<span>เอาออก</span></button></div>'
+  '<div class="fxActs">'+(fxPaintable(a)?'<button data-act="paint">'+svg('M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10zM7.500 11v.010M11 7.500v.010M15.500 8.500v.010')+'<span>สี</span></button>':'')+(m?'<button data-act="open">'+svg(a.t==='door'?'M5 21V3h9v18M14 6l5 2v13h-5M3 21h18':'M3 8h18v9H3zM9 12h6M12 17v4M9 19l3 2 3-2')+'<span>'+((opens[m.key]||0)>.5?'ปิด':'เปิด')+'</span></button>':'')+(k.turn?'<button data-act="turn">'+svg('M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5')+'<span>หมุน</span></button>':'')+(fxFooted(a.t)?'<button data-act="four">'+svg('M4 4h16v16H4zM4 4h3v3H4zM17 4h3v3h-3zM4 17h3v3H4zM17 17h3v3h-3z')+'<span>ครบ 4 มุม</span></button>':'<button data-act="twin">'+svg('M8 8h12v12H8zM16 8V4H4v12h4')+'<span>ทำซ้ำ</span></button>')+'<button data-act="drop" class="remove">'+svg('M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13')+'<span>เอาออก</span></button></div>'
   e.querySelector('.shutCard').onclick=()=>select(-1)
   e.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>edit1(i,{...o.add[i],[fxAt(o.add[i])?'s':'n']:+b.dataset.n}));fxShot($('fxMini'),a.t,a.n||0,112)
   e.querySelectorAll('[data-size]').forEach(q=>{let key=q.dataset.size,twin=e.querySelector((q.type==='range'?'#fx-n-':'#fx-r-')+key);let go=()=>{let n=Math.round(+q.value);if(!q.value||n<+q.min||n>+q.max)return;if(resize1(i,{[key]:n})){twin.value=n;$('fxPriceNow').textContent=money(fxPrice(o.add[i]))}else q.value=twin.value=o.add[i][key];track()};q.oninput=go;q.onchange=()=>{q.value=twin.value=o.add[i][key];settings()}})
   e.querySelectorAll('[data-place]').forEach(q=>q.onchange=()=>{if(q.value!=='')moveTo(i,+q.dataset.place,+q.value)})
   e.querySelectorAll('[data-onto]').forEach(b=>b.onclick=()=>{fxOpen(b.dataset.onto);if(matchMedia('(max-width:760px)').matches)e.hidden=true})
   e.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>({kind(){fxOpen(a.t,i);if(matchMedia('(max-width:760px)').matches)e.hidden=true},paint(){select(-1);pickPart('add:'+i)},open(){flip(m.key);card()},turn(){edit1(i,{...o.add[i],r:o.add[i].r?0:1})},drop(){remove(i)},
-   four(){let W=o.w/200,D=o.d/200,list=cutFx(o.add,q=>q.t==='wheel').list;for(let [x,z] of [[-1,1],[1,1],[-1,-1],[1,-1]]){let q=footSpot(x*W*.98,z*D*.98);if(q)list.push(share(o,{t:'wheel',f:'u',n:a.n||0},new T.Vector3(q[0],0,q[1])))}select(-1);o.add=list;settings();notify('ใส่ล้อครบ 4 มุมแล้ว')},
+   four(){allFour(a)},
    twin(){let q;if(h){let w=(a.w&&!a.r?a.w:14)/100+.02;for(let s of [1,-1,2,-2]){let b=fitOn(h,{...a,x:a.x+s*w});if(Math.abs(b.x-a.x)>w*.9&&!o.add.some(c=>hostAt(c)===hostAt(a)&&c.f===a.f&&Math.abs(c.x-b.x)<w*.9)){q={a:b,ok:true};break}}if(!q){let j=chosen;chosen=hostAt(a);q=onChosen(a.t)||autoSpot(a.t);chosen=j;if(q)q.a={...q.a,n:a.n,...(a.s?{s:1}:{})}}}else if(k.zone){let p=placeOf(o,a),z0=zoneFor(o,a);for(let s of [1,-1,2,-2,3,-3]){q=zoneSpot({...a},z=>z.f===z0.f&&z.at===z0.at&&z.a[0]===z0.a[0]&&z.y[0]===z0.y[0]?[faceU(a.f,p)+s*(a.w/100+.004),p.y+a.h/200,0]:null);if(q?.ok)break}if(!q?.ok)q=autoSpot(a.t);if(q?.ok)q.a={...q.a,n:a.n,...(a.s?{s:1}:{})}}else{let p=placeOf(o,a),s=(a.w||14)/100+.04;p.add(new T.Vector3(...faceAt(a.f==='t'||a.f==='u'?'f':a.f,a.r?0:s,a.r?s:0,0)));if(Math.abs(p.x)>o.w/200)p.x-=2*s*Math.sign(p.x);q={a:share(o,a,p),ok:true}}put(q,k.name)}})[b.dataset.act]())
   anchorCard()
  }
@@ -462,8 +487,8 @@ function mountDesign(){
   let list=[],n=k.startsWith('add:')?+k.slice(4):-1,g=k.split(':')[0];body?.traverse(m=>{if(!m.isMesh||!shownUp(m))return;let l=m.userData.look,i=ownerOf(m);if(n>=0?i===n:l===k||l?.startsWith(k+':')||(g==='door'||g==='drawer')&&k===g&&i>=0&&o.add[i]?.t===g&&l!=='handle')list.push(m)})
   if(!list.length)return;let root={id:'look'+k+list.length,parent:true,traverse:f=>list.forEach(f),updateMatrixWorld(){}};scene.userData.picked=root;request();setTimeout(()=>{if(live&&scene.userData.picked===root){scene.userData.picked=chosen>=0?units[chosen]?.g||null:null;request()}},1100)
  }
- return {redraw:()=>request(),assemble,figure,look(y){goal={yaw:y};request()},figBoxOn(){return fig&&screenBox(fig,cam)},front(){let a=Math.atan2(Math.sin(view.yaw),Math.cos(view.yaw));if(Math.abs(a)>.75){goal={...goal,yaw:view.yaw-a+Math.sign(a)*.45};request()}},stair,spot,flash,scene,cam,refresh,select,remove,flip,settle(){let q=quick;quick=true;tick();quick=q},dress(){note();request()},zoom(n){goal={zoom:Math.max(.45,Math.min(5,view.zoom*n))};request()},reset(){let s=start(),turn=Math.round((view.yaw-s.yaw)/6.28319)*6.28319;view.yaw-=turn;goal=s;request()},
-  place(t){return put(whileShut(()=>autoSpot(t)),fxTypes[t].name)},add(t){return put(whileShut(()=>autoSpot(t)),fxTypes[t].name)},get movers(){return movers},get units(){return units},get view(){return view},get opens(){return opens},get dressed(){return dressed},get chosen(){return chosen},dragging:false,
+ return {redraw:()=>request(),assemble,figure,look(y){goal={yaw:y};request()},figBoxOn(){return fig&&screenBox(fig,cam)},front(){let a=Math.atan2(Math.sin(view.yaw),Math.cos(view.yaw));if(Math.abs(a)>.75){goal={...goal,yaw:view.yaw-a+Math.sign(a)*.45};request()}},stair,spot,flash,scene,cam,refresh,select,remove,flip,settle(){let q=quick;quick=true;tick();quick=q},dress(){note();if(man.on)figure();request()},zoom(n){goal={zoom:Math.max(.45,Math.min(5,view.zoom*n))};request()},reset(){let s=start(),turn=Math.round((view.yaw-s.yaw)/6.28319)*6.28319;view.yaw-=turn;goal=s;request()},
+  place(t){let ok=put(whileShut(()=>autoSpot(t)),fxTypes[t].name);if(ok)fixFresh();if(ok&&t==='foot'&&o.add.filter(a=>a.t==='foot').length===1)allFour(o.add.at(-1));return ok},add(t){return put(whileShut(()=>autoSpot(t)),fxTypes[t].name)},get movers(){return movers},get units(){return units},get view(){return view},get opens(){return opens},get dressed(){return dressed},get chosen(){return chosen},dragging:false,
   stop(){live=false;cancelAnimationFrame(frame);watch.disconnect();removeEventListener('keydown',keys);document.querySelectorAll('.fxChip').forEach(e=>e.remove());key.shadow.dispose();floor.geometry.dispose();floor.material.dispose()}}
 }
 
@@ -511,7 +536,7 @@ const diffText=(k,i)=>{let p=products[o.id],d=cost({...o,[k]:i})-cost({...o,[k]:
 const diffNote=(k,i)=>'<small data-diff="'+k+'.'+i+'">'+(takeMem.has(takeKey({...o,[k]:i}))?diffText(k,i):'&nbsp;')+'</small>'
 let diffWait=0
 function fillDiffs(){let l=[...document.querySelectorAll('#settings [data-diff]')],go=()=>{let e=l.shift();if(!e||!e.isConnected||page!=='design')return;let [k,i]=e.dataset.diff.split('.');e.textContent=diffText(k,+i);diffWait=setTimeout(go,4)};clearTimeout(diffWait);diffWait=setTimeout(go,120)}
-const specTags=()=>(isBed(o)&&o.head<9?spec(o).replace(heads[o.head][0],s=>s.replace(' · ',' ')):spec(o)).split(' · ').map(t=>'<span>'+esc(t)+'</span>').join('')
+const specTags=()=>(isBed(o)&&o.head!==9?spec(o).replace(heads[o.head][0],s=>s.replace(' · ',' ')):spec(o)).split(' · ').map(t=>'<span>'+esc(t)+'</span>').join('')
 const setHead=(crumb,name,rest='')=>'<div class="setHead"><div class="who"><div><small>'+crumb+'</small><h1>'+name+'</h1></div><button class="resetAll" id="resetAll" onclick="resetProduct()" title="คืนค่าแบบตั้งต้น"'+(changed()?'':' hidden')+'>'+svg(setIcon.back)+'<span>เริ่มใหม่</span></button></div>'+rest+'</div>'
 function settings(){
  if(!isProp(o)){let q=tidyItem(o,origin());if(q!==o){for(let k of ['surface','color','panel','tint'])if(q[k]===undefined)delete o[k];else o[k]=q[k]}if(ppFor(o)&&!upholstered(o))o.color=ppFor(o).color}
@@ -526,7 +551,7 @@ function settings(){
  (opt?'<fieldset class="pcard"><legend>'+svg('M4 7h10M18 7h2M4 17h2M10 17h10M14 4.500v5M6 14.500v5')+opt[0]+'</legend><div class="chips" role="radiogroup" aria-label="'+opt[0]+'">'+opt[1].map((v,i)=>'<button id="opt-opt-'+i+'" role="radio" aria-checked="'+((o.opt||0)===i)+'" onclick="o.opt='+i+';settings()">'+v+'</button>').join('')+'</div></fieldset>':'')
  // the functions to add, and below them what is on the piece already
  if(fxPick&&(setTab!=='more'||fxPick.at!=null&&list[fxPick.at]?.t!==fxPick.t))fxPick=null
- let more=()=>fxPick?fxListHTML():'<fieldset class="pcard fxDock" id="fxDock" aria-label="ฟังก์ชันเสริม"><legend>'+svg('M12 5v14M5 12h14')+'เพิ่มฟังก์ชัน'+tipDot('fx')+'</legend><p class="fxHint" id="fxHint">'+fxHint()+'</p><div class="fxGrid">'+fx.map(t=>{let k=fxTypes[t],n=list.filter(a=>a.t===t).length;return '<button type="button" id="fx-'+t+'" onclick="fxOpen(\''+t+'\')" aria-label="ดูแบบ'+k.name+'ทั้งหมด">'+(n?'<em>'+n+'</em>':'')+'<i>'+svg(k.icon)+'</i><span>'+k.name+'</span><small>'+fxDesigns[t].s.length*fxDesigns[t].f.length+' แบบ</small></button>'}).join('')+'</div></fieldset>'+
+ let more=()=>fxPick?fxListHTML():'<fieldset class="pcard fxDock" id="fxDock" aria-label="ฟังก์ชันเสริม"><legend>'+svg('M12 5v14M5 12h14')+'เพิ่มฟังก์ชัน'+tipDot('fx')+'</legend><p class="fxHint" id="fxHint">'+fxHint()+'</p>'+[...fxGroups,['อื่น ๆ',fx.filter(t=>!fxGroups.some(g=>g[1].includes(t)))]].map(([head,l])=>{l=l.filter(t=>fx.includes(t));return l.length?'<h4 class="fxHead">'+head+'</h4><div class="fxGrid">'+l.map(t=>{let k=fxTypes[t],n=list.filter(a=>a.t===t).length;return '<button type="button" id="fx-'+t+'" onclick="fxOpen(\''+t+'\')" aria-label="ดูแบบ'+k.name+'ทั้งหมด">'+(n?'<em>'+n+'</em>':'')+'<i>'+svg(k.icon)+'</i><span>'+k.name+'</span><small>'+fxDesigns[t].s.length*fxDesigns[t].f.length+' แบบ</small></button>'}).join('')+'</div>':''}).join('')+'</fieldset>'+
  '<fieldset class="pcard fxList"><legend>'+svg('M5 12.500l4.500 4.500L19 7.500')+'ที่เพิ่มแล้ว <small>'+(list.length?list.length+' รายการ · '+money(list.reduce((s,a)=>s+fxPrice(a),0)):'')+'</small></legend>'+(list.length?'<div class="fxRows">'+list.map((a,i)=>{let h=hostOf(o,a);return '<div class="fxRow'+(h?' sub':'')+'" data-row="'+i+'"><button class="fxPick" onclick="stage.select('+i+')"><i>'+svg(fxTypes[a.t].icon)+'</i><span>'+fxName(a)+'<small>'+money(fxPrice(a))+(h?' · ติดบน'+fxTypes[h.t].name:'')+'</small></span></button><button class="fxDrop" aria-label="เอา'+fxTypes[a.t].name+'ออก" onclick="stage.remove('+i+')">'+svg('M6 6l12 12M18 6 6 18')+'</button></div>'}).join('')+'</div>':'<p class="fxNone">ยังไม่มี เลือกจากด้านบนได้เลย</p>')+'</fieldset>'
  let tabs=[['shape',bed?'แบบเตียง':'ขนาด'],['look','วัสดุและสี'],...(fx.length?[['more','ฟังก์ชัน'+(list.length?' <i>'+list.length+'</i>':'')]]:[])];if(!tabs.some(t=>t[0]===setTab))setTab='shape'
  box.dataset.tab=setTab;box.dataset.fx=setTab==='more'&&fxPick?.t||''

@@ -14,6 +14,10 @@ function ownBones(P,K){
  for(let i=0;i<out.length;i++){sum.fill(0);let b=0;for(let j=0;j<4;j++){let k=to[i4.getComponent(i,j)];sum[k]+=w.getComponent(i,j);if(sum[k]>sum[b])b=k}out[i]=b}
  return P.own=out
 }
+// How far the upper arm is turned about itself, in radians. Real shoulders allow about a quarter turn either way; more wrings the sleeve
+const twistV=new T.Vector3(),twistQ=new T.Quaternion()
+function armTwist(K,s,q){let a=K.layout['arm'+s][1],b=K.layout['fore'+s][1];twistOf(q,twistV.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize(),twistQ);return 2*Math.acos(Math.min(1,Math.abs(twistQ.w)))}
+const strain=t=>t<1.1?0:(t-1.1)*1.2+(t>1.65?(t-1.65)*6:0)
 const rigQ=new T.Quaternion(),rigI=new T.Quaternion()
 // the part of a turn that goes round the axis a
 function twistOf(q,a,out){let d=q.x*a.x+q.y*a.y+q.z*a.z,l=Math.hypot(d,q.w);if(l<1e-6)return out.identity();if(q.w<0)l=-l;return out.set(a.x*d/l,a.y*d/l,a.z*d/l,q.w/l)}

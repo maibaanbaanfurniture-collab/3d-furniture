@@ -27,7 +27,7 @@ return {sum,n}
 const sumHTML=h=>{let {sum,n}=roomSum(h);return n?'<span class="roomSum" title="ราคาประเมินรวม ไม่รวมประตู หน้าต่าง และพล็อพ">รวมเฟอร์นิเจอร์ <b>'+money(sum)+'</b><i>'+n+' ชิ้น</i></span>':''}
 function titleHTML(list=houses()){
 let h=houseOf(chosen,list),n=list.indexOf(h)
-return '<small>'+String(n+1).padStart(2,'0')+'　/　'+String(list.length).padStart(2,'0')+'</small><strong>'+esc(houseName(h))+'</strong><span class="roomSize">'+(h.length>1?h.length+' ห้องเชื่อมกัน · '+areaText(shownOf(h)):sizeText(chosen))+'</span>'+sumHTML(shownOf(h))+'<a href="'+walkHash(chosen)+'">'+(h.length>1?'เดินชมทุกห้อง ↗':'เดินชมห้อง ↗')+'</a>'+(h.length>1?pickButton(h):'')
+return '<small>'+String(n+1).padStart(2,'0')+'　/　'+String(list.length).padStart(2,'0')+'</small><strong>'+esc(houseName(h))+'</strong><span class="roomSize">'+(h.length>1?h.length+' ห้องเชื่อมกัน · '+areaText(shownOf(h)):sizeText(chosen))+'</span>'+sumHTML(shownOf(h))+'<a href="'+walkHash(chosen)+'">'+(h.length>1?'<span>เดินชม<span class="wideOnly">ทุกห้อง</span> ↗</span>':'เดินชมห้อง ↗')+'</a>'+(h.length>1?pickButton(h)+editButton():'')
 }
 const slidesHTML=n=>(n>1?[-1,1]:[]).map(n=>'<button class="slideBtn glass" aria-label="'+(n<0?'ห้องก่อนหน้า':'ห้องถัดไป')+'" onclick="slideRoom('+n+')">'+glyph(n<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'</button>').join('')
 // a door was joined or taken away: the counter, the names and the arrows follow
@@ -360,7 +360,7 @@ let list=obstacles(it),crew=[...family(it)].filter(t=>t!==it&&!softFlat(t.rec.v)
 if(onWall(v)){
 if(isSlat(v))return true
 let u0=r.u,y0=r.y,door=isDoor(v),ok=(u,y)=>{r.u=u;if(!door)r.y=y;hang(r);return !meets(it,r,list)}
-let got=nearest(u0,y0,1.6,(u,y)=>door&&Math.abs(y-y0)>.001?false:ok(u,y));if(!got){r.u=u0;r.y=y0;hang(r)}return !!got
+let got=nearest(u0,y0,2.6,(u,y)=>door&&Math.abs(y-y0)>.001?false:ok(u,y));if(!got){r.u=u0;r.y=y0;hang(r)}return !!got
 }
 if(isLoose(v)&&!products[v.id].solid&&!(products[v.id].floor&&!r.src)){
 let y0=r.y||0,put=(X,Z)=>{bound(r,X,Z);let q=restOn(it,r.x,r.z,y0,list);if(blockedBy(it,{x:r.x,y:q.y,z:r.z,deg:r.deg},list,crew))return false;if(y0>.05&&q.y<y0-.14)return false;r.y=q.y;if(q.on)r.on=q.on;else delete r.on;return true}
@@ -689,7 +689,8 @@ for(let w of Object.keys(data))if(w.startsWith(mine)&&!items.has(w)){there[name=
 persist(k,there);persist(key,data);landed={room:to,uid:name};prior=active=null;enterRoom(to,q.turn,name);notify('ย้ายไป '+q.v.name+' แล้ว')
 }
 // ---- how far the piece in hand is from what stands around it (gaps.js)
-function showGaps(it){
+function showGaps(it){try{drawAround(it)}catch(e){console.warn('gaps',e)}} // moving goes on even if it cannot be told
+function drawAround(it){
 let layer=$('gaps'),pad=prior&&wheel.querySelector('.mvWays');if(!it||it.guest||!it.root.visible){if(layer){layer.innerHTML='';layer.key=null}if(pad){fillPad(pad,[],[],()=>0);if(it?.guest)wheel.querySelector('.mvHead small').textContent='กด “วาง” เพื่อย้ายไป'+it.guest.q.v.name}return}
 if(pad)wheel.querySelector('.mvHead small').textContent=padHint
 let k=solidOf(it);if(!k){if(pad)padOf(it,pad,[]);return}if(!layer){layer=document.createElement('div');layer.id='gaps';layer.setAttribute('aria-hidden','true');host.append(layer)}
@@ -720,7 +721,7 @@ else{let p=ray(e).ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-Math.min(
 keepClear(it);position(it);footprint(it);showGaps(it);repaint()
 }
 // while something is dragged it stays at the last free place when there is none near the pointer
-function keepClear(it){let r=it.rec,free=onWall(r.v)?fit(it):fit(it,r.x,r.z,.9);if(free)it.good={x:r.x,y:r.y,z:r.z,on:r.on,u:r.u,wall:r.wall,line:r.line};else if(it.good){Object.assign(r,it.good);if(r.on===undefined)delete r.on}}
+function keepClear(it){let r=it.rec,free=onWall(r.v)?fit(it):fit(it,r.x,r.z,.9);it.stuck=!free;if(free)it.good={x:r.x,y:r.y,z:r.z,on:r.on,u:r.u,wall:r.wall,line:r.line};else if(it.good){Object.assign(r,it.good);if(r.on===undefined)delete r.on}}
 function close(undo=true){if(active)active.guest=null;if(scene.userData.picked){scene.userData.picked=null;refresh()}if(prior&&undo){Object.assign(active.rec,prior);position(active);repaint()}prior=active=null;apiState.moving=false;wheel.hidden=true;host.classList.remove('moving');showGaps();scene.userData.near?.(false)}
 function ray(e){let r=c.getBoundingClientRect(),a=new T.Raycaster();cam.updateMatrixWorld();a.setFromCamera(new T.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),cam);return a}
 function floor(e){return ray(e).ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())}
@@ -764,6 +765,8 @@ edge:'M9 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M9 9v6h6v6M3 18h9M9 11.5h5',sit:'M9 6.5a
 view:'M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M15.5 8.5h.01',
 open:'M5 3h14v18H5zM12 3v18M9.5 11v3M14.5 11v3',openup:'M4 3h16v8H4zM12 3v8M9.500 7v2M14.500 7v2M12 21v-6M9 17.500l3-3 3 3',look:'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',up:'M12 20V5M6 11l6-6 6 6',
 paw:'M12 11.500c-2.600 0-5 2.700-5 5.200 0 1.600 1.200 2.500 2.600 2.500 1 0 1.600-.4 2.400-.4s1.400.4 2.400.4c1.400 0 2.600-.9 2.600-2.500 0-2.500-2.400-5.200-5-5.200zM5.500 12.700a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M18.500 12.700a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M9.300 8.500a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4M14.700 8.500a1.500 2 0 1 0 0-4 1.500 2 0 0 0 0 4',dress:'M4 14h16v3H4zM6 17v4M18 17v4M8 14V9h4v5M15.500 14v-3M15.500 11c-2 0-2.500-2-2.500-3.500 2 0 2.500 1.500 2.500 3.500zM15.500 11c2 0 2.500-2 2.500-3.500-2 0-2.500 1.500-2.500 3.500z',right:'M20 4v6h-6M20 10a8 8 0 1 0-1 7',left:'M4 4v6h6M4 10a8 8 0 1 1 1 7',move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',style:'M3 21l1-5L17 3l4 4L8 20zM14 6l4 4',fill:'M3 3h18v18H3zM8 3v18M12 3v18M16 3v18',copy:'M8 8h13v13H8zM16 8V3H3v13h5M14.5 11.5v6M11.5 14.5h6',remove:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7'}
+icons.meal='M4 11h16a8 8 0 0 1-5 7.400V20H9v-1.600A8 8 0 0 1 4 11zM9 8c0-1.500 1.500-1.500 1.500-3M13.500 8c0-1.500 1.500-1.500 1.500-3';icons.floorsit='M12 6.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 9v5M12 10.500l-4 4M12 10.500l4 4M12 14c-3 0-6 1.500-7.500 3.500L14 20M12 14c3 0 6 1.500 7.500 3.500L10 20';icons.rinse='M5 11V6a3 3 0 0 1 6 0v1M8.500 7h5M4 11h9M11 10v2M16.500 12.500c1.500 2 2.500 3.200 2.500 4.500a2.500 2.500 0 0 1-5 0c0-1.300 1-2.500 2.500-4.500zM3 21h18'
+for(let k of gymKeys)icons[k]='M3 9.500v5M6 7v10M6 12h12M18 7v10M21 9.500v5'
 // on a phone the card and the panel for moving are sheets at the foot of the screen: the room stays in sight
 const sheeted=()=>onPhone()&&!wheel.hidden&&wheel.classList.contains('box')
 function menu(item){
@@ -812,9 +815,9 @@ style(){let g=item.root.children[0];roomEdit={key,uid:item.uid,rec:r,back:roomHa
 power(){if(r.power===0)delete r.power;else r.power=0;dressPower(item);scene.backdrop=null;save();menu(item)},
 hangup(){let w=[...walls].filter(w=>ghostly(w)<2).sort((a,b)=>{let f=w=>Math.abs((alongX(w.k)?r.z:r.x)-w.p)+Math.max(0,Math.abs((alongX(w.k)?r.x:r.z)-w.mid)-w.len/2)*2;return f(a)-f(b)})[0]||walls[0]
 for(let t of [...items.values()])if(t.rec.on===item.uid){delete t.rec.on;land(t,0)}
-r.v={...r.v,up:1};r.wall=w.k;r.line=w.p;r.u=alongX(w.k)?r.x:r.z;r.y=Math.max(.1,Math.min(roomH-r.v.h/100-.1,(r.v.h>110?1.15:1.5)-r.v.h/200));for(let k of ['on','at','da','hs','home'])delete r[k];r.added=true
+r.v={...r.v,up:1};if(products[r.v.id].prop==='shower_glass'&&r.v.w>r.v.d)[r.v.w,r.v.d]=[r.v.d,r.v.w];r.wall=w.k;r.line=w.p;r.u=alongX(w.k)?r.x:r.z;r.y=Math.max(.1,Math.min(roomH-r.v.h/100-.1,(r.v.h>110?1.15:1.5)-r.v.h/200));for(let k of ['on','at','da','hs','home'])delete r[k];r.added=true
 item.root.clear();item.root.add(furniture(r.v));if(renderer)sunBlocks(item.root);fit(item);position(item);save();if(!item.root.visible)turnTo(item);notify('ติดผนังแล้ว กด “ย้าย” เพื่อเลื่อนขึ้นลงได้อิสระ');menu(item)},
-floor(){let n=wallWay[wallOf(r).k],back=r.v.d/200+.03;r.v={...r.v};delete r.v.up;for(let k of ['wall','line','u'])delete r[k];r.y=0;r.x+=n[0]*(back-r.v.d/200);r.z+=n[1]*(back-r.v.d/200)
+floor(){let n=wallWay[wallOf(r).k],back=r.v.d/200+.03;r.v={...r.v};delete r.v.up;if(products[r.v.id].prop==='shower_glass'&&r.v.d>r.v.w)[r.v.w,r.v.d]=[r.v.d,r.v.w];for(let k of ['wall','line','u'])delete r[k];r.y=0;r.x+=n[0]*(back-r.v.d/200);r.z+=n[1]*(back-r.v.d/200)
 item.root.clear();item.root.add(furniture(r.v));if(renderer)sunBlocks(item.root);bound(r,r.x,r.z);if(isLoose(r.v)&&!r.v.floor)land(item,.02);fit(item,r.x,r.z,3);position(item);save();menu(item)},
 view(){viewCard(wheel,mode,item.uid,r,{back:()=>menu(item),shut:()=>close(),fit:anchor,pick(v){
 let was=JSON.stringify([r.v,r.open]);joinView(mode,item.uid,r,v,uid=>items.get(uid)?.rec);
@@ -859,6 +862,7 @@ c.onpointercancel=e=>{touches.delete(e.pointerId);if(touches.size<2)pinch=0;drag
 c.onpointerup=e=>{
 touches.delete(e.pointerId);if(touches.size<2)pinch=0
 if(prior)footprint()
+if(prior&&active?.stuck&&drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>9){active.stuck=false;notify(onWall(active.rec.v)?'ผนังตรงนั้นมีประตูหรือของขวางอยู่ ลองผนังด้านอื่นหรือเลื่อนให้สูงขึ้น':'ตรงนั้นมีของขวางอยู่ วางไว้จุดว่างล่าสุดให้แล้ว')}
 if(!drag)return
 let dx=e.clientX-drag.x,dy=e.clientY-drag.y,turned=drag.turn,pulled=drag.on;drag=null;if(turned)return
 if(prior||working||$('roomDock'))return
@@ -899,7 +903,8 @@ cats.innerHTML=(propMode?['ทั้งหมด',...propGroups].map((n,i)=>[n,i
 cats.scrollLeft=0;requestAnimationFrame(()=>cats.onscroll())}
 for(let b of cats.children)b.setAttribute('aria-pressed',+b.dataset.k===now);requestAnimationFrame(()=>{if(cats.isConnected&&cats.clientWidth)cats.onscroll()})}
 cats.onclick=e=>{let b=e.target.closest('button');if(!b)return;if(propMode)propGroup=+b.dataset.k;else{filterRoom=+b.dataset.k;filterKind=''}show();b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})}
-function show(){
+let was=[]
+function show(e){
 let inBag=!propMode&&filterRoom===bagAt,n=cart.reduce((a,v)=>a+v.qty,0)
 side.classList.toggle('bagged',inBag);bag.setAttribute('aria-pressed',inBag);bag.setAttribute('aria-label','วางของจากตะกร้า '+n+' ชิ้น');bag.title='วางของจากตะกร้า';bag.querySelector('i').textContent=n||'';get('.ddSeg').style.setProperty('--at',propMode?1:0)
 side.querySelectorAll('.ddSeg button').forEach(b=>b.setAttribute('aria-selected',!inBag&&(b.dataset.prop==='1')===propMode))
@@ -910,8 +915,10 @@ let kinds=[...new Set(list.map(v=>v.kind))],box=get('.ddKinds');if(propMode||inB
 box.hidden=!kinds.length;let x=box.scrollLeft;box.innerHTML=kinds.length?['',...kinds].map(k=>'<button type="button" aria-pressed="'+(k===filterKind)+'" data-kind="'+esc(k)+'">'+(esc(k)||'ทุกประเภท')+'</button>').join(''):'';box.scrollLeft=x
 box.onclick=e=>{let b=e.target.closest('button');if(b){filterKind=b.dataset.kind;show()}}
 if(filterKind)list=list.filter(v=>v.kind===filterKind)
-if(!inBag)list=list.filter(v=>(v.name+' '+v.kind+' '+(v.group||'')).toLowerCase().includes(search.value.trim().toLowerCase()))
-stock.scrollTop=0
+if(!inBag){list=list.filter(v=>(wordsOf(v)+' '+(v.group||'').toLowerCase()).includes(search.value.trim().toLowerCase()));if(!propMode)list=mixed(list,!filterKind)}
+// letters that change nothing in the list leave its pictures alone
+if(e?.type==='input'&&list.length&&list.length===was.length&&list.every((v,i)=>v===was[i]))return
+was=list;stock.scrollTop=0
 if(list.length)growList(stock,list,v=>'<button type="button" class="ddCard"><span class="ddPic">'+thumb(v)+'<i>'+line('M12 5v14M5 12h14')+'</i></span><b>'+esc(v.prop?v.kind:v.name)+'</b><small>'+esc(v.prop?v.group:v.kind)+'</small><span class="ddLine"><em>'+(v.prop?'':money(cost(v)))+'</em><u>'+v.w+'×'+v.d+'×'+v.h+'</u></span></button>',wire);else stock.innerHTML='<p>'+(inBag?'ตะกร้ายังว่าง เพิ่มแบบที่ชอบจากหน้าออกแบบเฟอร์นิเจอร์ แล้วกลับมาลองวางในห้องได้':'ไม่พบของที่ค้นหา ลองคำอื่นหรือดูหมวดทั้งหมด')+'</p>'
 }
 function wire(b,v){

@@ -29,7 +29,7 @@ const cellTypes={D:'บานเดี่ยว',d:'บานคู่',R:'ล�
 const gridRule=/^(\d(\.\d{1,2})?:)?[DdRoGgCcr](\d(\.\d{1,2})?)?(\/[DdRoGgCcr](\d(\.\d{1,2})?)?){0,5}(\|(\d(\.\d{1,2})?:)?[DdRoGgCcr](\d(\.\d{1,2})?)?(\/[DdRoGgCcr](\d(\.\d{1,2})?)?){0,5}){0,4}$/
 const readGrid=g=>g.split('|').map(c=>{let [a,b]=c.includes(':')?c.split(':'):[1,c];return {w:+a,cells:b.split('/').map(q=>({k:q[0],h:+q.slice(1)||1}))}})
 const writeGrid=cols=>cols.map(c=>(c.w===1?'':c.w+':')+c.cells.map(q=>q.k+(q.h===1?'':q.h)).join('/')).join('|')
-const supports=m=>!!m&&m.f==='cabinet'&&gridRule.test(m.grid)&&fronts.includes(m.front||'flat')&&pulls.test(m.pull||'bar')&&bases.includes(m.base||'taper')&&!m.bowl&&!m.backsplash&&!m.stoneTop&&!m.over&&!m.open&&!m.crown&&m.back!==false&&m.shelf!==0
+const supports=m=>!!m&&m.f==='cabinet'&&gridRule.test(m.grid)&&fronts.includes(m.front||'flat')&&pulls.test(m.pull||'bar')&&bases.includes(m.base||'taper')&&!m.bowl&&!m.backsplash&&!m.stoneTop&&!m.over&&!m.open&&!m.crown&&!m.ends&&!m.shell&&!m.gallery&&!m.face&&m.back!==false&&m.shelf!==0
 // the build of an item: what the design came with, changed by what the customer chose. Sizes to a tenth of a centimetre = 1 mm
 const defaults=m=>({t:18,g:m.grid,b:m.base||'taper',bh:Math.round((m.bh??.13)*1000)})
 function buildOf(item,make){

@@ -36,8 +36,9 @@ else if(page==='about')about()
 else if(page==='coupon')couponPage()
 else if(page==='guide')guidePage(id)
 else if(page==='order'){if(id==='mine'){orderTab='old';orderDone=null}else if(!orderDone)orderTab='new';orderPage()}
-else if(id&&products[+id]&&(roomEdit||!isProp(products[+id]))){edit=-1;o={...(roomEdit?.rec.v||(/^[0-9a-f]{6}$/i.test(tone||'')?full(inTone(products[+id],'#'+tone.toLowerCase())):products[+id]))};editor()}
+else if(id&&products[+id]&&(roomEdit||!isProp(products[+id]))){edit=-1;o={...(roomEdit?.rec.v||(madeHere?.id===+id?madeHere:null)||(/^[0-9a-f]{6}$/i.test(tone||'')?full(inTone(products[+id],'#'+tone.toLowerCase())):products[+id]))};madeHere=null;editor()}
 else catalog()
+if(page!=='home'&&page!=='about')pageShown=page
 scrollTo(0,0)
 }
 async function expand(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('อุปกรณ์นี้ไม่รองรับโหมดเต็มจอ')}}
@@ -87,6 +88,7 @@ dialog('ตะกร้าของฉัน',cart.length?cart.map((v,i)=>'<div 
 }
 let releaseStage=()=>{},stageResize=()=>{}
 function intro(){
+ pageIn()
  chosen??=plans[0]||null
  rememberRoomSpecs()
  if(user&&chosen&&plans.includes(chosen))putText('tfw.lastRoom.'+user.id,chosen.id)

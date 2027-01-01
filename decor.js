@@ -1,18 +1,24 @@
 // Things that hang on a wall: slat panels, picture frames, small shelves, a mirror, hooks and a lamp.
 // Built from the size the customer picks, so slats keep their real width and only their number changes.
 // v.up: a thing that usually stands somewhere, hung on the wall by the customer. Light and shallow things can be
-const canHang=v=>{let p=products[v.id];return p.type!=='wall'&&!isWindow(v)&&!p.drape&&!p.ceil&&!p.stairs&&(p.prop?!isBin(p.prop)&&!p.solid&&v.h>=4&&v.d<=62:v.d<=46&&v.h<=170&&/ตู้|ชั้น|กระจก|กล่อง|แขวน/.test(p.kind))}
+const canHang=v=>{let p=products[v.id];return p.type!=='wall'&&!isWindow(v)&&!p.drape&&!p.ceil&&!p.stairs&&(p.prop?p.group==='สุขภัณฑ์'?v.h>=4&&v.d<=100&&!/^(squat|drain|tub_.*|wc_(two|one|smart)|basin_ped)$/.test(p.prop):!isBin(p.prop)&&!p.solid&&v.h>=4&&v.d<=62:v.d<=46&&v.h<=170&&/ตู้|ชั้น|กระจก|กล่อง|แขวน/.test(p.kind))}
 const isDecor=v=>products[v.id].type==='wall'||v.up===1,onWall=v=>isWindow(v)||isDecor(v),isSlat=v=>['Tate','Yoko'].includes(styleOf(v))
 const decorOptions={slat:['สีแผ่นรองหลัง',['ดำ','เทา','ครีม','เขียวเข้ม']],art:['ภาพในกรอบ',['ภูเขาหมอก','ดวงอาทิตย์','ใบไม้','เรขาคณิต','ลายคลื่น','ทะเลสาบ']],shelf:['ของบนชั้น',['มีของโชว์','ชั้นเปล่า']],hook:['สีตะขอ',['ทองเหลือง','ดำ']],lamp:['แสงไฟ',['เปิดไฟ','ปิดไฟ']]}
 const decorKind={Tate:'slat',Yoko:'slat',Oru:'slat',Gaku:'art',Mitsu:'art',Tana:'shelf',Hako:'shelf',Kake:'hook',Akari:'lamp'}
-const optionOf=v=>isDecor(v)?decorOptions[decorKind[styleOf(v)]]:products[v.id].opts||(products[v.id].stairs&&stairTurns(v)?['ทิศทาง',['เลี้ยวซ้าย','เลี้ยวขวา']]:null)
+const optionOf=v=>isDecor(v)?decorOptions[styleBits(v).k?(styleBits(v).k==='shelf2'&&styleBits(v).o==='wave'?'':wallKind[styleBits(v).k]):decorKind[styleOf(v)]]:products[v.id].opts||(products[v.id].stairs&&stairTurns(v)?['ทิศทาง',['เลี้ยวซ้าย','เลี้ยวขวา']]:null)
 // how high the bottom edge starts when the piece is first placed
 const hangAt=v=>({Tate:.02,Yoko:.85,Oru:.8,Tana:1.35,Hako:1.25,Kake:1.6,Akari:1.5})[styleOf(v)]??products[v.id].hang??Math.max(.3,1.55-v.h/200)
-const decorCache=new Map()
+const decorCache=new Map(),wallBook=new Map()
 function cached(key,make){
  if(decorCache.has(key)){let g=decorCache.get(key);decorCache.delete(key);decorCache.set(key,g);return g}
  let g=make();decorCache.set(key,g);if(decorCache.size>260){let [k,old]=decorCache.entries().next().value;old.dispose();decorCache.delete(k)}
  return g
+}
+// what a Maker draws for a door or a window, kept by key
+const madeBook=new Map()
+function madeOnce(key,f){
+ let l=madeBook.get(key);if(l){madeBook.delete(key);madeBook.set(key,l);return l}
+ let m=new Maker('#000000');f(m);madeBook.set(key,l=m.done());if(madeBook.size>200){let [k,o]=madeBook.entries().next().value;madeBook.delete(k);for(let q of o)q.g.dispose()}return l
 }
 // many bars in one mesh. bar=[x,y,z centre, w,h,d, chamfer]; the grain follows the longer side
 function bars(list){
@@ -75,11 +81,33 @@ function decorUnit(v){
  let turned=(id,pts,x,y,z,col,tex)=>{let m=show(cached('turn'+id,()=>new T.LatheGeometry(pts.map(p=>new T.Vector2(...p)),24)),partMat(col,tex,0));m.position.set(x,y,z);return m}
  let vase=asItem((x,y,z,s,col)=>{turned('vase',[[0,0],[.035,0],[.05,.04],[.045,.08],[.018,.11],[.022,.125],[.016,.125],[.012,.11],[0,.1]],x,y,z,col,'ceramic').scale.setScalar(s)})
  let books=asItem((id,x,y,z,n,s=1)=>{let cols=['#a9552f','#e8dfd0','#3f4a44','#c9a877','#5b6a72'];let at=x;for(let i=0;i<n;i++){let w=[.022,.03,.018,.026,.02][i%5]*s,h=[.17,.15,.185,.16,.14][i%5]*s,b=show(cached('book'+[i%5,s],()=>bars([[0,0,0,w,h,.11*s,.002]])),partMat(cols[(i+id)%5],'plain',0));b.position.set(at+w/2,y+h/2,z);at+=w+.001}})
- let plant=asItem((x,y,z,s)=>{turned('pot',[[0,0],[.034,0],[.044,.07],[.04,.07],[.034,.062],[0,.062]],x,y,z,'#e9e1d3','ceramic').scale.setScalar(s);let g=cached('leaves',()=>{let P=[];for(let i=0;i<15;i++){let a=i*2.4,l=.07+.03*(i%3),t=.35+.13*(i%5),q=new T.Vector3(Math.cos(a)*Math.sin(t),Math.cos(t),Math.sin(a)*Math.sin(t)),s=new T.Vector3(-Math.sin(a),0,Math.cos(a)).multiplyScalar(.017),o=new T.Vector3(0,.06,0),m=o.clone().addScaledVector(q,l*.55),e=o.clone().addScaledVector(q,l).add(new T.Vector3(0,-.012*t,0));for(let p of [o,m.clone().add(s),e,o,e,m.clone().sub(s)])P.push(p.x,p.y,p.z)}let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.computeVertexNormals();return g}),m=show(g,partMat('#6d8557','plain',0));m.position.set(x,y,z);m.scale.setScalar(s)})
+ let plant=asItem((x,y,z,s,bare)=>{if(!bare)turned('pot',[[0,0],[.034,0],[.044,.07],[.04,.07],[.034,.062],[0,.062]],x,y,z,'#e9e1d3','ceramic').scale.setScalar(s);let g=cached('leaves',()=>{let P=[];for(let i=0;i<15;i++){let a=i*2.4,l=.07+.03*(i%3),t=.35+.13*(i%5),q=new T.Vector3(Math.cos(a)*Math.sin(t),Math.cos(t),Math.sin(a)*Math.sin(t)),s=new T.Vector3(-Math.sin(a),0,Math.cos(a)).multiplyScalar(.017),o=new T.Vector3(0,.06,0),m=o.clone().addScaledVector(q,l*.55),e=o.clone().addScaledVector(q,l).add(new T.Vector3(0,-.012*t,0));for(let p of [o,m.clone().add(s),e,o,e,m.clone().sub(s)])P.push(p.x,p.y,p.z)}let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.computeVertexNormals();return g}),m=show(g,partMat('#6d8557','plain',0));m.position.set(x,y,z);m.scale.setScalar(s)})
  let slats=(x0,x1,y0,y1,z0,d,up,pitch=.042,gap=.015)=>{let span=up?x1-x0:y1-y0,n=Math.max(1,Math.round((span+gap)/pitch)),p=(span+gap)/n,out=[];for(let i=0;i<n;i++){let c=(up?x0:y0)+p*i+(p-gap)/2;out.push(up?[c,(y0+y1)/2,z0+d/2,p-gap,y1-y0,d,.0025]:[(x0+x1)/2,c,z0+d/2,x1-x0,p-gap,d,.0025])}return out}
  let felt=['#26231f','#77746e','#d9cfbd','#39483d'][opt]
+ if(st.k){
+  // drawn once for every size: the parts, then what is laid on them (a mirror, a picture, things on the shelves)
+  let lit=!opt,f=D/2,q0=wallBook.get(key+'|'+st.k+lit);if(!q0){
+   let m=new Maker('#000000'),late=[],flat=(o,z)=>{let g=new T.ShapeGeometry(new T.Shape(ccw(o).map(p=>new T.Vector2(...p))));g.translate(0,0,z);return g},span=(g,x0,x1,y0,y1)=>{let p=g.attributes.position,U=g.attributes.uv;for(let i=0;i<U.count;i++)U.setXY(i,(p.getX(i)-x0)/(x1-x0),(p.getY(i)-y0)/(y1-y0));return g}
+   wallMore[st.k](m,{W,H,b:back,f,st,glow:lit,glass:(o,z)=>late.push(['glass',span(flat(o,z),-W/2,W/2,0,H)]),art:(o,z)=>{let X=o.map(p=>p[0]),Y=o.map(p=>p[1]),e=[Math.min(...X),Math.max(...X),Math.min(...Y),Math.max(...Y)];late.push(['art',span(flat(o,z),...e),e[1]-e[0],e[3]-e[2]])},things:l=>late.push(['things',l]),plants:l=>late.push(['plants',l])})
+   // brought to exactly the size on the label: outlines like a shell or a clover do not fill their box
+   let list=m.done(),box=new T.Box3(),fit=new T.Matrix4();for(let q of list){q.g.computeBoundingBox();box.union(q.g.boundingBox)}
+   let k=['x','y','z'].map((a,i)=>{let s=[W,H,D][i]/(box.max[a]-box.min[a]);return s>.72&&s<1.4?s:1});fit.makeScale(...k).setPosition(-(box.min.x+box.max.x)/2*k[0],-box.min.y*k[1],back-box.min.z*k[2])
+   if(fit.elements.some((x,i)=>Math.abs(x-(i%5?0:1))>1e-4)){for(let q of list)q.g.applyMatrix4(fit);for(let l of late){if(l[1].isBufferGeometry)l[1].applyMatrix4(fit);else l[1]=l[1].map(([a,...r])=>l[0]==='things'?((p=new T.Vector3(r[2]||0,a,0).applyMatrix4(fit))=>[p.y,r[0],r[1],p.x,...r.slice(3)])():((p=new T.Vector3(a,r[0],r[1]).applyMatrix4(fit))=>[p.x,p.y,p.z,r[2]])())}}
+   wallBook.set(key+'|'+st.k+lit,q0={list,late});if(wallBook.size>90){let [k,o]=wallBook.entries().next().value;wallBook.delete(k);for(let q of o.list)q.g.dispose();for(let l of o.late)l[1].dispose?.()}
+  }
+  for(let q of q0.list){let own=q.tex==='wood'&&q.col==='#000000',e=show(q.g,own?'wood':partMat(q.col,q.tex,0),q.part!=='glow');if(!own&&q.tex!=='metal')delete e.userData.look}
+  for(let [t,g,w,h] of q0.late){
+   if(t==='glass')show(g,mirrorMat(),false);if(t==='art')show(g,picture(opt%6,w,h),false)
+   if(t==='plants')for(let [x,y,z,s] of g)for(let k of [0,1])plant(x+(k?.03:-.02)*s,y-.062*s*1.15,z,s*1.15,1)
+   if(t==='things'&&!opt)g.forEach(([y,hw,room,x=0,k=1],i)=>{let s=Math.min(1,D*k/.16,room/.22),z=back+D*k/2+.004,j=(i+(st.seed||0)+Math.round(W*50))%4;if(s<.4||hw<.05)return
+    if(j===0){books(i,x-hw,y,z,Math.max(2,Math.min(6,Math.floor(hw*1.1/.025/s))),s*.95);if(hw>.2)vase(x+hw*.62,y,z,s*.95,'#e9e1d3')}if(j===1){plant(x+(hw>.2?hw*.5:0),y,z,s*.95);if(hw>.2)books(i+2,x-hw,y,z,3,s*.9)}
+    if(j===2){vase(x-(hw>.2?hw*.4:0),y,z,s,'#a9552f');if(hw>.2)plant(x+hw*.55,y,z,s*.8)}if(j===3){books(i+1,x-hw*.9,y,z,Math.max(2,Math.min(4,Math.floor(hw/.03))),s*.9);if(hw>.26)vase(x+hw*.5,y,z,s*.8,'#4d5b52')}})
+  }
+  if(st.k==='lamp2'&&!opt&&renderer){let h=show(viewPlane,halo(),false);h.receiveShadow=false;h.userData.beam=true;h.scale.set(1.15,1.25,1);h.position.set(0,H*.55,back+.0015)}
+  return group
+ }
  if(name==='Tate'||name==='Yoko'){
-  let b=Math.min(.007,D*.35);plain('felt',felt,'fabric',()=>[[0,H/2,back+b/2,W,H,b,0]]);wooden('slat',()=>{let l=slats(-W/2,W/2,0,H,back+b,D-b,name==='Tate',st.pitch,st.gap);if(st.wave)l.forEach((q,i)=>{let k=.55+.45*Math.sin(i*.55);q[2]=back+b+(D-b)*k/2;name==='Tate'?q[5]=(D-b)*k:q[5]=(D-b)*k});return l})
+  let b=Math.min(.007,D*.35);plain('felt',felt,'fabric',()=>[[0,H/2,back+b/2,W,H,b,0]]);wooden('slat',()=>{let l=slats(-W/2,W/2,0,H,back+b,D-b,name==='Tate',st.pitch,st.gap);if(st.wave)l.forEach((q,i)=>{let k=.55+.45*Math.sin(i*.55);q[2]=back+b+(D-b)*k/2;name==='Tate'?q[5]=(D-b)*k:q[5]=(D-b)*k});if(st.duo)l.forEach((q,i)=>{if((st.pair?Math.floor(i/st.duo)%2:i%st.duo)){q[5]=(D-b)*.5;q[2]=back+b+q[5]/2}});if(st.rim)for(let s of [-1,1])l.push([s*(W/2-.012),H/2,back+b+(D-b)/2+.001,.024,H,D-b+.002,.003]);return l})
  }
  if(name==='Oru'){
   let t=Math.min(.028,D*.5),b=.009;plain('felt',felt,'fabric',()=>[[0,H/2,back+b/2,W,H,b,0]]);wooden('slat',()=>slats(-W/2,W/2,0,H,back+b,t-b,true))

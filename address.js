@@ -2,9 +2,9 @@
 // lies inside the one before it. The pin on the map fills them in; what is changed here afterwards leaves the pin where it is.
 // tambon.json: {province: {district: [[tambon, postcode, …], …]}}, tamshape.json: their outlines (tools/geo/tambon.py)
 let tambons=null,tambonsAsked=null,tamShapes=null,tamAsked=null
-const loadTambons=()=>tambonsAsked??=fetch('tambon.json?v=120').then(r=>{if(!r.ok)throw Error('tambon');return r.json()}).then(v=>tambons=v).catch(e=>{tambonsAsked=null;throw e})
+const loadTambons=()=>tambonsAsked??=fetch('tambon.json?v=130').then(r=>{if(!r.ok)throw Error('tambon');return r.json()}).then(v=>tambons=v).catch(e=>{tambonsAsked=null;throw e})
 // rings stay as they came, steps of 1/2000 degree, until a pin falls into the box around them
-const loadShapes=()=>tamAsked??=Promise.all([loadTambons(),fetch('tamshape.json?v=120').then(r=>{if(!r.ok)throw Error('shape');return r.json()})]).then(([t,l])=>{let ps=Object.keys(t);return tamShapes=l.map(([p,d,n,...rings])=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let r of rings){let x=0,y=0;for(let i=0;i<r.length;i+=2){x+=r[i];y+=r[i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+const loadShapes=()=>tamAsked??=Promise.all([loadTambons(),fetch('tamshape.json?v=130').then(r=>{if(!r.ok)throw Error('shape');return r.json()})]).then(([t,l])=>{let ps=Object.keys(t);return tamShapes=l.map(([p,d,n,...rings])=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let r of rings){let x=0,y=0;for(let i=0;i<r.length;i+=2){x+=r[i];y+=r[i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
  let P=ps[p],D=Object.keys(t[P])[d];return {province:P,district:D,tambon:n<0?null:t[P][D][n],rings,box:[x0,x1,y0,y1]}})}).catch(e=>{tamAsked=null;throw e})
 const zipsOf=l=>[...new Set(l.flatMap(t=>t.slice(1)))]
 function areaAt(lat,lng){
@@ -54,7 +54,7 @@ function fromPin(){
 }
 // ---- the list under a field
 const areaLabel={province:'จังหวัด',district:'อำเภอ / เขต',tambon:'ตำบล / แขวง',zip:'รหัสไปรษณีย์'},areaHold={province:'เลือกหรือค้นหา',district:'เลือกหรือค้นหา',tambon:'เลือกหรือค้นหา',zip:'5 หลัก'}
-const areaField=k=>'<label class="fld pick '+k+'" data-tell="'+shipMust[k]+'"><span>'+areaLabel[k]+mustStar+'</span><div class="pickBox"><input data-area="'+k+'" value="'+esc(ship[k])+'" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="pick-'+k+'" autocomplete="off" autocorrect="off" spellcheck="false" required placeholder="'+areaHold[k]+'"'+(k==='zip'?' inputmode="numeric" maxlength="5"':'')+'>'+svg('M6 9l6 6 6-6')+'<div id="pick-'+k+'" class="pickList" role="listbox" aria-label="'+areaLabel[k]+'" hidden></div></div></label>'
+const areaField=k=>'<label class="fld pick '+k+'" data-tell="'+shipMust[k]+'"><span>'+areaLabel[k]+mustStar+'</span><div class="pickBox"><input data-area="'+k+'" value="'+esc(ship[k])+'" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="pick-'+k+'" autocomplete="off" autocorrect="off" spellcheck="false" required placeholder="'+areaHold[k]+'"'+(k==='zip'?' inputmode="numeric" maxlength="5"':'')+'>'+svg('M6 9l6 6 6-6')+'<div id="pick-'+k+'" class="areaList" role="listbox" aria-label="'+areaLabel[k]+'" hidden></div></div></label>'
 function areaWire(box){
  let open=null,rows=[],on=-1
  const mark=()=>{open?.list.querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-selected',i===on);if(i===on)b.scrollIntoView({block:'nearest'})})}
@@ -74,6 +74,6 @@ function areaWire(box){
   // what was typed out in full counts, anything else goes back to what was chosen
   e.onblur=()=>setTimeout(()=>{if(document.activeElement===e)return;if(typed&&e.value.trim()!==(ship[k]||'')){let l=areaRows(k,e.value),hit=l.filter(r=>shortName(r.v)===shortName(e.value));if(hit.length===1)chooseArea(k,hit[0]);else e.value=ship[k]||''}typed=false;if(open?.input===e)close()},130)
  }
- box.querySelectorAll('.pickList').forEach(l=>{l.onpointerdown=e=>{if(e.pointerType==='mouse')e.preventDefault()};l.onclick=e=>{e.preventDefault();let b=e.target.closest('[data-row]');if(b)take(+b.dataset.row)}})
+ box.querySelectorAll('.areaList').forEach(l=>{l.onpointerdown=e=>{if(e.pointerType==='mouse')e.preventDefault()};l.onclick=e=>{e.preventDefault();let b=e.target.closest('[data-row]');if(b)take(+b.dataset.row)}})
  loadTambons().then(()=>{if(open)show(open.input,'')},()=>{})
 }

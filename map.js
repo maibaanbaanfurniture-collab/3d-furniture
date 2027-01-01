@@ -10,7 +10,7 @@ let places=null,placesAsked=null
 // (Natural Earth, public domain; within a few per cent of the real distance between towns, coarse inside a city).
 let mapKey=null,mapKeyAsked=null,roadNet=null
 const loadMapKey=()=>mapKeyAsked??=fetch('/api/road').then(r=>r.ok?r.json():null).then(j=>{mapKey=j&&typeof j.tiles==='string'&&j.tiles||'';return j}).catch(()=>{mapKey='';return null})
-const loadRoads=()=>roadNet??=fetch('roads.json?v=120').then(r=>{if(!r.ok)throw Error('roads');return r.json()}).then(j=>{
+const loadRoads=()=>roadNet??=fetch('roads.json?v=130').then(r=>{if(!r.ok)throw Error('roads');return r.json()}).then(j=>{
  let to=Array.from({length:j.n},()=>[]),E=j.e.map(([a,b,km,l],i)=>{let x=0,y=0,p=[];for(let k=0;k<l.length;k+=2)p.push([(y+=l[k+1])/1000,(x+=l[k])/1000]);let e={a,b,km,p};to[a].push(e);to[b].push(e);let s=0;e.s=p.map((q,i)=>i?s+=kmBetween(...p[i-1],...q):0);e.f=km/(s||1);return e});return {n:j.n,to,E}}).catch(e=>{roadNet=null;throw e})
 function mainRoads(net,A,B){
  // the places on nearby roads where the way may begin or end
@@ -36,7 +36,7 @@ function roadTo(at){
   return {...q,exact:false}})()
  roadMemo.set(k,p);p.catch(()=>roadMemo.delete(k));return p
 }
-const loadPlaces=()=>placesAsked??=fetch('places.json?v=120').then(r=>{if(!r.ok)throw Error('places');return r.json()}).then(v=>{let path=(rings,k)=>{let p=new Path2D();for(let r of rings){let a=0,b=0,far=false;for(let i=0;i<r.length;i+=2){far=Math.abs(r[i])>180*k;a+=r[i];b+=r[i+1];p[i&&!far?'lineTo':'moveTo'](mercX(a/k),mercY(b/k))}}return p}
+const loadPlaces=()=>placesAsked??=fetch('places.json?v=130').then(r=>{if(!r.ok)throw Error('places');return r.json()}).then(v=>{let path=(rings,k)=>{let p=new Path2D();for(let r of rings){let a=0,b=0,far=false;for(let i=0;i<r.length;i+=2){far=Math.abs(r[i])>180*k;a+=r[i];b+=r[i+1];p[i&&!far?'lineTo':'moveTo'](mercX(a/k),mercY(b/k))}}return p}
  let one=(rings,k)=>rings.map(r=>{let a=0,b=0,o=[];for(let i=0;i<r.length;i+=2)o.push([(a+=r[i])/k,(b+=r[i+1])/k]);return o})
  v.world=v.w.map(w=>({name:w[0],en:w[1],code:w[2],lat:w[3],lng:w[4],path:path(w[5],100),rings:one(w[5],100)}));v.provinces=v.p.map(p=>({name:p[0],en:p[1],lat:p[2],lng:p[3],path:path(p[4],1000),rings:one(p[4],1000)}))
  v.districts=v.d.map(d=>({name:d[0],en:d[1],province:v.provinces[d[2]],lat:d[3],lng:d[4],zip:d[5]}));v.nearRing=one([v.n],1000)[0];v.nearPath=path([v.n],1000);return places=v}).catch(e=>{placesAsked=null;throw e})
@@ -56,8 +56,8 @@ function inSquares(list,k,closed){
   let id=closed?'':Math.round((x0+x1)*180)+'_'+Math.round((y0+y1)*180),q=all.get(id);if(!q)all.set(id,q={path:new Path2D(),x0:9,x1:-9,y0:9,y1:-9});q.x0=Math.min(q.x0,x0);q.x1=Math.max(q.x1,x1);q.y0=Math.min(q.y0,y0);q.y1=Math.max(q.y1,y1);for(let i=0;i<p.length;i+=2)q.path[i?'lineTo':'moveTo'](p[i],p[i+1]);if(closed)q.path.closePath()}
  return [...all.values()]
 }
-const loadLand=()=>landAsked??=fetch('mapland.json?v=120').then(r=>{if(!r.ok)throw Error('land');return r.json()}).then(v=>landMap={land:inSquares(v.land,1000,true),prov:inSquares(v.prov,1000),urban:inSquares(v.urban,1000,true),lakes:inSquares(v.lakes,1000,true),rivers:inSquares(v.rivers,1000),dist:inSquares(v.dist,1000),roads:null}).then(m=>loadRoads().then(j=>{m.roads=inSquares(j.E.map(e=>{let l=[],a=0,b=0;for(let [y,x] of e.p){x=Math.round(x*1000);y=Math.round(y*1000);l.push(x-a,y-b);a=x;b=y}return l}),1000)},()=>{})).catch(e=>{landAsked=null;throw e})
-const loadMore=()=>moreAsked??=fetch('mapmore.json?v=120').then(r=>{if(!r.ok)throw Error('more');return r.json()}).then(v=>moreMap={sub:inSquares(v.sub,2000),names:v.names.map(([name,lat,lng])=>({name,x:mercX(lng),y:mercY(lat)}))}).catch(e=>{moreAsked=null;throw e})
+const loadLand=()=>landAsked??=fetch('mapland.json?v=130').then(r=>{if(!r.ok)throw Error('land');return r.json()}).then(v=>landMap={land:inSquares(v.land,1000,true),prov:inSquares(v.prov,1000),urban:inSquares(v.urban,1000,true),lakes:inSquares(v.lakes,1000,true),rivers:inSquares(v.rivers,1000),dist:inSquares(v.dist,1000),roads:null}).then(m=>loadRoads().then(j=>{m.roads=inSquares(j.E.map(e=>{let l=[],a=0,b=0;for(let [y,x] of e.p){x=Math.round(x*1000);y=Math.round(y*1000);l.push(x-a,y-b);a=x;b=y}return l}),1000)},()=>{})).catch(e=>{landAsked=null;throw e})
+const loadMore=()=>moreAsked??=fetch('mapmore.json?v=130').then(r=>{if(!r.ok)throw Error('more');return r.json()}).then(v=>moreMap={sub:inSquares(v.sub,2000),names:v.names.map(([name,lat,lng])=>({name,x:mercX(lng),y:mercY(lat)}))}).catch(e=>{moreAsked=null;throw e})
 // box: the element. shop: [lat,lng]; pin: [lat,lng] or null; pick(lat,lng): the customer set the pin; still: only to look at
 function mapBox(box,{shop,pin=null,zoom=10,at=null,pick=null,note=null,still=false}){
  let c=document.createElement('canvas'),g=c.getContext('2d'),[lat,lng]=at||pin||shop,X=mercX(lng),Y=mercY(lat),Z=zoom,W=1,H=1,D=1,frame=0,alive=true,tiles=new Map(),tilesOff=false,misses=0,way=null,sat=null

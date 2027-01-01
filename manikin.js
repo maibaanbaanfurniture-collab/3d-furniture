@@ -77,8 +77,10 @@ function skinOver(S,H,cell,floor){
  let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('normal',new T.BufferAttribute(Nm,3));geo.setAttribute('color',new T.BufferAttribute(Co,3));geo.setIndex(I);return geo
 }
 // ---- what the piece looks like to somebody who wants to use it: heights seen from above, and how far forward things stand seen from the front
+// manDress: the bedding, cushions and other things lying on the piece while they are shown; the figure then rests on top of them
+let manDress=null
 function manMap(body,make,cell=.025){ // make(p) -> [u,v,w]; the largest w of every cell
- let tri=[],p=new T.Vector3();body.updateMatrixWorld(true);body.traverse(m=>{if(!m.isMesh||m.userData.beam||m.userData.view||exampleOnly(m.userData.part)&&m.userData.part!=='soft:mattress')return;for(let q=m;q;q=q.parent)if(!q.visible)return;let a=m.geometry.attributes.position,I=m.geometry.index?.array,n=I?I.length:a.count;for(let i=0;i<n;i++){p.fromBufferAttribute(a,I?I[i]:i).applyMatrix4(m.matrixWorld);tri.push(...make(p))}})
+ let tri=[],p=new T.Vector3(),all=!!manDress;body.updateMatrixWorld(true);for(let part of all?[body,manDress]:[body]){part.updateMatrixWorld(true);part.traverse(m=>{if(!m.isMesh||m.userData.beam||m.userData.view||!all&&exampleOnly(m.userData.part)&&m.userData.part!=='soft:mattress')return;for(let q=m;q;q=q.parent)if(!q.visible)return;let a=m.geometry.attributes.position,I=m.geometry.index?.array,n=I?I.length:a.count;for(let i=0;i<n;i++){p.fromBufferAttribute(a,I?I[i]:i).applyMatrix4(m.matrixWorld);tri.push(...make(p))}})}
  let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(let i=0;i<tri.length;i+=3){u0=Math.min(u0,tri[i]);u1=Math.max(u1,tri[i]);v0=Math.min(v0,tri[i+1]);v1=Math.max(v1,tri[i+1])}
  let nu=Math.max(1,Math.ceil((u1-u0)/cell)),nv=Math.max(1,Math.ceil((v1-v0)/cell)),out=new Float32Array(nu*nv).fill(-1e3)
  for(let i=0;i<tri.length;i+=9){let [a,b,c,d,e,f,g,h,k]=tri.slice(i,i+9),i0=Math.max(0,Math.floor((Math.min(a,d,g)-u0)/cell)),i1=Math.min(nu-1,Math.floor((Math.max(a,d,g)-u0)/cell)),j0=Math.max(0,Math.floor((Math.min(b,e,h)-v0)/cell)),j1=Math.min(nv-1,Math.floor((Math.max(b,e,h)-v0)/cell)),D=(e-h)*(a-g)+(g-d)*(b-h)
@@ -87,7 +89,7 @@ function manMap(body,make,cell=.025){ // make(p) -> [u,v,w]; the largest w of ev
 }
 // measured once for a model as it stands there
 const manSeen=new WeakMap(),manKept=(b,k,f)=>{let q=manSeen.get(b)||manSeen.set(b,{}).get(b);return q[k]??=f()}
-const manTop=b=>manKept(b,'top',()=>manMap(b,p=>[p.x,p.z,p.y])),manFront=b=>manKept(b,'front',()=>manMap(b,p=>[p.x,p.y,p.z]))
+const manTop=b=>manKept(b,manDress?'topOn':'top',()=>manMap(b,p=>[p.x,p.z,p.y])),manFront=b=>manKept(b,manDress?'frontOn':'front',()=>manMap(b,p=>[p.x,p.y,p.z])),manBare=f=>{let keep=manDress;manDress=null;try{return f()}finally{manDress=keep}}
 const manSits=['sofa','pouf','bench','chair'],manBeds=['bed','slat','draw','head','lounger'],manDesks=['table','desk'],manPets=/สัตว์|สุนัข|แมว|ชามอาหาร/
 // the ways that make sense for a piece
 function manWays(v){
@@ -118,7 +120,7 @@ function manGoals(v,body){
  if(best)out.push({kind:'shelf',p:[best.x,best.y,Math.min(zF,best.z)]});else if(!out.length){let M=manTop(body),y=M(0,0);if(y>.3)out.push({kind:'shelf',top:1,p:[0,y,zF]})}return out.sort((a,b)=>b.p[1]-a.p[1])
 }
 function manReach(H,v,body){
- let goals=manKept(body,'goals',()=>manGoals(v,body)).filter(g=>g.p[1]>.42*H),g=goals[0];if(!g){let y=manTop(body)(0,0);g={kind:'shelf',top:1,p:[0,y>.2?y:v.h/100,v.d/200]}}
+ let goals=manKept(body,manDress?'goalsOn':'goals',()=>manGoals(v,body)).filter(g=>g.p[1]>.42*H),g=goals[0];if(!g){let y=manTop(body)(0,0);g={kind:'shelf',top:1,p:[0,y>.2?y:v.h/100,v.d/200]}}
  // how far the lower part of the piece keeps the feet away
  let F=manFront(body),zLow=-9;for(let y=.03;y<Math.min(.62*H,F.v1);y+=.05)for(let k=-4;k<=4;k++)zLow=Math.max(zLow,F(g.p[0]+k*.05,y));let toes=Math.max(zLow,-v.d/200),shelf=g.kind==='shelf',tx=-.085*H
  let hand=[g.p[0],g.p[1]+(shelf?.045*H:0),g.p[2]-(shelf?.07:-.012)],L=.374*H,pick=null
@@ -153,7 +155,7 @@ function manSit(H,v,body,edge){
  return {P,at:[s.x,0,pz],yaw:0,floor:true,tell,view:{yaw:.72,pitch:.22}}
 }
 function manDesk(H,v,body){
- let M=manTop(body),F=manFront(body),top=0,x=0,front=v.d/200;for(let z=front;z>front-.3;z-=.025){let y=M(x,z);if(y>.3){front=z;break}}for(let z=front-.05;z>front-.3;z-=.025)top=Math.max(top,M(x,z));if(!(top>.2)||top>1.2)top=v.h/100
+ let M=manTop(body),F=manFront(body),top=0,x=0,front=v.d/200;if(manDress){let bare=manBare(()=>manTop(body)),clear=X=>{let n=0;for(let i=-4;i<=4;i++)for(let z=front-.03;z>front-.34;z-=.03){let q=bare(X+i*.06,z);if(q<.3){n+=.2;continue}n+=Math.max(0,M(X+i*.06,z)-q-.012)*8}return n},best=1e9;for(let X of [0,.12,-.12,.24,-.24,.36,-.36,.5,-.5]){if(Math.abs(X)>v.w/200-.30&&X)continue;let c=clear(X)+Math.abs(X)*.1;if(c<best-.01){best=c;x=X}}}for(let z=front;z>front-.3;z-=.025){let y=M(x,z);if(y>.3){front=z;break}}for(let z=front-.05;z>front-.3;z-=.025)top=Math.max(top,M(x,z));if(!(top>.2)||top>1.2)top=v.h/100
  // the room for the knees: how low the piece comes down in front
  let low=top;for(let y=top-.02;y>.2;y-=.0125){let z=Math.max(F(-.1,y),F(0,y),F(.1,y));if(z>front-.18)low=y;else break}
  let stool=Math.min(.255*H,Math.max(.12*H,top-.165*H)),hipY=stool+.066*H,pz=front+.115*H,drop=hipY-.014*H,knee=drop-.02*H+.045*H,free=low-knee
@@ -162,12 +164,20 @@ function manDesk(H,v,body){
  return {P:{hip:[0,hipY,0],tilt:.02,waist:.10,chest:.06,neck:.18,hands,feet},at:[x,0,pz],yaw:Math.PI,floor:true,extra:[seat],tell:'โต๊ะสูง '+cmWord(top)+(free>.015?' สอดเข่าได้ เหลือ '+cmWord(free):' หัวเข่าติดคาน ลองเพิ่มความสูง'),bad:free<=.015,view:{yaw:1.02,pitch:.2}}
 }
 function manLie(H,v,body){
- let M=manTop(body),x=v.w>=150?-Math.min(v.w/400,.42):0,ys=[],hb=M.v0;for(let z=-v.d/400;z<v.d/400;z+=.025)ys.push(M(x,z));ys=ys.filter(y=>y>0).sort((a,b)=>a-b);let y=ys[Math.floor(ys.length/2)]||.45,lounge=products[v.id].type==='lounger',steep=0
- for(let z=0;z>M.v0;z-=.0125)if(M(x,z)>y+.22&&!lounge){hb=z;break}
+ let M=manTop(body),bare=manBare(()=>manTop(body)),x=v.w>=150?-Math.min(v.w/400,.42):0,ys=[],hb=M.v0;for(let z=-v.d/400;z<v.d/400;z+=.025)ys.push(M(x,z));ys=ys.filter(y=>y>0).sort((a,b)=>a-b);let y=ys[Math.floor(ys.length/2)]||.45,lounge=products[v.id].type==='lounger',steep=0
+ hb=bare.v0;for(let z=0;z>bare.v0;z-=.0125)if(bare(x,z)>y+.22&&!lounge){hb=z;break}
  if(lounge){let zs=[],a=null;for(let z=v.d/200;z>-v.d/200;z-=.0125){let q=M(x,z);if(q>y+.05){a=z;break}}if(a!=null){let q=a-.45,k=M(x,q);while(k<0&&q<a){q+=.02;k=M(x,q)}steep=Math.atan2(Math.max(0,k-y),a-q)}hb=a??hb}
- let soft=lounge?.004:.022,Y=y-soft+.058*H,zc=lounge&&steep?hb+.02:hb+.09+.465*H,end=zc+.535*H+.03,spare=v.d/200-end
- let pillow=lounge?0:Math.max(0,Math.min(.14,Math.max(M(x,zc-.40*H),M(x,zc-.44*H))-y)),P={hip:[0,Y,0],tilt:-Math.PI/2,waist:steep,neck:lounge?.12:Math.min(.42,pillow*2.6+.06),hands:[1,-1].map(q=>({p:[q*.142*H,Y-.026*H,(-.075-.1885*Math.cos(steep)+.362)*H],f:[q*.05,0,1],n:[0,-1,0],curl:.18,elbow:[q*1,-.25,0]})),feet:[1,-1].map(q=>({p:[q*.055*H,Y-.026*H,.478*H],knee:[q*.2,1,0],toe:1,out:q*.30}))}
- return {P,at:[x,0,zc],yaw:0,floor:false,tell:spare>=0?'นอนได้พอดี เหลือปลายเท้า '+cmWord(spare):'ตัวยาวเกินเตียง '+cmWord(spare),bad:spare<-.02,view:{yaw:.72,pitch:.52}}
+ let soft=lounge?.004:.022,Y=y-soft+.058*H,zc=lounge&&steep?hb+.02:hb+.09+.465*H,spare=v.d/200-(zc+.535*H+.03)
+ // The upper body bends until it rests on the pillows instead of in them. When there is place at the foot of the bed the body lies
+ // lower down, so that only the head is on the pillow
+ let under=(c,k0,k1)=>{let q=0;for(let k=k0;k<=k1;k+=.02)for(let e of [-.05,0,.05])q=Math.max(q,M(x+e*H*1.2,c-k*H)-y);return Math.min(.34,q)},wa=0,ch=0,ne=lounge?.12:.06,heel=.026*H
+ if(!lounge){let bend=c=>{let head=under(c,.36,.47),neck=under(c,.25,.35);if(head<.02&&neck<.02)return 0;for(let t=0;t<1.5;t+=.02){let a=.42*t,b=a+.38*t,e=b+.34*t+.06,n=.10*Math.sin(a)+.130*Math.sin(b);if((n+.075*Math.sin(e))*H-.012>=head&&(.10*Math.sin(a)+.105*Math.sin(b))*H-.006>=neck)return t}return 1.5},best=null
+  for(let s=0;s<=Math.max(0,Math.min(.34,spare-.03));s+=.02){let t=bend(zc+s),c=t+s*.5;if(!best||c<best.c-.005)best={c,t,s}}
+  let t=best.t;zc+=best.s;wa=.42*t;ch=.38*t;ne=.34*t+.06
+  // a folded blanket under the feet lifts them
+  let lift=0;for(let k=.16;k<=.53;k+=.02)for(let e of [-.055,.055])lift=Math.max(lift,(M(x+e*H,zc+k*H)-y)/Math.min(1,k/.44));heel=Math.max(-.12,Math.min(heel,heel-lift))}
+ let bent=steep+wa,P={hip:[0,Y,0],tilt:-Math.PI/2,waist:bent,chest:ch,neck:ne,hands:[1,-1].map(q=>({p:[q*.142*H,Y-.026*H+(bent>.05&&!lounge?.012*H:0),(-.075-.10*Math.cos(bent)-.0885*Math.cos(bent+ch)+.362)*H],f:[q*.05,0,1],n:[0,-1,0],curl:.18,elbow:[q*1,-.25,0]})),feet:[1,-1].map(q=>({p:[q*.055*H,Y-heel,.478*H],knee:[q*.2,1,0],toe:1,out:q*.30}))}
+ return {P,at:[x,0,zc],yaw:0,floor:false,tell:spare>=0?'นอนได้พอดี เหลือที่ '+cmWord(spare):'ตัวยาวเกินเตียง '+cmWord(spare),bad:spare<-.02,view:{yaw:.72,pitch:.52}}
 }
 // ---- the figure as a thing in the scene
 function manSkin(shaded=true){return manMemo.get('skin'+shaded)||manMemo.set('skin'+shaded,new T.MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:.10,roughness:.66,metalness:0,vertexColors:shaded,...(shine()?{envMap:shine(),envMapIntensity:.55}:{})})).get('skin'+shaded)}

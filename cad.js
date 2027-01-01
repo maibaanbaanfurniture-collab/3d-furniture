@@ -2,7 +2,7 @@
 // another size is another set of boards. Everything else (colours, doors that open, people, rooms) sees the usual parts.
 // started with 263; every design tfw.js can build followed after it had passed (tools/tfw/check.py)
 const isCad=v=>{let p=products[v?.id];return !!p?.cad&&cadSpec(v).ok}
-for(let p of products)if(TFW.supports(p.make))p.cad=1
+for(let p of products)if(p?.make&&TFW.supports(p.make))p.cad=1
 const cadSpec=v=>TFW.spec(v,products[v.id].make,{wood:woods[v.mat||0],surface:skins[v.surface||0],finish:coats[v.finish||0],color:v.color,...(v.panel?{panel:v.panel}:{}),...(v.tint&&Object.keys(v.tint).length?{tint:v.tint}:{})})
 // sizes a cad piece may have, in cm to the millimetre
 const cadStep=v=>products[v.id].cad||v.mk||v.sg?.1:1

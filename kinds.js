@@ -19,7 +19,7 @@ const fxDesigns={
  lock:{f:fxTone,s:[['กุญแจกลม'],['กุญแจเหลี่ยม'],['รหัส 3 หลัก'],['ปุ่มกดรหัส'],['สแกนนิ้ว'],['กลอนเลื่อน'],['สายยูคล้องกุญแจ'],['ลูกบิดกุญแจ'],['คีย์การ์ด'],['กลอนหมุน']]}
 }
 const fxAt=a=>a.n>=10&&a.n<60?{s:Math.floor((a.n-10)/5),f:(a.n-10)%5}:null,fxWords=(t,n)=>{let q=fxAt({n});return q?fxDesigns[t].s[q.s][0]+' · '+fxDesigns[t].f[q.f][0]:fxTypes[t].n?.[n||0]||'แบบเดิม'}
-const fxExtra=a=>{let q=fxAt(a);return q?rate('fx.s.'+a.t+'.'+q.s)+(q.f?rate('fx.tone.'+(/^(door|drawer)$/.test(a.t)?'front':'other')+'.'+q.f):0):0}
+const fxExtra=a=>{let q=fxAt(a);return q?rate('fx.s.'+a.t+'.'+q.s)+(q.f?rate('fx.tone.'+(a.t==='drawer'||fxLeafy(a.t)?'front':'other')+'.'+q.f):0):0}
 // width on the surface in cm
 const fxSpan=a=>{let q=fxAt(a),w=q&&fxDesigns[a.t].s[q.s][1];return w||(a.t==='plug'?a.n?14.6:8.6:a.t==='hook'&&a.n&&!q?40:a.t==='grip'&&q?.s===4?32:7)}
 const fxSwing=a=>fxAt(a)?!!a.s:!!a.n // a door hinged on its right
@@ -69,6 +69,7 @@ function fxDraw(a,v,u,{g,add,wood,W,H,Q,lit,own}){
  let {s,f}=fxAt(a),K=fxTools(add,a.t+[a.w,a.h,a.d,s].join()+'.'),{R,L,tube,cut,rr,ring,ball}=K,met=own||(fxDesigns[a.t].f===fxTone?fxMetalOf(f):null),col=fxDesigns[a.t].f[f][1],plain=c=>partMat(c,'plain',0),dark=plain('#231a14'),steel=partMat('#c9c7c2','metal',0)
  let glow=(x,y,z,w,h,to=g,tone=f)=>{let q=add(to,viewPlane,ledHalo(tone),x,y,z,false);q.scale.set(w,h,1);q.userData.beam=true;q.renderOrder=4;q.visible=lit;return q}
  let lights=(tone,bulbs,halos,long)=>{u.light=on=>{for(let b of bulbs)b.material=ledMat(tone,on);for(let h of halos)h.visible=on};u.long=long;for(let b of bulbs)b.castShadow=false}
+ if(fxMore[a.t]){fxMore[a.t]({s,f,K,g,add,W,H,Q,met,col,plain,dark,steel,lights,glow,u,own});return u}
  if(a.t==='grip'){let q=new T.Group();if(a.r)q.rotation.z=Math.PI/2;g.add(q);K.pull(q,fxGrips[s],met,0,0,0,true,s===4?.45:.36)}
  if(a.t==='led'){
   let q=new T.Group(),tone=[3,0,1,2,4][f],shell=partMat(s===9?'#26231f':'#c9c7c2','metal',0),on=ledMat(tone,lit),b=[],h=[];if(a.r)q.rotation.z=Math.PI/2;g.add(q)
@@ -208,7 +209,7 @@ const fxSample=(t,n)=>{let k=fxTypes[t],a={t,f:k.on&&!k.on.includes('f')?k.on[0]
 let fxStage=null;const fxSeen=new Map()
 function fxShot(canvas,t,n,size,yaw=-.45,high=size){
  fxStage??=(()=>{let s=new T.Scene(),l=lights(s,false);l.position.set(-1.5,2.5,3);return {s,cam:new T.PerspectiveCamera(22,1,.01,60)}})()
- let {s,cam}=fxStage,u=fxUnit(fxSample(t,n),isProp(o)?full({id:2}):o,true),g=u.g,b=new T.Box3(),flat=/^(charger|grommet)$/.test(t)||t==='plug'&&fxAt({n})?.s===8,h=new T.Group();h.add(g);if(flat)g.rotation.x=-Math.PI/2
+ let {s,cam}=fxStage,u=fxUnit(fxSample(t,n),isProp(o)?full({id:2}):o,true),g=u.g,b=new T.Box3(),flat=/^(charger|grommet)$/.test(t)||fxTopOnly(t)||t==='plug'&&fxAt({n})?.s===8,h=new T.Group();h.add(g);if(flat)g.rotation.x=-Math.PI/2
  if(t==='drawer')u.set?.(.45);if(t==='led'||t==='lamp')g.traverse(m=>{if(m.userData.beam&&t==='led')m.scale.multiplyScalar(.5)});h.updateMatrixWorld(true);g.traverse(m=>{if(m.isMesh&&!m.userData.beam)b.expandByObject(m)});let c=b.getCenter(new T.Vector3()),R=b.getSize(new T.Vector3()).length()/2*1.02,D=R/Math.sin(11*Math.PI/180),p=flat?.72:.30
  h.position.sub(c);s.add(h);cam.position.set(Math.sin(yaw)*Math.cos(p)*D,Math.sin(p)*D,Math.cos(yaw)*Math.cos(p)*D);cam.lookAt(0,0,0);cam.aspect=size/high;cam.updateProjectionMatrix();render3(canvas,s,cam,size,high);s.remove(h)
 }

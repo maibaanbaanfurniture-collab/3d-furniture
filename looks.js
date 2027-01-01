@@ -12,7 +12,7 @@ function partsOf(v){
   if(isWindow(v)){put('frame');put('door');if(styleOf(v)!=='Sudare')put('handle')}
   else if(isDecor(v)){if(['Oru','Kake'].includes(styleOf(v))){put('frame');put('metal')}}
   else{let bed=isBed(v);for(let m of isCad(v)?cadList(v):meshes[name]||[]){if(bed&&v.box&&m.part==='leg'||v.pc&&isGone(v,leafKeyOf(m.part)))continue;let k=partKey(v.id,m);if(k)put(k)}
-   if(bed)for(let m of meshes.Heads||[])if(m.part==='head:'+v.head){let k=partKey(v.id,m);if(k)put(k)}}
+   if(bed)for(let m of (v.head>9?headMeshes():meshes.Heads)||[])if(m.part==='head:'+v.head){let k=partKey(v.id,m);if(k)put(k)}}
   ;(v.add||[]).forEach((a,i)=>{if(a.t==='drawer'||a.t==='door'){put(a.t);got.get(a.t).push('add:'+i);if(a.t==='drawer')put('tray');if(!fxAt(a)&&(a.n||a.t==='door'))put('handle')}})
  }
  let list=partOrder.filter(k=>got.has(k)).map(k=>({key:k,label:partName(v,k),each:got.get(k)}))

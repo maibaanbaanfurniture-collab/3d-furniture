@@ -155,7 +155,7 @@ function turnDrum(it,a,on){
  if(washKind(it)==='topwasher')for(let m of g.children)if(m.userData.col==='#29343a'){m.userData.own??=m.material;m.material=on?lidGlass??=new T.MeshStandardMaterial({color:'#9fb4bb',transparent:true,opacity:.24,roughness:.08,side:T.DoubleSide,depthWrite:false,...(shine()?{envMap:shine(),envMapIntensity:.7}:{})}):m.userData.own}
 }
 // ---- the round. kit: what use.js knows about reaching, bending and walking for this body
-const wetWords={need:'ยังซักผ้าไม่ได้ ต้องมีราวตากผ้าก่อน จะวางในห้องนี้หรือห้องที่เชื่อมกันก็ได้ เพิ่มได้ที่ พล็อพ หมวดซักผ้า',far:'เดินไปที่ราวตากผ้าไม่ถึง ลองขยับของที่ขวางออกก่อน',bin:'ยังไม่มีตะกร้าผ้า จะวางในห้องนี้หรือห้องที่เชื่อมกันก็ได้ เพิ่มได้ที่ พล็อพ หมวดซักผ้า',washer:'ยังไม่มีเครื่องซักผ้า จะวางในห้องนี้หรือห้องที่เชื่อมกันก็ได้ เพิ่มได้ที่ พล็อพ หมวดซักผ้า',full:'ราวเต็มแล้ว กดที่ราวแล้วเลือก “เก็บผ้า” ก่อน',busy:'อีกคนกำลังซักผ้าอยู่ รอให้เสร็จก่อนนะ'}
+const wetWords={need:sayings.rack,far:sayings.rackFar,bin:sayings.basket,washer:sayings.washer,full:sayings.rackFull,busy:sayings.washing}
 // what can be asked for at a washer, a basket and a rack
 function laundryTasks(it){
  let p=washKind(it);if(isWasher(p))return [it.wash?'washoff':it.clean?'hang':'wash'];if(isBin(p))return (it.rec.y||0)>1.1?[]:[it.wet?'hang':'launder']
@@ -291,12 +291,12 @@ let spotsR=i=>{let v=i.rec.v,w=v.w/200,d=v.d/200;return dryers[washKind(i)].side
   for(let i=hungOn(rack)-1;i>=0;i--){say('กำลังเก็บผ้า เหลือ '+(i+1)+' ชิ้น');yield* turnRack(i);let H=piece(i);H.home=H.pose;S.tp=1;H.work=inBin(.80);H.extra=G=>squash(G,1-S.tk)
    yield stepTo(H,{crouch:H.fit.crouch,lean:H.fit.lean*.6,nod:H.nod},.5);grasp(H);S.tp=1;yield t(.45,{gr:1,gl:1,lean:H.fit.lean});H.G.visible=true;ownRec(rack).hung=i;if(!i)delete ownRec(rack).hung;dirty=true;dressLaundry(rack);scene.backdrop=null;yield t(.22,{tp:0});yield t(.55,{rc:1,lean:.03,crouch:0,nod:.04})
    U.low=true;let x=S.x,zz=S.z,dd=Math.hypot(spot.x-x,spot.z-zz);yield t(.42+dd*.45,{x:spot.x,z:spot.z,yaw:spot.yaw,crouch:held.c*.4,lean:.1,nod:.08},{turn:true,...(dd>.12?{d:dd}:{})});yield* toBasket({tk:1});fill(Math.max(binLoad(bin),3-Math.floor(i/Math.max(1,slots.length)*3)));letGo();yield t(.3,{gr:0,gl:0,lean:.08,crouch:0,nod:0});if(stop()&&off())return;if(A.quit||!alive())break}
-  if(!hungOn(rack)){fill(3);bin.wet=false;if(gather&&!A.quit&&typeof notify==='function')notify('เก็บผ้าเสร็จแล้ว')}
+  if(!hungOn(rack)){fill(3);bin.wet=false;if(gather&&!A.quit)A.tell(sayings.folded)}
  }
  let gone=()=>!alive()||off(),lost=function*(){useDrop(A);if(A.inside())A.leave()}
  // ---- the whole of it
  let spotsW=()=>[[x0,face+out],[x0,face+out+.12],[x0+.15,face+out],[x0-.15,face+out]]
- if(!gather&&!bin.wet&&!wayTo(washer,spotsW())){useDrop(A);return blocked('เดินไปที่เครื่องซักผ้าไม่ถึง ลองขยับของที่ขวางหน้าเครื่องออกก่อน')}
+ if(!gather&&!bin.wet&&!wayTo(washer,spotsW())){useDrop(A);return blocked(sayings.washerFar)}
  if(!wayTo(rack,spotsR(rack))){let r=gather||regather?null:racks.find(i=>i!==rack&&room(i)>0&&wayTo(i,spotsR(i)));if(!r){useDrop(A);return blocked(wetWords.far)}rack=r;A.uses.push(r.uid)}
  if(!(yield* fetch())){yield* lost();return}
  let ok=true
@@ -315,6 +315,6 @@ let spotsR=i=>{let v=i.rec.v,w=v.w/200,d=v.d/200;return dryers[washKind(i)].side
  if(gone()){yield* lost();return}
  let hungAll=false;if(!gather&&bin.wet&&ok&&!A.quit){let o=yield* toRack();if(o===null||gone()){yield* lost();return}if(!o)ok=false;else{yield* setDown(rackSpot());yield* hang();if(U.tidy==null)return;hungAll=!bin.wet;yield* takeUp();A.leave()}}
  if(gone()){yield* lost();return}
- if(!ok&&!A.quit&&typeof notify==='function')notify('เดินไปไม่ถึง ลองขยับของที่ขวางออกก่อน')
- if(yield* home()){yield* q.done();if(hungAll&&typeof notify==='function')notify('ตากผ้าเสร็จแล้ว ตะกร้ากลับที่เดิมแล้ว')}else yield* lost()
+ if(!ok&&!A.quit)A.tell(sayings.way,true)
+ if(yield* home()){yield* q.done();if(hungAll)A.tell(sayings.hung)}else yield* lost()
 }

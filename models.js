@@ -30,7 +30,7 @@ grain=new T.CanvasTexture(c);grain.anisotropy=Math.min(8,renderer.capabilities.g
 return grain}
 let meshes={},materials=new Map()
 // raise this whenever a file in /models changes, so nobody keeps an old copy
-const modelsV='?v=120'
+const modelsV='?v=131'
 // The files are .glb packed with gzip (tools/models/pack.py). Every file is fetched once, when something first needs it
 const assetLoads={},asset=name=>assetLoads[name]??=loadAsset(name).catch(e=>{delete assetLoads[name];throw e})
 async function loadAsset(name){
@@ -63,6 +63,15 @@ async function loadAsset(name){
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  return {g,col,...node.extras}
  })
+ mendMesh(name,meshes[name])
+}
+// Joints that are missing in the files: a shelf that did not reach the legs, a rail that ended in the air, a shelf above its board
+function mendMesh(name,list){
+ for(let {g} of list){let P=g.attributes.position,N=g.attributes.normal,I=g.index?.array;if(!N||!I)continue // and faces that were turned inside out
+  for(let t=0;t<I.length;t+=3){let [a,b,c]=[I[t]*3,I[t+1]*3,I[t+2]*3],p=P.array,n=N.array,ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,A=Math.hypot(x,y,z);if(A>1e-7&&x*(n[a]+n[b]+n[c])+y*(n[a+1]+n[b+1]+n[c+1])+z*(n[a+2]+n[b+2]+n[c+2])<-.15*A)[I[t+1],I[t+2]]=[I[t+2],I[t+1]]}}
+ if(name==='Tori'){let m=list.find(m=>!m.part);if(m){let P=m.g.attributes.position;for(let i=0;i<P.count;i++)P.setX(i,P.getX(i)*1.35);P.needsUpdate=true}}
+ if(name==='Koen')list.push({g:bars([[-.56,.191,0,.032,.045,.38,.004],[.56,.191,0,.032,.045,.38,.004]]),col:list[0].col,tex:'wood'})
+ if(name==='Heads'){let m=list.find(m=>m.part==='head:3'&&m.tex==='wood');if(m)list.push({...m,g:bars([[0,.7475,.012,1.66,.030,.018,0]])})}
 }
 function mat(col,wood=false,finish=0,bright=false,metal=false){
  let key=[col,wood,finish,bright,metal].join()
@@ -118,6 +127,8 @@ const lumOf=h=>{let [r,g,b]=rgbOf(h);return .3*r+.59*g+.11*b}
 function partSkin(v,m,key){
  let {col,tex}=m,base=products[v.id],look=key&&lookFor(v,key),own=col==='#010203'||col.toLowerCase()===homeColor(v.id)
  if(!look)return tex==='wood'?mat(col,true,0):partMat(col,tex,v.finish)
+ // fronts that a design has in another colour keep it until the piece or the front is given one
+ if(base.make?.face===col&&look.color===base.color&&(look.surface||0)===(base.surface||0)&&!look.panel)return partMat(col,'plain',v.finish)
  if(isFabric(key)){if(key==='pad')return partMat(shadeOf(look.color,1),tex,0);if(look.color.toLowerCase()===base.color.toLowerCase())return partMat(col,tex,0);return partMat(own?look.color:shadeOf(look.color,Math.min(1,lumOf(col)/lumOf(base.color))),tex,0)}
  if(tex==='metal'||tex==='plain')return skinMat(look,1,true)
  let dark=!own&&!(v.id<2)&&col==='#4a3022' // the shaded back of a slatted door
@@ -220,9 +231,9 @@ function furniture(v,all=false){
  if(bed){
  let un=new T.Matrix4().makeScale(1/S[0],1/S[1],1/S[2]),sub=M=>{let g=new T.Group();g.matrixAutoUpdate=false;g.matrix.copy(un).multiply(M);group.add(g);return g}
  if(v.box){let b=boxBase(v);b.matrixAutoUpdate=false;b.matrix.copy(un);group.add(b)}
- if(v.head<9){
- let tall=v.h/heads[v.head][1],h=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200).multiply(new T.Matrix4().makeScale(v.w/170,tall,1)));h.userData.head=true;h.userData.stretch=[v.w/170,tall,1]
- for(let m of meshes.Heads)if(m.part==='head:'+v.head)add(h,m)
+ if(v.head!==9){
+ let tall=v.h/heads[v.head][1],h=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200+(v.head>9?.0135:0)).multiply(new T.Matrix4().makeScale(v.w/170,tall,1)));h.userData.head=true;h.userData.stretch=[v.w/170,tall,1]
+ for(let m of v.head>9?headMeshes():meshes.Heads)if(m.part==='head:'+v.head)add(h,m)
  // books and a lamp on the bookcase headboard
  if(v.head===3&&!all&&v.id===7){let q=sub(new T.Matrix4().makeTranslation(0,0,-v.d/200).multiply(new T.Matrix4().makeScale(v.w/180,tall,1)).multiply(new T.Matrix4().makeTranslation(0,0,1.05)));q.userData.example=true;for(let m of meshes.Yume)if(m.part?.startsWith('deco:'))add(q,m)}
  }

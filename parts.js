@@ -56,24 +56,33 @@ const turnOf={f:0,r:Math.PI/2,b:Math.PI,l:-Math.PI/2},sizeOf=v=>{let b=products[
 // face coordinate (to the right when facing it) <-> place in the piece
 const faceAt=(f,u,y,at)=>({f:[u,y,at],b:[-u,y,-at],r:[at,y,-u],l:[-at,y,u]})[f],faceU=(f,p)=>({f:p.x,b:-p.x,r:-p.z,l:p.z})[f]
 function zonesOf(v){
- if(isBed(v)){let w=v.w/200,d=v.d/200,t=bedOf[v.id].top;return [['l',d,w],['r',d,w],['f',w,d]].map(([f,half,at])=>({f,a:[-half+.05,half-.045],y:[.06,t-.018],at,kind:'bed',depth:Math.min(.6,f==='f'?.6:w-.04)}))}
+ if(isBed(v)){let w=v.w/200,d=v.d/200,t=bedOf[v.id].top;return [['l',d,w],['r',d,w],['f',w,d]].map(([f,half,at])=>({f,a:[-half+.05,half-.045],y:[.06,t-.018],at,kind:'bed',depth:Math.min(.6,f==='f'?.6:w-.06)}))}
  let [sx,sy,sz]=sizeOf(v),warp=warpOf(v),b=isCad(v)?cadZones(v):zoneRows[v.id]||craftRows(v)
  return b.map(([f,a0,a1,y0,y1,at,kind,depth])=>{let long=f==='f'||f==='b'?sx:sz,deep=long===sx&&(f==='f'||f==='b')?sz:sx;let A=[a0*long,a1*long],Y=[y0*sy,y1*sy];if(warp?.x&&(f==='f'||f==='b')){let s=f==='f'?1:-1,W=v.w/100;A=A.map(u=>s*(warp.x(s*u/W+.5)-.5)*W).sort((a,b)=>a-b)}if(warp?.y)Y=Y.map(y=>warp.y(y/(v.h/100))*v.h/100);return {f,a:A,y:Y,at:at*deep,kind,depth:depth*deep}}).filter(z=>z.a[1]-z.a[0]>.05&&z.y[1]-z.y[0]>.03)
+}
+// Inside the base of a bed: a strip under both ends of the slats, and a beam along the middle. What is pulled out runs below them
+// (clear: how high it may reach), and two drawers that meet in a corner share the depth: the one that came first keeps its own
+const bedClear=(v,f)=>bedOf[v.id].top-(f==='f'?.101:.077)
+function bedDepth(v,a,most=.6){
+ let list=v.add||[],i=list.indexOf(a),n=i<0?list.length:i,half=v.w/200,end=v.d/200,D=Math.min(most,(a.d||55)/100),p=placeOf(v,a),w=a.w/200
+ for(let j=0;j<n;j++){let b=list[j];if(b.t!=='drawer'||hostOf(v,b)||(b.f==='f')===(a.f==='f'))continue;let q=placeOf(v,b),r=b.w/200,deep=bedDepth(v,b,b.f==='f'?.6:half-.06),s=b.f==='f'?a.f==='l'?-1:1:b.f==='l'?-1:1
+  if(a.f==='f'){if(s*p.x+w>half-deep-.03)D=Math.min(D,end-(q.z+r)-.03)}else if(p.z+w>end-deep-.03)D=Math.min(D,half-(s*q.x+r)-.03)}
+ return D
 }
 const hostAt=a=>{let m=/^add:(\d+)$/.exec(a?.on||'');return m?+m[1]:-1},hostOf=(v,a)=>v.add?.[hostAt(a)]||null
 // which faces a function offers to others, and what may go there
 const fxFaces={shelf:['t','u','f'],drawer:['f'],door:['f'],mirror:['f']}
 function fxFits(h,t,f){
- let k=fxTypes[t];if(!fxFaces[h?.t]?.includes(f)||t==='wheel'||t==='door')return false
+ let k=fxTypes[t];if(!fxFaces[h?.t]?.includes(f)||fxFooted(t)||fxLeafy(t))return false
  if(t==='drawer')return h.t==='shelf'&&f==='u'&&h.w>=25&&h.d>=18
  if(h.t==='shelf'&&f==='f')return ['led','hook','grip'].includes(t)
  if(h.t==='mirror')return ['led','lamp','hook','lock'].includes(t)
- if(h.t==='drawer'&&['shelf','mirror','rail','lamp'].includes(t))return false
+ if(h.t==='drawer'&&['shelf','mirror','rail','lamp','cushion','basket','pocket','peg','board','wine','shoe'].includes(t))return false
  return k.on.includes(f)
 }
 // frame of a function in the piece, in metres: x right, y up, z out of the face it sits on
 function fxMatrix(v,a,n=0){
- let h=n<6&&hostOf(v,a),M=new T.Matrix4(),R=new T.Matrix4();if(a.t!=='wheel')a.f==='t'?R.makeRotationX(-Math.PI/2):a.f==='u'?R.makeRotationX(Math.PI/2):R.makeRotationY(turnOf[a.f]||0)
+ let h=n<6&&hostOf(v,a),M=new T.Matrix4(),R=new T.Matrix4();if(!fxFooted(a.t))a.f==='t'?R.makeRotationX(-Math.PI/2):a.f==='u'?R.makeRotationX(Math.PI/2):R.makeRotationY(turnOf[a.f]||0)
  if(h)return M.copy(fxMatrix(v,h,n+1)).multiply(new T.Matrix4().makeTranslation(a.x,a.y,a.z)).multiply(R)
  return M.makeTranslation(a.x*v.w/100,a.y*tallOf(v,a),a.z*v.d/100).multiply(R)
 }
@@ -84,9 +93,9 @@ function faceOf(v,a){if(!hostOf(v,a))return a.f;let e=fxMatrix(v,a).elements,x=e
 function fitOn(h,a){
  let q={...a},r=x=>Math.round(x*1e4)/1e4,W=h.w/200,k=fxTypes[a.t],cl=(x,m)=>Math.max(-m,Math.min(m,x))
  if(a.t==='drawer'){q.f='f';q.w=Math.min(a.w,h.w);q.h=Math.min(a.h,18);q.d=h.d-2;q.x=r(cl(a.x,W-q.w/200));q.y=r(-.011-q.h/100);q.z=r(h.d/100-.004);return q}
- let up=a.f==='t'||a.f==='u',tall=up?h.d/100:h.t==='shelf'?.022:h.h/100;if(q.w)q.w=Math.max(Math.min(k.w[0],5),Math.min(q.w,Math.floor((q.r?tall:h.w/100)*100+.001)));if(q.h)q.h=Math.min(q.h,Math.floor(tall*100+.001))
+ let up=a.f==='t'||a.f==='u',tall=up?h.d/100:h.t==='shelf'?.022:h.h/100;if(q.w)q.w=Math.max(Math.min(k.w[0],5),Math.min(q.w,Math.floor((q.r?tall:h.w/100)*100+.001)));if(q.h&&!k.flat)q.h=Math.min(q.h,Math.floor(tall*100+.001));if(k.flat&&q.d)q.d=Math.max(5,Math.min(q.d,Math.floor(h.d||q.d)))
  let half=q.r?.012:(q.w||4)/200;q.x=r(cl(a.x,Math.max(0,W-half)))
- if(up){let m=Math.max(0,tall/2-(q.r?q.w/200:.012));q.z=r(tall/2+cl(a.z-tall/2,m));q.y=a.f==='t'?.011:-.011}
+ if(up){let m=Math.max(0,tall/2-(q.r?q.w/200:k.flat&&q.d?q.d/200:.012));q.z=r(tall/2+cl(a.z-tall/2,m));q.y=a.f==='t'?.011:-.011}
  else if(h.t==='shelf'){q.y=0;q.z=r(h.d/100)}
  else{let low=q.h?0:q.r?q.w/200:.015,top=tall-(q.h?q.h/100:q.r?q.w/200:.015);q.y=r(Math.max(low,Math.min(Math.max(low,top),a.y)))}
  return q
@@ -123,8 +132,8 @@ const haloTone=[];function ledHalo(n){
 const lathe=(id,pts,n=22)=>cached('fx-turn'+id,()=>{let g=new T.LatheGeometry(pts.map(p=>new T.Vector2(...p)),n);g.rotateX(Math.PI/2);return g})
 const roundBar=(l,r)=>cached('fx-bar'+l.toFixed(3)+r,()=>{let g=new T.CylinderGeometry(r,r,l,16);g.rotateZ(Math.PI/2);return g})
 // the look of an added function: its own colour, else that of the piece's drawers or doors, else the frame
-const fxLook=(v,a)=>a.c||(a.t==='drawer'||a.t==='door'?lookFor(v,a.t):lookFor(v,'frame'))
-const fxPaintable=a=>['drawer','door','shelf','rail','hook','grip','mirror'].includes(a.t),fxMetal=a=>a.t==='rail'||a.t==='grip'&&a.n!==2||a.t==='hook'&&!a.n||a.t==='hook'&&!!fxAt(a)&&![6,7].includes(fxAt(a).s)
+const fxLook=(v,a)=>a.c||(a.t==='drawer'?lookFor(v,a.t):fxLeafy(a.t)?lookFor(v,'door'):lookFor(v,'frame'))
+const fxPaintable=a=>['drawer','door','flap','slide','shelf','rail','hook','grip','mirror'].includes(a.t)||a.t==='deco'&&fxAt(a)?.f===0,fxMetal=a=>a.t==='rail'||a.t==='grip'&&a.n!==2||a.t==='hook'&&!a.n||a.t==='hook'&&!!fxAt(a)&&![6,7].includes(fxAt(a).s)
 // local frame: x right, y up, z out of the surface. lit = whether lights are on. Returns {g,set?,name}
 function fxUnit(a,v,lit=true){
  let g=new T.Group(),W=(a.w||0)/100,H=(a.h||0)/100,Q=(a.d||0)/100,n=a.n||0,unit={g,a},kind=fxAt(a),metalOne=fxMetal(a),wood=skinMat(fxLook(v,a)),knob=metalOne?a.c:a.t==='drawer'||a.t==='door'?kind?null:lookFor(v,'handle'):null,handMat=knob&&skinMat(knob,1,true)
@@ -139,17 +148,17 @@ function fxUnit(a,v,lit=true){
  if(kind&&a.t!=='drawer'&&a.t!=='door')return fxDraw(a,v,unit,{g,add,wood,W,H,Q,lit,own:metalOne&&a.c?handMat:null})
  let K=kind&&fxTools(add,a.t+[a.w,a.h,kind.s].join()+'.')
  if(a.t==='drawer'){
-  let z=zoneFor(v,a),kind=z?.kind||'face',D=Math.max(.15,Math.min(z?.depth||.4,(a.d||55)/100)),L=D-.035,m=new T.Group(),f0=kind==='bed'?-.017:.002,tf=.018,t=.012;g.add(m)
-  if(kind==='face')put(g,'hole',dark,()=>[[0,H/2,.001,W-.014,H-.014,.002,0]])
-  else{let c=kind==='bed'?dark:'wood',back=kind==='bed'?f0-.001:0;add(g,cached('fx-case'+[a.w,a.h,D.toFixed(3),kind],()=>bars([[-W/2+t/2,H/2,back-D/2,t,H,D,.001],[W/2-t/2,H/2,back-D/2,t,H,D,.001],[0,t/2,back-D/2,W-2*t,t,D,.001],[0,H-t/2,back-D/2,W-2*t,t,D,.001],[0,H/2,back-D+t/2,W-2*t,H-2*t,t,.001]])),c)}
+  let z=zoneFor(v,a),kind=z?.kind||'face',D=Math.max(.12,kind==='bed'?bedDepth(v,a,z.depth):Math.min(z?.depth||.4,(a.d||55)/100,overFree(v,a))),low=kind==='bed'?Math.min(H,bedClear(v,a.f)-placeOf(v,a).y):H,side=Math.min(H*.78,low-(low<H?.012:0)),L=D-.035,m=new T.Group(),flush=kind==='face'&&!overLeaf(v,a),f0=kind==='bed'?-.017:flush?-.018:.002,tf=.018,t=.012;g.add(m)
+  if(kind==='face'){if(!flush)put(g,'hole',dark,()=>[[0,H/2,.001,W-.014,H-.014,.002,0]])}
+  else{let c=kind==='bed'?dark:'wood',back=kind==='bed'?f0-.001:0;add(g,cached('fx-case'+[a.w,a.h,D.toFixed(3),low.toFixed(3),kind],()=>{let y=kind==='bed'?.0015:0,h=low-y;return bars([[-W/2+t/2,y+h/2,back-D/2,t,h,D,.001],[W/2-t/2,y+h/2,back-D/2,t,h,D,.001],[0,y+t/2,back-D/2,W-2*t,t,D,.001],[0,low-t/2,back-D/2,W-2*t,t,D,.001],[0,y+h/2,back-D+t/2,W-2*t,h-2*t,t,.001],...(H-low>.004?[[0,(H+low)/2,back-.002,W,H-low,.004,0]]:[])])}),c)}
   if(K){let [front,pull]=drawerLook[fxAt(a).s],q=new T.Group(),e=kind==='bed'?.006:0;q.position.y=e/2;m.add(q);fxFront(q,front,W-e,H-e,f0,'wood',add,K,tf);K.pull(q,pull,fxMetalOf(fxAt(a).f),0,pull==='edge'?H-e-.013:pull==='ring'?H/2+.012:pull==='half'?H/2-.02:H/2,f0+tf,false,W)}
-  else put(m,'front'+kind,'wood',()=>[[0,H/2,f0+tf/2,W-(kind==='bed'?.006:0),H-(kind==='bed'?.006:0),tf,.004]])
-  add(m,cached('fx-tray'+[a.w,a.h,L.toFixed(3)],()=>bars([[-W/2+.024,H*.44,f0-L/2,t,H*.68,L,.001],[W/2-.024,H*.44,f0-L/2,t,H*.68,L,.001],[0,H*.44,f0-L+t/2,W-.06,H*.68,t,.001],[0,H*.10+.006,f0-L/2,W-.06,.008,L,0]])),inner).userData.look='tray'
+  else put(m,'front'+kind+(flush?'f':''),'wood',()=>[[0,H/2,f0+tf/2,W-(kind==='bed'?.006:0),H-(kind==='bed'?.006:0),tf,.004]])
+  add(m,cached('fx-tray'+[a.w,a.h,L.toFixed(3),side.toFixed(3),f0],()=>bars([[-W/2+.024,(H*.10+side)/2,f0-L/2,t,side-H*.10,L,.001],[W/2-.024,(H*.10+side)/2,f0-L/2,t,side-H*.10,L,.001],[0,(H*.10+side)/2,f0-L+t/2,W-.06,side-H*.10,t,.001],[0,H*.10+.006,f0-L/2,W-.06,.008,L,0]])),inner).userData.look='tray'
   if(!K)hand(m,n,0,n?H/2:H-.022,f0+tf);unit.set=k=>{m.position.z=k*L*.82};unit.carry=m;unit.reach=L*.82;unit.box=[W,H,D]
  }
  if(a.t==='door'){
-  let s=fxSwing(a)?1:-1,m=new T.Group(),kind=zoneFor(v,a)?.kind||'face',t=.018,r=Math.min(.055,W*.2);m.position.set(s*W/2,0,.002);g.add(m)
-  if(kind==='face')put(g,'hole',dark,()=>[[0,H/2,.001,W-.014,H-.014,.002,0]])
+  let s=fxSwing(a)?1:-1,m=new T.Group(),kind=zoneFor(v,a)?.kind||'face',t=.018,r=Math.min(.055,W*.2),flush=kind==='face'&&!overLeaf(v,a);m.position.set(s*W/2,0,flush?-.018:.002);g.add(m)
+  if(kind==='face'&&!flush)put(g,'hole',dark,()=>[[0,H/2,.001,W-.014,H-.014,.002,0]])
   if(K){let q=new T.Group(),[front,pull]=doorLook[fxAt(a).s];q.position.x=-s*W/2;m.add(q);fxFront(q,front,W,H,0,'wood',add,K,t);let r2=/frame|glass|reed|cane|louvre/.test(front)?Math.min(.055,W*.18,H*.26)/2:.03;K.pull(q,pull,fxMetalOf(fxAt(a).f),-s*(W/2-Math.max(.018,r2)),H/2,t,pull!=='knob'&&pull!=='ring',Math.min(.4,H*.8))}
   else put(m,'leaf','wood',()=>[[-s*W/2,H/2,t*.4,W-.02,H-.02,t*.6,0],[-s*r/2,H/2,t/2,r,H,t,.003],[-s*(W-r/2),H/2,t/2,r,H,t,.003],[-s*W/2,r/2,t/2,W-2*r,r,t,.003],[-s*W/2,H-r/2,t/2,W-2*r,r,t,.003]])
   if(!K)hand(m,1,-s*(W-.03),H/2,t,true);unit.set=k=>{m.rotation.y=s*1.75*k};unit.carry=m;unit.reach=W;unit.box=[W,H,.4]
@@ -204,7 +213,7 @@ const hubsOf=g=>{let l=[];g.traverse(q=>{if(q!==g&&q.isGroup)l.push(q)});return 
 const leafBox=new WeakMap(),boxOf=g=>{if(!leafBox.has(g)){let b=new T.Box3(),p=g.attributes.position,i=g.index.array,q=new T.Vector3();for(let k of i)b.expandByPoint(q.fromBufferAttribute(p,k));leafBox.set(g,b)}return leafBox.get(g)}
 const mainLeaf={Haru:1,Sumi:1,Mori:1,Umi:1,Hana:0},exampleOnly=part=>/^(deco:|soft:cover|stuff)/.test(part||'')
 function dressUp(group,v,S,all){
- let inv=new T.Matrix4().makeScale(1/S[0],1/S[1],1/S[2]),scale=new T.Matrix4().makeScale(...S),wheels=(v.add||[]).some(a=>a.t==='wheel'),lift=wheels?.06:0,up=new T.Matrix4().makeTranslation(0,lift/S[1],0),movers=[],units=[]
+ let inv=new T.Matrix4().makeScale(1/S[0],1/S[1],1/S[2]),scale=new T.Matrix4().makeScale(...S),lift=(v.add||[]).reduce((m,a)=>Math.max(m,a.t==='wheel'?.06:a.t==='foot'?a.h/100:0),0),up=new T.Matrix4().makeTranslation(0,lift/S[1],0),movers=[],units=[]
  // built-in doors and drawers
  let leaves=new Map();for(let m of group.children){let [,t,n]=/^(door|pull|drawer):(\d+)$/.exec(m.userData.part||'')||[];if(!t)continue;let k=(t==='pull'?'door':t)+':'+n;if(!leaves.has(k))leaves.set(k,{key:k,type:t==='pull'?'door':t,parts:[],pulls:[]});let l=leaves.get(k);(t==='pull'?l.pulls:l.parts).push(m)}
  let zones=(v.add||[]).filter(a=>fxTypes[a.t].zone&&zoneFor(v,a)?.kind==='face').map(a=>{let p=placeOf(v,a),u=faceU(a.f,p);return a.f==='f'&&[u-a.w/200,u+a.w/200,p.y,p.y+a.h/100]}).filter(Boolean)
@@ -231,10 +240,11 @@ function dressUp(group,v,S,all){
  let hubs=hubsOf(group),shutAt=[];if(group.userData.setOpen&&(v.add||[]).some(a=>/^leaf/.test(a.on||''))){let g=group;g.userData.setOpen(0);g.updateMatrixWorld(true);let back=g.matrixWorld.clone().invert();shutAt=hubs.map(h=>back.clone().multiply(h.matrixWorld).invert());g.userData.setOpen(v.open??restOpen(v))}
  // added functions keep their real size whatever the piece is stretched to
  ;(v.add||[]).forEach((a,i)=>{
-  let u=fxUnit(a,v),p=placeOf(v,a),own=new T.Matrix4().copy(inv).multiply(fxMatrix(v,a)),host=hostAt(a)<0?movers.find(m=>m.key===a.on):null;u.g.matrixAutoUpdate=false;u.g.userData.fx=i
+  let u=fxUnit(a,v),p=placeOf(v,a),own=new T.Matrix4().copy(inv).multiply(fxMatrix(v,a));if((a.t==='flap'||a.t==='slide')&&zoneFor(v,a)?.kind==='face'&&!overLeaf(v,a))own.multiply(new T.Matrix4().makeTranslation(0,0,-.018))
+  let host=hostAt(a)<0?movers.find(m=>m.key===a.on):null;u.g.matrixAutoUpdate=false;u.g.userData.fx=i
   let ride=()=>{u.g.matrix.copy(up);if(host)u.g.matrix.multiply(host.M);u.g.matrix.multiply(own);u.g.matrixWorldNeedsUpdate=true};if(host){host.move(host.k);host.riders.push(ride)}ride()
   let leaf=/^leaf:(\d+)$/.exec(a.on||'')?.[1];if(leaf!=null&&shutAt[leaf]){u.g.matrix.copy(shutAt[leaf]).multiply(own);hubs[leaf].add(u.g)}else if(!hostOf(v,a))group.add(u.g)
-  units.push(u);u.i=i;if(u.set)movers.push({key:'add:'+i,type:a.t,meshes:[],group:u.g,center:p.clone(),k:0,reach:u.reach,set(k){this.k=k;u.set(k)},fx:i})
+  units.push(u);u.i=i;if(u.set)movers.push({key:'add:'+i,type:fxLeafy(a.t)?'door':a.t,meshes:[],group:u.g,center:p.clone(),k:0,reach:u.reach,set(k){this.k=k;u.set(k)},fx:i})
  })
  // what sits on another function hangs on its moving part: a lamp on a shelf, a strip on a door
  units.forEach((u,i)=>{let n=hostAt(u.a),h=units[n];if(!h||carried(v.add,i).has(n))return;let to=h.carry||h.g,M=fxMatrix(v,h.a).invert().multiply(fxMatrix(v,u.a));if(h.carry){h.carry.updateMatrix();M.premultiply(h.carry.matrix.clone().invert())}u.g.matrix.copy(M);to.add(u.g)})

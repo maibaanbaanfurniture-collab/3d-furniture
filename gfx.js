@@ -21,12 +21,12 @@ function gfxRatio(r,w,h){
  if(!renderer||!w||!h||Math.max(w,h)<300)
   return Math.max(1,Math.min(r,[1.5,2,2.2][gfx.level])*gfx.scale)
  const low=gfx.weak||gfx.soft||(gfx.fixed&&gfx.top===0)||renderer.capabilities.maxTextureSize<4096
- const density=Math.min(3.5,Math.max(r,devicePixelRatio||1,low?1.5:gfx.touch?2:1.75))
- const pixels=low?1700000:gfx.touch?3900000:6200000
+ const density=Math.min(3.5,Math.max(r,devicePixelRatio||1,low?1.5:gfx.touch?2.25:2))
+ const pixels=low?1700000:gfx.touch?4400000:7200000
  const limit=Math.min(renderer.capabilities.maxTextureSize,low?2048:gfx.touch?3584:4096)
  const cap=Math.min(density,low?2:3.5,Math.sqrt(pixels/(w*h)),limit/Math.max(w,h))
  // Adapt shadow quality independently so lowering the lighting tier never resets pixel density.
- const floor=low?1.5:Math.min(3,density)
+ const floor=low?1.5:Math.min(3.25,density)
  return Math.max(1,Math.min(cap,Math.max(floor,cap*gfx.scale)))
 }
 // While something moves the pictures follow each other closely. If they come too slowly the picture gets a little coarser first,

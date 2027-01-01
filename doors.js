@@ -39,22 +39,40 @@ function doorUnit(v){
  let lever=(p,x,s,m=brass,y=Math.min(1,H*.48))=>{for(let f of [0,-t])bar(p,'lever'+[s,f===0,x.toFixed(3)],m,()=>{let k=f===0?1:-1,z=f;return [[x,y,z+k*.004,.038,.13,.008,.003],[x,y+.018,z+k*.022,.016,.016,.036,.004],[x-s*.052,y+.018,z+k*.042,.125,.017,.012,.004]]})}
  // stiles and rails of a leaf that is hinged at x=0 and reaches to s*w; its front face is z=0
  let rails=(w,h,s,side,list)=>[[s*side/2,y0+h/2,-t/2,side,h,t,.004],[s*(w-side/2),y0+h/2,-t/2,side,h,t,.004],...list.map(([a,b])=>[s*w/2,y0+(a+b)/2,-t/2,w-2*side,b-a,t,.004])]
+ // a leaf with a pattern of craft2.js on both faces and, when it has one, a light: top, side strip, round or three small ones
+ let nth=0,made=(p,f)=>{for(let q of madeOnce(key+'|'+nth++,f)){let own=q.tex==='wood';mesh(p,q.g,own?'wood':partMat(q.col,q.tex,0))}}
+ let faced=(p,w,h,s,style,lite,grid)=>{
+  let X0=s>0?0:-w,both=(x0,x1,a,b,how)=>made(p,m=>{let f=()=>craftFace(m,'',X0+x0,X0+x1,y0+a,y0+b,0,how,t*.5);f();m.spun(Math.PI,2*X0+x0+x1,-t,f)}),solid=(x0,x1,a,b)=>made(p,m=>m.box('',X0+x0,X0+x1,y0+a,y0+b,-t,0,.003)),view_=(x0,x1,a,b,how)=>{glass(p,X0+(x0+x1)/2,y0+(a+b)/2,x1-x0,b-a);if(how)made(p,m=>paneBars(m,X0+x0,X0+x1,y0+a,y0+b,-t*.8,-t*.2,how,grid))},q=Math.min(.10,w*.15)
+  if(lite==='top'){let a=h*.56,b=h-q;both(0,w,0,a,style);solid(0,q,a,h);solid(w-q,w,a,h);solid(q,w-q,b,h);solid(q,w-q,a,a+q*.8);view_(q,w-q,a+q*.8,b,grid?'grid':null)}
+  else if(lite==='arch'){let a=h*.54,b=h-q;both(0,w,0,a,style);solid(0,q,a,h);solid(w-q,w,a,h);solid(q,w-q,b,h);solid(q,w-q,a,a+q*.8);view_(q,w-q,a+q*.8,b,'arch')}
+  else if(lite==='side'){let a=w*.66,b=w*.80;both(0,a,0,h,style);solid(b,w,0,h);solid(a,b,0,h*.12);solid(a,b,h*.90,h);view_(a,b,h*.12,h*.90)}
+  else if(lite==='round'){let r=Math.min(w*.27,.21),c=h*.72,a=c-r-.05,b=c+r+.05;both(0,w,0,a,style);both(0,w,b,h,/^(arch|sun|half|panel3)$/.test(style)?'flat':style);made(p,m=>{let x=X0+w/2,k=u=>Math.abs(u-x)>=r?0:Math.sqrt(r*r-(u-x)**2);m.curved('',X0,X0+w,()=>y0+a,u=>y0+c-k(u),-t,0,60);m.curved('',X0,X0+w,u=>y0+c+k(u),()=>y0+b,-t,0,60);let P=arc2(x,y0+c,r+.012,r+.012,0,TAU2,40);for(let z of [.004,-t-.004])m.tube('',P.map(([u,y])=>[u,y,z]),.012,'metal','#b08d57',8)});view_(w/2-r,w/2+r,c-r,c+r)}
+  else if(lite==='three'){let e=.13,x=w*.30,n=3;both(0,x,0,h,'flat');both(x+w*.40,w,0,h,'flat');for(let i=0;i<=n;i++){let a=i?h*(.42+.17*(i-1))+e:0,b=i<n?h*(.42+.17*i):h;solid(x,x+w*.40,a,b)}for(let i=0;i<n;i++)view_(x,x+w*.40,h*(.42+.17*i),h*(.42+.17*i)+e)}
+  else if(lite==='twin'){let e=.10,a=w*.5-.05-e,b=w*.5-.05,c=w*.5+.05,d=w*.5+.05+e,p=h*.14,r=h*.88;solid(0,a,0,h);solid(b,c,0,h);solid(d,w,0,h);for(let [x0,x1] of [[a,b],[c,d]]){solid(x0,x1,0,p);solid(x0,x1,r,h);view_(x0,x1,p,r)}}
+  else if(lite==='low'){let a=h*.50,b=h*.10;both(0,w,a,h,style);solid(0,q,0,a);solid(w-q,w,0,a);solid(q,w-q,0,b);solid(q,w-q,a-q*.6,a);view_(q,w-q,b,a-q*.6,grid?'grid':'kite')}
+  else if(lite==='four'){let e=w*.20,x=w*.5,p=h*.58,g=.045;solid(0,x-e-g/2,0,h);solid(x+e+g/2,w,0,h);solid(x-e-g/2,x+e+g/2,0,p);let y=p;for(let j=0;j<2;j++){for(let s of [0,1]){let a=s?x+g/2:x-e-g/2;view_(a,a+e,y,y+e)}solid(x-g/2,x+g/2,y,y+e);y+=e;if(!j){solid(x-e-g/2,x+e+g/2,y,y+g);y+=g}}solid(x-e-g/2,x+e+g/2,y,h)}
+  else both(0,w,0,h,style)}
+ // what one holds: a lever as before, a long bar, a round knob, a ring
+ let gripOn=(p,x,s,how=st.grip)=>{let y=Math.min(1,H*.48);if(how==='bar')for(let f of [0,-t]){let k=f===0?1:-1;bar(p,'gb'+[s,f===0,x.toFixed(3)],black,()=>[[x,y+.05,f+k*.048,.020,Math.min(.9,H*.42),.016,.004],[x,y+.05+Math.min(.33,H*.16),f+k*.022,.016,.020,.044,.003],[x,y+.05-Math.min(.33,H*.16),f+k*.022,.016,.020,.044,.003]])}
+  else if(how==='knob'||how==='ring')made(p,m=>{for(let f of [0,1])m.spun(f*Math.PI,f?2*x:0,f?-t:0,()=>{if(how==='knob')m.turn('',[[0,0],[.028,0],[.028,.006],[.011,.012],[.011,.030],[.026,.040],[.029,.054],[.022,.066],[0,.070]],x,y,0,'metal','#b08d57',26,toFront2);else{m.turn('',[[0,0],[.026,0],[.026,.006],[.012,.012],[0,.018]],x,y+.03,0,'metal','#26231f',22,toFront2);m.tube('',arc2(x,y-.018,.045,.045,0,TAU2,22).map(([u,q])=>[u,q,.014]),.006,'metal','#26231f',8)}})});else lever(p,x,s,how==='dark'?black:brass)}
  // a leaf with panels in rows (from the top down, by share) and columns; the top row may be glass
- if(kind==='Tobira'&&st.rows){
+ if(kind==='Tobira'&&st.face){let p=hub(-iw/2+.003,0,front-.004),w=iw-.006;faced(p,w,ih,1,st.face,st.lite,st.grid);gripOn(p,w-Math.min(.055,w*.08),1);swing(p,-1.75)}
+ else if(kind==='Tobira'&&st.rows){
   let p=hub(-iw/2+.003,0,front-.004),w=iw-.006,h=ih,q=Math.min(.105,w*.14),b=Math.min(.18,h*.09),sum=st.rows.reduce((a,x)=>a+x,0),room=h-q-b-q*(st.rows.length-1),cols=st.cols||1,mid=.06,ys=[],y=h-q;for(let r of st.rows){let e=room*r/sum;ys.push([y-e,y]);y-=e+q}
   bar(p,'leaf','wood',()=>{let out=rails(w,h,1,q,[[0,b],[h-q,h],...ys.slice(0,-1).map(([a])=>[a-q,a])]),inner=w-2*q,e=(inner-mid*(cols-1))/cols
    ys.forEach(([a,c],k)=>{for(let i=1;i<cols;i++)if(!(st.glass&&!k))out.push([q+e*i+mid*(i-.5),y0+(a+c)/2,-t/2,mid,c-a,t,.004]);if(st.glass&&!k){let [gx,gy]=st.grid||[1,1];for(let i=1;i<gx;i++)out.push([q+inner*i/gx,y0+(a+c)/2,-t/2,.020,c-a,t*.7,.003]);for(let i=1;i<gy;i++)out.push([w/2,y0+a+(c-a)*i/gy,-t/2,inner,.020,t*.7,.003]);return}
     out.push([w/2,y0+(a+c)/2,-t/2,inner,c-a,t*.3,0]);for(let i=0;i<cols;i++){let g=Math.min(.03,e*.14);out.push([q+e*(i+.5)+mid*i,y0+(a+c)/2,-t/2,e-2*g,c-a-2*g,t*.78,.008])}});return out})
-  if(st.glass){let [a,c]=ys[0];glass(p,w/2,y0+(a+c)/2,w-2*q,c-a)}lever(p,w-q/2,1);swing(p,-1.75)}
+  if(st.glass){let [a,c]=ys[0];glass(p,w/2,y0+(a+c)/2,w-2*q,c-a)}gripOn(p,w-q/2,1);swing(p,-1.75)}
  else if(kind==='Tobira'){
   let p=hub(-iw/2+.003,0,front-.004),w=iw-.006,h=ih,q=Math.min(.105,w*.14),lock=h*.40,b=Math.min(.2,h*.1)
   bar(p,'leaf','wood',()=>{let out=rails(w,h,1,q,[[0,b],[lock,lock+q*1.2],[h-q,h]]),inner=w-2*q,mid=Math.min(.07,inner*.12)
    for(let [a,c] of [[b,lock],[lock+q*1.2,h-q]]){out.push([w/2,y0+(a+c)/2,-t/2,mid,c-a,t,.004],[w/2,y0+(a+c)/2,-t/2,inner,c-a,t*.3,0]);for(let k of [-1,1]){let e=(inner-mid)/2,g=Math.min(.03,e*.14);out.push([w/2+k*(mid+e)/2,y0+(a+c)/2,-t/2,e-2*g,c-a-2*g,t*.78,.008])}}
    return out});lever(p,w-q/2,1);swing(p,-1.75)}
- if(kind==='Hikari')for(let s of [-1,1]){
+ if(kind==='Hikari'&&st.face)for(let s of [-1,1]){let p=hub(s*iw/2-s*.002,0,front-.004),w=iw/2-.004;faced(p,w,ih,-s,st.face,st.lite,st.grid);if(s>0||st.grip==='bar')gripOn(p,-s*(w-Math.min(.05,w*.09)),-s);else bar(p,'bolt',brass,()=>[[w-.045,Math.min(1,H*.48),.004,.012,.16,.008,.003]]);swing(p,s*1.75)}
+ else if(kind==='Hikari')for(let s of [-1,1]){
   let p=hub(s*iw/2-s*.002,0,front-.004),w=iw/2-.004,h=ih,q=Math.min(.082,w*.15),b=st.kick?h*st.kick:Math.min(.24,h*.13),e=.022,cw=(w-2*q-e)/2,n=st.grid?st.grid[1]:Math.max(2,Math.round((h-q-b)/.42)),ch=(h-q-b-e*(n-1))/n
   bar(p,'leaf'+s,'wood',()=>{let out=rails(w,h,-s,q,[[0,b],[h-q,h]]);{let c=st.grid?st.grid[0]:2;for(let i=1;i<c;i++)out.push([-s*(q+(w-2*q)*i/c),y0+(b+h-q)/2,-t/2,e,h-q-b,t*.7,.004])}for(let i=1;i<n;i++)out.push([-s*w/2,y0+b+i*(ch+e)-e/2,-t/2,w-2*q,e,t*.7,.004]);out.push([-s*w/2,y0+b/2,-t/2,w-2*q-.05,b-.07,t+.008,.005]);return out})
-  glass(p,-s*w/2,y0+(b+h-q)/2,w-2*q,h-q-b);if(s>0)lever(p,-(w-q/2),-1);else bar(p,'bolt',brass,()=>[[w-q/2,Math.min(1,H*.48),.004,.012,.16,.008,.003]]);swing(p,s*1.75)}
+  glass(p,-s*w/2,y0+(b+h-q)/2,w-2*q,h-q-b);if(s>0||st.grip==='bar')gripOn(p,-s*(w-q/2),-s);else bar(p,'bolt',brass,()=>[[w-q/2,Math.min(1,H*.48),.004,.012,.16,.008,.003]]);swing(p,s*1.75)}
  if(kind==='Shoji'){
   let n=4,pw=iw/n+.012,th=Math.min(.024,D*.22),h=ih+.006,f=.034,kick=st.kick!=null?Math.max(f*1.4,h*st.kick):Math.min(.34,h*.17),mid=h*.52,z1=front-.006-th/2,z2=z1-th-.004
   for(let i=0;i<n;i++){let inner=i===1||i===2,x=-iw/2+iw*(i+.5)/n+(inner?(i===1?-.0063:.0063):0),p=hub(x,0,inner?z1:z2) // the two that slide meet in the middle
@@ -67,8 +85,8 @@ function doorUnit(v){
   // hangs from a steel rail and rolls along the wall towards the side with more room
   let w=W+.05,h=H-.004,p=hub(0,0,front+t+.014),q=Math.min(.12,w*.13),n=st.n||Math.max(3,Math.round((w-2*q)/.125)),how=st.brace||'z2',rail=hub(0,0,0)
   if(how==='glass'){glass(p,0,y0+h*.72,w-2*q,h*.46)}
-  bar(p,'leaf','wood',()=>{let out=[],e=(w-2*q)/n,hb=how==='glass'?h*.5:h-.02;if(how==='line'){let k=Math.round(h/.14);for(let i=0;i<k;i++)out.push([0,y0+h*(i+.5)/k,-t*.62,w-2*q,h/k-.004,t*.6,.004])}else for(let i=0;i<n;i++)out.push([-w/2+q+e*(i+.5),y0+hb/2+.005,-t*.62,e-.004,hb,t*.6,.004]);if(how==='glass')for(let i of [1,2])out.push([-w/2+q+(w-2*q)*i/3,y0+h*.74,-t*.4,.022,h*.44,t*.5,.003]);out.push([-(w-q)/2,y0+h/2,-t/2,q,h,t,.005],[(w-q)/2,y0+h/2,-t/2,q,h,t,.005]);for(let y of [q/2,h*.5,h-q/2])out.push([0,y0+y,-t*.26,w-2*q,q,t*.5,.005]);return out})
-  let L=Math.hypot(w-2*q,h*.5-q*1.5),ang=Math.atan2(h*.5-q*1.5,w-2*q);for(let i of [0,1])for(let turn of how==='xx'||how==='x'?[1,-1]:how==='none'||how==='line'?[]:how==='glass'?(i?[]:[1]):how==='z'?[1]:how==='chevron'?[i?1:1]:[1]){if(how==='x'&&i)continue;let m=bar(p,'brace','wood',()=>[[0,0,0,L-q*.35,q*.9,t*.46,.004]]);m.position.set(0,y0+h*(.25+.5*i),-t*.27);m.rotation.z=(how==='z'?1:how==='chevron'?(i?-1:1):i?-1:1)*turn*ang}
+  if(st.face)made(p,m=>{let f=()=>craftFace(m,'',-w/2,w/2,y0,y0+h,0,st.face,t*.5);f();m.spun(Math.PI,0,-t,f)});else bar(p,'leaf','wood',()=>{let out=[],e=(w-2*q)/n,hb=how==='glass'?h*.5:h-.02;if(how==='line'){let k=Math.round(h/.14);for(let i=0;i<k;i++)out.push([0,y0+h*(i+.5)/k,-t*.62,w-2*q,h/k-.004,t*.6,.004])}else for(let i=0;i<n;i++)out.push([-w/2+q+e*(i+.5),y0+hb/2+.005,-t*.62,e-.004,hb,t*.6,.004]);if(how==='glass')for(let i of [1,2])out.push([-w/2+q+(w-2*q)*i/3,y0+h*.74,-t*.4,.022,h*.44,t*.5,.003]);out.push([-(w-q)/2,y0+h/2,-t/2,q,h,t,.005],[(w-q)/2,y0+h/2,-t/2,q,h,t,.005]);for(let y of [q/2,h*.5,h-q/2])out.push([0,y0+y,-t*.26,w-2*q,q,t*.5,.005]);return out})
+  let L=Math.hypot(w-2*q,h*.5-q*1.5),ang=Math.atan2(h*.5-q*1.5,w-2*q);if(!st.face)for(let i of [0,1])for(let turn of how==='xx'||how==='x'?[1,-1]:how==='none'||how==='line'?[]:how==='glass'?(i?[]:[1]):how==='z'?[1]:how==='chevron'?[i?1:1]:[1]){if(how==='x'&&i)continue;let m=bar(p,'brace','wood',()=>[[0,0,0,L-q*.35,q*.9,t*.46,.004]]);m.position.set(0,y0+h*(.25+.5*i),-t*.27-(turn<0?.0012:0));m.rotation.z=(how==='z'?1:how==='chevron'?(i?-1:1):i?-1:1)*turn*ang}
   for(let s of [-1,1]){bar(p,'strap'+s,black,()=>[[s*(w/2-q/2),H-.03,.003,.036,.24,.006,.002]]);let r=mesh(p,cached('door-wheel',()=>{let g=new T.CylinderGeometry(.038,.038,.018,28);g.rotateX(Math.PI/2);return g}),black);r.position.set(s*(w/2-q/2),H+.105,-.006)}
   bar(p,'grip',black,()=>[[-(w/2-q/2),Math.min(1.02,H*.48),.03,.018,.32,.014,.005],[-(w/2-q/2),Math.min(1.02,H*.48)+.13,.013,.016,.016,.026,.003],[-(w/2-q/2),Math.min(1.02,H*.48)-.13,.013,.016,.016,.026,.003]])
   bar(rail,'rail',black,()=>[[W/2,H+.058,front+t+.008,W*2+.1,.034,.008,.002],...[-.42,.1,.62,1.14,1.42].map(k=>[W*k,H+.058,front/2+(t+.008)/2-D*.12,.022,.022,front+t+D*.2,.003])])
@@ -85,7 +103,7 @@ function doorUnit(v){
  if(kind==='Genkan'){
   // a wide leaf with a slit of glass and a narrow one beside it
   let part=iw*(st.part||.66),boards=(x0,x1,h,gap)=>{if(st.lines){let k=Math.round(h/.13);return Array.from({length:k},(_,i)=>[(x0+x1)/2,y0+h*(i+.5)/k,-t/2,x1-x0-gap,h/k-.003,t,.005])}let n=Math.max(1,Math.round((x1-x0)/.095)),e=(x1-x0)/n;return Array.from({length:n},(_,i)=>[x0+e*(i+.5),y0+h/2,-t/2,e-gap,h,t,.005])}
-  let a=hub(-iw/2+.003,0,front-.004),wa=part-.005,g0=wa*.62,g1=g0+Math.min(.11,wa*.13)
+  let a=hub(-iw/2+.003,0,front-.004),wa=part-.005,g0=wa*(st.slit||.62),g1=g0+Math.min(st.sw||.11,wa*(st.sw?st.sw*1.4:.13))
   bar(a,'main','wood',()=>[...boards(0,g0,ih,.003),...boards(g1,wa,ih,.003),[(g0+g1)/2,y0+ih*.08,-t/2,g1-g0,ih*.16,t,.003],[(g0+g1)/2,y0+ih*.96,-t/2,g1-g0,ih*.08,t,.003]]);bar(a,'lap','wood',()=>[[wa-.009,y0+ih/2,.004,.026,ih,.012,.004]]);bar(a,'mainback',deep,()=>[[g0/2,y0+ih/2,-t/2,g0,ih-.01,t*.6,0],[(g1+wa)/2,y0+ih/2,-t/2,wa-g1,ih-.01,t*.6,0]])
   glass(a,(g0+g1)/2,y0+ih*.54,g1-g0,ih*.76)
   for(let f of [1,-1])bar(a,'grip'+f,black,()=>{let z=f>0?0:-t,x=wa-.062;return [[x,H*.5,z+f*.045,.022,Math.min(1.1,H*.52),.022,.006],[x,H*.5+Math.min(.4,H*.19),z+f*.02,.016,.016,.044,.003],[x,H*.5-Math.min(.4,H*.19),z+f*.02,.016,.016,.044,.003]]})

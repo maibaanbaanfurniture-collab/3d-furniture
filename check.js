@@ -109,11 +109,12 @@ function fixWords(e,q){
   tip:()=>['ตั้งแล้วล้ม','ขาที่เหลืออยู่ไม่รองรับกลางตัว เฟอร์นิเจอร์จะเอนล้ม','ขาต้องกระจายอยู่รอบจุดกลางของชิ้นงาน']}[e.kind]()
 }
 // ---- everything that is wrong now: [{id, kind, title, why, need, p:[x,y,z], marks:[[x,y,z,held]], soft}]
-const fixMemo=new Map(),fixTouched=v=>!!(v.lf||v.sw||v.pc||v.cp)&&!isProp(v)&&!isWindow(v)&&!isDecor(v)
-const fixSig=v=>fixKey(v)+JSON.stringify([v.lf||0,v.sw||0,v.pc||0,v.cp||0])
+const fixMemo=new Map(),fixTouched=v=>!!(v.lf||v.sw||v.pc||v.cp||overTouched(v))&&!isProp(v)&&!isWindow(v)&&!isDecor(v)
+const fixSig=v=>fixKey(v)+JSON.stringify([v.lf||0,v.sw||0,v.pc||0,v.cp||0,v.add||0])
 function fixList(v){
  if(!fixTouched(v)||roomEdit?.preview)return [];let k=fixSig(v),old=fixMemo.get(k);if(old)return old;let H=fixHome(v),out=[],add=(id,q,e)=>{let [title,why,need]=fixWords(e,q);out.push({...e,id,q,title,why,need})}
- for(let q of leavesOf(v)){if(!q.base||q.off||q.slant)continue;let right=hingeRight(q),fine=H.leaf[copyFrom(v,q.key)]||[],e=leafJudge(v,q)(q.x0,q.x1,q.y0,q.y1,right).find(b=>!fine.includes(b.kind)),h=q.y1-q.y0,Z=q.z+.004
+ for(let e of overIssues(v)){let [title,why,need]=overWord[e.kind]?.(e,gapWord(e.front.q.label||''),x=>Math.max(1,Math.round(x*100)))||fixWords(e,e.q);out.push({...e,title,why,need})}
+ for(let q of leavesOf(v)){if(!q.base||q.off||q.slant||out.some(e=>e.key===q.key))continue;let right=hingeRight(q),fine=H.leaf[copyFrom(v,q.key)]||[],e=leafJudge(v,q)(q.x0,q.x1,q.y0,q.y1,right).find(b=>!fine.includes(b.kind)),h=q.y1-q.y0,Z=q.z+.004
   if(e){let x=right?q.x1:q.x0,s=right?-1:1,at={hinge:()=>{let a=Math.min(.10,h*.2),up=[x+s*.02,q.y1-a,Z,e.up],low=[x+s*.02,q.y0+a,Z,e.low];return {right,p:(e.up?low:up).slice(0,3),marks:[up,low]}},rail:()=>{let y=(q.y0+q.y1)/2,l=[q.x0+.01,y,Z,e.left],r=[q.x1-.01,y,Z,e.right];return {p:(e.left?r:l).slice(0,3),marks:[l,r]}}}[e.kind]?.()||{p:[(q.x0+q.x1)/2,(q.y0+q.y1)/2,Z]};add('leaf|'+q.key,q,{...e,...at})}
   else if(q.type==='door'&&q.x1-q.x0>.62&&q.x1-q.x0>q.base[1]-q.base[0]+.02)add('leaf|'+q.key,q,{kind:'wide',soft:true,w:q.x1-q.x0,p:[(q.x0+q.x1)/2,q.y1-h*.2,Z]})}
  if(v.pc||v.cp){
@@ -152,6 +153,7 @@ function fixFor(v,e){
 }
 const dirWords=(dx,dy,dz=0)=>[Math.abs(dx)>=.3&&(dx>0?'ไปขวา ':'ไปซ้าย ')+Math.abs(n1(dx)),Math.abs(dy)>=.3&&(dy>0?'ขึ้น ':'ลง ')+Math.abs(n1(dy)),Math.abs(dz)>=.3&&(dz>0?'มาหน้า ':'ไปหลัง ')+Math.abs(n1(dz))].filter(Boolean).join(' ')
 function fixFind(v,e){
+ if(e.front)return overFind(v,e)
  let good=c=>{let next={...v,...c};for(let k in c)if(c[k]===undefined)delete next[k];return !fixList(next).some(x=>x.id===e.id&&x.kind===e.kind)}
  let back=ids=>{let pc={...v.pc};for(let id of ids)delete pc[id];if(Object.keys(pc).every(k=>k==='#'))pc={};return {pc:noEmpty(pc)}},H=fixHome(v),gone=H.items.filter(q=>v.pc?.[q.id]!==undefined)
  if(e.kind==='wide'){let c=leafTo(v,e.q.key,'w',60);return typeof c==='string'?null:{change:c,say:'ลดความกว้างเหลือ 60 ซม.'}}
@@ -169,7 +171,7 @@ function fixFind(v,e){
 // ---- one more of a part
 // Copies are kept in v.cp=[{k:'door:0',n:70} or {k:'3.7',n:how many boards the design has}]. A copied front gets its own number from 70,
 // a copied board a surface of its own after those of the design; from then on they are parts like all others.
-const copyFirst=70,copyMost=28,isCopy=(k,v)=>k.includes(':')?+k.split(':')[1]>=copyFirst:!!v&&+k.split('.')[0]>=leafPlain(v).length
+const copyFirst=70,copyMost=28,isCopy=(k,v)=>k.includes(':')?+k.split(':')[1]>=copyFirst:!!v&&+k.split('.')[0]>=(leafPlain(v)||[]).length
 const looseCopies=v=>(v.cp||[]).filter(c=>!c.k.includes(':'))
 const copyFrom=(v,k)=>!v.cp||!isCopy(k,v)?k:k.includes(':')?v.cp.find(c=>c.k.includes(':')&&c.n===+k.split(':')[1])?.k||k:looseCopies(v)[+k.split('.')[0]-leafPlain(v).length]?.k||k
 const copyBooks=new Map(),copyIds=new WeakMap();let copyNo=0

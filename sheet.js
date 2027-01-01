@@ -105,7 +105,7 @@ async function makeSheets(v,progress=()=>{}){
  let pages=[],now=new Date(),code=(products[v.id].name+'-'+v.w+'x'+v.d+'x'+v.h).toUpperCase(),date=now.toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}),wait=()=>new Promise(r=>setTimeout(r)),step=async(i,s)=>{progress(i,s);await wait()}
  let root=drawPiece(v);root.updateMatrixWorld(true);let unit=root.children[0].userData,movers=nameMovers(unit.movers||[]),whole=new T.Box3();root.traverse(m=>{if(!m.isMesh||m.userData.beam||!m.visible||/^(pull|soft)/.test(m.userData.part||''))return;for(let q=m;q;q=q.parent)if(!q.visible||typeof q.userData.fx==='number')return;whole.union(boxOf2(m))});if(unit.lift)whole.min.y=0
  let S=whole.getSize(new T.Vector3())
- let marks=(v.add||[]).map((a,i)=>{let p=placeOf(v,a);if(fxTypes[a.t].zone||a.t==='mirror')p.y+=a.h/200;p.y+=unit.lift||0;return {n:i+1,a,p:p.toArray(),on:({f:['front'],b:['back'],l:['left'],r:['right'],t:['top'],u:['under']})[faceOf(v,a)]}})
+ let marks=(v.add||[]).map((a,i)=>{let p=placeOf(v,a);if(fxTypes[a.t].zone||fxTall(a))p.y+=a.h/200;p.y+=unit.lift||0;return {n:i+1,a,p:p.toArray(),on:({f:['front'],b:['back'],l:['left'],r:['right'],t:['top'],u:['under']})[faceOf(v,a)]}})
  let frame=(title)=>{let p=[];pages.push(p);p.title=title;return p}
  // edges of leaves and drawers are always measured
  let cut=(f,axis)=>{let out=[];for(let m of movers){if(m.meshes.length&&f==='f'){let b=new T.Box3();for(let q of m.meshes)if(/^(door|drawer)/.test(q.userData.part))b.union(boxOf2(q,/^drawer/.test(q.userData.part)));out.push(b.min[axis],b.max[axis])}else if(m.fx!=null){let a=v.add[m.fx];if(faceOf(v,a)!==f)continue;let p=placeOf(v,a),u=faceU(f,p);out.push(...(axis==='y'?[p.y+(unit.lift||0),p.y+(unit.lift||0)+a.h/100]:[u-a.w/200,u+a.w/200]))}}return out}
@@ -114,7 +114,7 @@ async function makeSheets(v,progress=()=>{}){
  let pic=document.createElement('canvas');Object.defineProperty(pic,'clientWidth',{value:1500});Object.defineProperty(pic,'clientHeight',{value:1200});sheetPicture(v,pic);p1.push({k:'img',x:12,y:26,w:165,h:132,c:pic})
  let rows=[['ประเภท',products[v.id].kind],['แบบ',products[v.id].name],['ขนาดรวม','กว้าง '+cmText(S.x)+' × ลึก '+cmText(S.z)+' × สูง '+cmText(S.y)+' ซม.'],['วัสดุโครง',woods[v.mat]],...lookLines(v).slice(0,9).map(([a,b])=>['สี '+a,b])]
  if(isBed(v))rows.push(['หัวเตียง',heads[v.head][0]],['ตัวเตียง',v.box?'ฐานทึบเก็บของ':'ขาไม้ ใต้เตียงโล่ง'],['ฟูกที่นอน',v.foam===0?'ไม่รับ':'แถม '+(v.w-9)+' × '+(v.d-17)+' ซม.'])
- let nd=movers.filter(m=>m.type==='door').length,nw=movers.filter(m=>m.type==='drawer').length;if(nd)rows.push(['บานเปิด',nd+' บาน']);if(nw)rows.push(['ลิ้นชัก',nw+' ช่อง']);if(unit.lift)rows.push(['ล้อ','ยกชิ้นงานสูงขึ้น '+cmText(unit.lift)+' ซม.'])
+ let nd=movers.filter(m=>m.type==='door').length,nw=movers.filter(m=>m.type==='drawer').length;if(nd)rows.push(['บานเปิด',nd+' บาน']);if(nw)rows.push(['ลิ้นชัก',nw+' ช่อง']);if(unit.lift)rows.push([v.add?.some(a=>a.t==='foot')?'ขา':'ล้อ','ยกชิ้นงานสูงขึ้น '+cmText(unit.lift)+' ซม.'])
  if(v.add?.length)rows.push(['ฟังก์ชันเสริม',v.add.length+' รายการ']);rows.push(['ราคาประเมิน',money(cost(v))])
  let y=32;for(let [a,b] of rows){let list=wrapText(b,66,3.5);p1.push({k:'text',x:186,y,s:3.2,t:a,c:greyC});list.forEach((t,i)=>p1.push({k:'text',x:214,y:y+i*5,s:3.5,t,b:a==='ราคาประเมิน'}));y+=Math.max(7.4,list.length*5+2.4);p1.push({k:'segs',p:[186,y-4.7,285,y-4.7],w:.1,c:'#d8d3cc'})}
  // 2-4: six sides

@@ -110,7 +110,7 @@ function walker(v){
    let u=it.root.children[0].userData,shut=(it.aim||u.leafAt())[part.i]>.05;if(gate&&shut){let [a,b]=suite.through(gate,x,z);if(Math.abs(a)<gate.a.iw/2+.12&&b<.35&&b>-gate.thick-.35)return tell('ถอยออกจากช่องประตูก่อนจึงปิดได้')}
    sceneOf(h).userData.turnLeaf(it,part.i);if(gate){sameOpenLater(it,gate.doorB);gate.mine=true;gate.shut=null}return wake(1300)}
   // not out of the hands of somebody who is using it
-  if((part.kind==='cool'||hingeOf(it,part.mv))&&crew?.list.some(o=>o.shown&&o.berth?.uid===it.uid))return tell('มีคนกำลังใช้อยู่')
+  if(part.kind==='cool'||hingeOf(it,part.mv)){let who=crew?.list.find(o=>o.shown&&o.berth?.uid===it.uid);if(who)return who.say(sayings.busy)}
   if(it.wash?.t>0)return tell('เครื่องกำลังซักอยู่ เปิดได้เมื่อซักเสร็จ')
   turnPart(it,part,refresh)
  }
@@ -143,7 +143,7 @@ function walker(v){
   b.onclick=e=>{if(e.detail)return;let d=b.dataset.dir;ahead(d==='w'?.25:d==='s'?-.25:0,d==='d'?.25:d==='a'?-.25:0);refresh()}}
  return {v,cam,
   // the room is ready: a ceiling closes it, and every wall is seen from inside
-  enter(s,again,own){scene=s;refresh=again;s.userData.eye=()=>alive?{x,z}:null
+  enter(s,again,own){scene=s;refresh=again;s.userData.walkCam=cam;s.userData.eye=()=>alive?{x,z}:null
    closeRoom(s,v,shape,own)},
   start(rooms){suite=rooms||null;look(0,true);if(matchMedia('(pointer:fine)').matches)c.focus({preventScroll:true})},
   aim(W,H){cam.aspect=W/H;cam.fov=cam.aspect<.85?82:64;cam.position.set(x,high,z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateProjectionMatrix();cam.updateMatrixWorld()},

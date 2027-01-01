@@ -21,8 +21,7 @@ function wallHoles(scene){
 function mountSuite(scene,here,key,refresh,walk=false,ghost=false){
  const most=[3,5,9][gfx.level],half=new T.Matrix4().makeRotationY(Math.PI),V=new T.Vector3(),still=matchMedia('(prefers-reduced-motion: reduce)').matches
  const top={v:here,scene,at:new T.Matrix4(),back:new T.Matrix4(),turn:0,shape:roomShape(here),k:1},list=[] // list: the other rooms, nearest first
- let told=new Set(),queue=[],timer=0,alive=true,hidden=false,tmp=null,chips=document.createElement('div'),sun=scene.userData.sun,own=sun&&sun.windows
- chips.className='suiteNames';if(!walk&&!ghost)$('intro')?.append(chips)
+ let told=new Set(),queue=[],timer=0,alive=true,hidden=false,tmp=null,sun=scene.userData.sun,own=sun&&sun.windows
  // rooms the customer has left out of the picture keep their place, so what lies behind them stays where it is
  const leftOut=r=>r!==top&&!walk&&!ghost&&hiddenRooms.has(r.v.id),linked=r=>!leftOut(r)&&!leftOut(r.up),shown=()=>all().filter(r=>!leftOut(r))
  if(!walk&&!ghost&&hiddenRooms.delete(here.id))keepHidden()
@@ -99,7 +98,7 @@ function mountSuite(scene,here,key,refresh,walk=false,ghost=false){
   if(!alive)return;let want=wanted(),gone=list.filter(r=>{let n=want.find(n=>n.v.id===r.v.id);return !n||n.sig!==r.sig||n.up!==r.up.v.id||n.from!==r.from||n.to!==r.to})
   for(let more=true;more;){more=false;for(let r of list)if(!gone.includes(r)&&gone.includes(r.up)){gone.push(r);more=true}} // what hangs on a room that goes, goes too
   let stay=new Set(gone.map(r=>r.v.id));if(gone.length){for(let r of gone){list.splice(list.indexOf(r),1);panes(r,true);drop(r)}}
-  queue=want.filter(n=>!list.some(r=>r.v.id===n.v.id));names();light();clearTimeout(timer)
+  queue=want.filter(n=>!list.some(r=>r.v.id===n.v.id));light();clearTimeout(timer)
   if(now){while(queue.length)next(true)}else if(queue.length)timer=setTimeout(()=>next(false,stay),gone.length?0:420);refresh()
  }
  function next(now,stay){
@@ -107,13 +106,11 @@ function mountSuite(scene,here,key,refresh,walk=false,ghost=false){
   let r=null;try{r=build(n)}catch(e){console.error(e)}
   if(!r){if(!now)timer=setTimeout(()=>next(now,stay),30);return}
   list.push(r);if(now||still||ghost||leftOut(r)||stay?.has(n.v.id))r.k=1;else{r.t0=0;r.soon=stay}
-  names();light();refresh();if(r.k===1&&!now)timer=setTimeout(()=>next(now,stay),30)
+  light();refresh();if(r.k===1&&!now)timer=setTimeout(()=>next(now,stay),30)
  }
  // the painted view in a joined door makes room for the room itself
  function panes(r,on){for(let it of [r.doorA,r.doorB])it?.root.traverse(m=>{if(m.userData.scenery&&m.visible!==on)m.visible=on})}
  function light(){let b=bounds(shown()),R=Math.max(4.7,Math.hypot(b.w,b.d)/2+.7);key.target.position.set(b.x,0,b.z);if(!key.target.parent)scene.add(key.target);key.position.set(b.x,0,b.z).addScaledVector(V.set(-2,6,3).normalize(),R+3);Object.assign(key.shadow.camera,{left:-R,right:R,top:R,bottom:-R,near:.15,far:2*R+7});key.shadow.camera.updateProjectionMatrix();scene.userData.shadeFit=[9.4/(2*R),(2*R+7)/17.85];if(sun)sun.reach=[b.x,b.z,Math.hypot(b.w,b.d,3)/2+.2]}
- // every room of the home keeps its own size, walls and colours: its name opens them
- function names(){if(ghost)return;chips.replaceChildren(...(shown().length>1?shown():[]).map(r=>{let a=document.createElement('button');a.type='button';a.innerHTML=glyph(penPath)+'<span>'+esc(r.v.name)+'</span>';a.title='แก้ไขขนาด ผนัง และสีของห้องนี้';a.setAttribute('aria-label','แก้ไขห้อง '+r.v.name);a.onclick=()=>{let i=plans.findIndex(p=>p.id===r.v.id);if(i>=0)editRoom(i)};r.chip=a;return a}))}
  // daylight of windows in the other rooms, as far as they face the sun
  if(sun)sun.windows=()=>{let out=own();if(hidden)return out;for(let r of list)if(!leftOut(r))for(let it of r.scene.userData.items.values()){if(!isWindow(it.rec.v)||it===r.doorB||it.where?.kind==='room')continue
   let a=it.rec.deg*Math.PI/180+r.turn,x=Math.sin(a),z=Math.cos(a),left=x>.9;if(!left&&z<.9)continue;let p=V.set(it.root.position.x,0,it.root.position.z).applyMatrix4(r.at),f=isDoor(it.rec.v)?2.2:1,open=it.rec.open??restOpen(it.rec.v)
@@ -127,7 +124,7 @@ function mountSuite(scene,here,key,refresh,walk=false,ghost=false){
   // the floors in the picture, for the sheet they stand on
   plots:()=>(ghost?[top]:shown()).map(r=>({cells:cellsOf(r).map(c=>c.slice(0,4).map(n=>Math.round(n*100)/100)),high:wallHigh(r.v)})),
   // the customer chose other rooms to look at
-  filter(){me.hide(false);chips.replaceChildren();names();light();scene.backdrop=null;scene.userData.person?.crew.rescue();refresh()},
+  filter(){me.hide(false);light();scene.backdrop=null;scene.userData.person?.crew.rescue();refresh()},
   // a window in a shared wall belongs to both rooms: it stays while the wall is seen from the other side
   settle(){if(walk||ghost)return;for(let r of all())for(let it of r.scene.userData.items?.values()||[]){if(!isWindow(it.rec.v)||list.some(o=>o.doorA===it||o.doorB===it))continue;let k=it.rec.wall,f=alongX(k),p=(f?it.root.position.z:it.root.position.x),u=f?it.root.position.x:it.root.position.z,q=wallsOf(r).filter(q=>q.w.k===k&&Math.abs(q.w.p-p)<.3&&u>q.w.a&&u<q.w.b)[0];if(!q||q.shown)continue;let on=!!q.mate?.shown;if(it.root.visible!==on){it.root.visible=on;scene.backdrop=null}}},
   // how far away the first solid wall under the pointer is
@@ -175,20 +172,14 @@ function mountSuite(scene,here,key,refresh,walk=false,ghost=false){
   // fading: once without the new room, then once more with it on top, a little stronger every time
   draw(canvas,cam,w,h,paint){
    if(ghost){let show=on=>{for(let r of list)r.body.visible=r.sill.visible=on;openings();cutAll()};if(!list.length)return paint(canvas);show(false);paint(canvas);show(true);tmp??=document.createElement('canvas');paint(tmp);let q=canvas.getContext('2d');q.save();q.globalAlpha=.34;q.drawImage(tmp,0,0);q.restore();return}
-   let r=list.find(r=>r.k<1);if(!r||hidden){paint(canvas);return label(cam,canvas)}
+   let r=list.find(r=>r.k<1);if(!r||hidden)return paint(canvas)
    let now=performance.now();r.t0||=now;let k=Math.min(1,(now-r.t0)/1250)
    if(k<.98){r.body.visible=r.sill.visible=false;panes(r,true);openings();cutAll();paint(canvas);r.body.visible=r.sill.visible=true;panes(r,false);openings();cutAll();tmp??=document.createElement('canvas');let sheet=scene.userData.paper;sheet?.show(false);paint(tmp);sheet?.show(true);let q=canvas.getContext('2d');q.save();q.globalAlpha=k*k*(3-2*k);q.drawImage(tmp,0,0);q.restore()}
    else{k=1;paint(canvas)}
-   r.k=k;label(cam,canvas);scene.userData.anchor?.();if(k===1){tmp=null;lastSuite=new Set(all().map(q=>q.v.id));clearTimeout(timer);timer=setTimeout(()=>next(false,r.soon),120)}refresh()
+   r.k=k;scene.userData.anchor?.();if(k===1){tmp=null;lastSuite=new Set(all().map(q=>q.v.id));clearTimeout(timer);timer=setTimeout(()=>next(false,r.soon),120)}refresh()
   },
-  end(){alive=false;clearTimeout(timer);chips.remove();for(let r of list)drop(r);list.length=0;if(sun)sun.windows=own}
+  end(){alive=false;clearTimeout(timer);for(let r of list)drop(r);list.length=0;if(sun)sun.windows=own}
  }
- // the name stands beside its room, at the corner that lies furthest out
- function label(cam,canvas){
-  let sign=$('roomTitle')?.getBoundingClientRect(),o=canvas.getBoundingClientRect(),host=chips.getBoundingClientRect(),dx0=o.left-host.left,dy0=o.top-host.top,under=sign?.height?[sign.right-o.left+8,sign.bottom-o.top+30]:[0,0]
-  let W=canvas.clientWidth,H=canvas.clientHeight,at=(x,y,z)=>{let p=V.set(x,y,z).project(cam);return [(p.x+1)/2*W,(1-p.y)/2*H]},all_=bounds(shown()),mid=at(all_.x,all_.h*.4,all_.z),spots=[],keep=(scene.userData.paper?.texts||[]).map(([x,z])=>at(x,-.18,z))
-  for(let r of shown()){if(!r.chip)continue;let b=bounds([r]),best=null;for(let x of [-1,1])for(let z of [-1,1])for(let y of [0,wallHigh(r.v)]){let [u,v]=at(b.x+x*b.w/2,y,b.z+z*b.d/2),du=u-mid[0],dv=v-mid[1],d=Math.hypot(du*.55,dv),half=r.chip.offsetWidth/2+(W<760?34:58);for(let [p,q] of keep)if(Math.abs(u+Math.sign(du)*Math.min(46,Math.abs(du)*.25)-p)<half&&Math.abs(v+Math.sign(dv)*Math.min(30,Math.abs(dv)*.4)-q)<(W<760?48:62))d*=.45;if(!best||d>best.d)best={d,u:u+Math.sign(du)*Math.min(46,Math.abs(du)*.25),v:v+Math.sign(dv)*Math.min(30,Math.abs(dv)*.4)}}
-   let w=r.chip.offsetWidth/2+8,u=Math.max(w,Math.min(W-w,best.u)),v=Math.max(u-w<under[0]?under[1]:30,Math.min(H-96,best.v));for(let i=0;i<4;i++){let hit=spots.find(s=>Math.abs(s[0]-u)<s[2]+w-8&&Math.abs(s[1]-v)<48);if(!hit)break;v=hit[1]+(hit[1]>H/2?-50:50)}spots.push([u,v,w]);r.chip.style.transform='translate(-50%,-50%) translate('+(u+dx0).toFixed(1)+'px,'+(v+dy0).toFixed(1)+'px)';r.chip.style.opacity=hidden?0:r.k}}
  scene.userData.suite=me;me.refit=light
  let whole=walk||ghost&&partBank.size||lastSuite.has(here.id)&&!ghost;if(whole)sync(true);else sync();if(!walk&&!ghost)lastSuite=new Set(all().map(q=>q.v.id));return me
 }

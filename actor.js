@@ -23,11 +23,12 @@ function joinSeams(g){
  for(let i=0;i<p.count;i++){let k=Math.round(p.getX(i)*1e4)+'_'+Math.round(p.getY(i)*1e4)+'_'+Math.round(p.getZ(i)*1e4),l=map.get(k);l?l.push(i):map.set(k,[i])}
  for(let l of map.values()){if(l.length<2)continue;let N=l.map(i=>new T.Vector3().fromBufferAttribute(q,i));l.forEach((i,j)=>{a.set(0,0,0);for(let n of N)if(n.dot(N[j])>.35)a.add(n);a.normalize();q.setXYZ(i,a.x,a.y,a.z)})}
 }
-const personLoads={}
+// raise this whenever a file of the people changes
+const personLoads={},peopleV='?v=130'
 function loadPerson(key){
  return personLoads[key]??=(async()=>{
   const url=people[key].dir,full=key==='man'
-  async function get(f){let r=await fetch(url+f+modelsV);if(!r.ok)throw Error(f);return r}
+  async function get(f){let r=await fetch(url+f+peopleV);if(!r.ok)throw Error(f);return r}
   async function image(name){
    let bitmap=await createImageBitmap(await (await get(name+'.webp')).blob())
    let tex=new T.Texture(bitmap);tex.flipY=false;tex.needsUpdate=true;tex.anisotropy=4
@@ -95,7 +96,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   root.add(body);body.castShadow=body.receiveShadow=true;body.layers.enable(5);body.frustumCulled=false
   root.updateMatrixWorld(true)
   if(K.stiff){let h=bones.head;h.updateMatrix();h.matrixAutoUpdate=false}
-  {let R=rigBones(K,gender,bones);fingers=R.fingers;root.updateMatrixWorld(true);rig=new T.Skeleton(R.list)}body.bind(rig)
+  {let R=rigBones(K,gender,bones);fingers=R.fingers;root.updateMatrixWorld(true);rig=new T.Skeleton(R.list)}body.bind(rig);softSkin(body,rig)
  }
  build()
  // Separate triangles at existing seams, preserving the baked texture atlas.
@@ -126,17 +127,18 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  if(door&&!crew.parts)knob=piece(door,new T.SphereGeometry(.026,10,8),'#c6a06b',-grip,handleY,.033)
  crew.parts??={chair,door}
  let shade=piece(scene,new T.CircleGeometry(1,24),'#382921',0,.027,0)
- shade.rotation.x=-pi/2;shade.material=new T.MeshBasicMaterial({transparent:true,opacity:.28,color:0x1c120c,depthWrite:false});owned.push(shade.material)
+ shade.rotation.x=-pi/2;shade.material=new T.MeshBasicMaterial({transparent:true,opacity:.28,color:0x1c120c,depthWrite:false,alphaMap:softRound()});owned.push(shade.material)
  const sideBed=set===1&&area.w>=3,sideSofa=set===2&&area.w>=3.06
  // what only a child's games use: up lifts the body, out stretches the legs along slope, ride and hold are the hands and legs on
  // a horse and a swing, sw is how far the swing or the horse is over
  const calmed={up:0,out:0,slope:0,ride:0,hold:0,sw:0}
  // the hands (use.js): how far each has gone for its point, to the chest (rc lc) or the mouth (rm), tilt of what is held, door, book, nod
- const still0={gr:0,gl:0,rc:0,lc:0,rm:0,tp:0,dk:0,bk:0,tk:0,nod:0}
+ const still0={gr:0,gl:0,rc:0,lc:0,rm:0,tp:0,dk:0,bk:0,tk:0,nod:0,ak:0,am:0}
  const hub=bed?[.12,.06]:lounge?[1.38,.54]:sideBed?[area.x+1.16,Z+1.3]:sideSofa?[area.x+1.15,Z+1.53]:[area.x,set?Z+2.57:area.z]
  const start=!mini&&bed?[.66,-.86]:!mini&&lounge?[1.5,-.72]:bed?[.1,.68]:lounge?[.07,1.14]:hub
  let height=savedHeight(gender),auto=!matchMedia('(prefers-reduced-motion: reduce)').matches
  let size=height/174.835,paused=false,shown=crew.shown,detour=false,waiting=0,placed=lead,age=0,step=0,last=0,raf=0,dirty=true,previous='',pending=null,job=null,routine=null,stage=null,elapsed=0
+ let no=0 // while the head is shaken
  let state={x:start[0],z:start[1],yaw:.68,seat:0,recline:0,reach:0,open:0,swivel:0,walk:0,level:0,lean:0,look:0,crouch:0,lay:0,...calmed,...still0}
  let sit=null,lie=null,clip=null,rise=0
  // in the big hand (hand.js): hang is how loosely the body dangles, at the point it is held by, sway how far it swings
@@ -154,7 +156,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   b.hip.position.set(.019*w*Math.sin(step),hipY,0)
   b.hip.rotation.set(-pi/2*r,-.07*w*swing,.025*w*Math.sin(step))
   b.spine.rotation.set(.018+.011*breath+.048*w+lean,.155*w*swing,.016*w*Math.sin(step))
-  b.head.rotation.set(-lean*.12,look+.05*Math.sin(age*1.38)*(1-r*.7)-.1*w*swing,0)
+  b.head.rotation.set(-lean*.12,look+(no>0?.26*Math.sin(no*13)*Math.min(1,no*2.5):0)+.05*Math.sin(age*1.38)*(1-r*.7)-.1*w*swing,0)
   const swings=.5+.5*Math.sin(age*.23)
   const rest=(o,name,t)=>{let k=o?.k[name];if(!k||t<=0)return;let e=b[name].rotation;e.set(mix(e.x,k[0],t),mix(e.y,k[1],t),mix(e.z,k[2],t))}
   rest(lie,'spine',r);if(lie){let k=lie.k.head,e=b.head.rotation;e.x=mix(e.x,k[0],r)}
@@ -193,13 +195,14 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   setDent(clip&&lie?.dent&&shown?dentAt(state.lay):0)
   if(clip&&state.lay>0){let k=clip.at(state.lay);setPose(k);b.spine.rotation.x+=.007*breath;b.head.rotation.y+=.05*Math.sin(age*.5)*state.lay**4}
   if(state.nod){b.head.rotation.x+=state.nod*1.5;if(K.stiff)b.spine.rotation.x+=state.nod*.3}
-  useHands(A);if(free)keepOut()
+  applyMove(A);useHands(A);afterMove(A);if(free&&!(state.ak>.05))keepOut()
   let high=0
   if(carry.on){let h=carry.hang
    if(h>0)for(let s of [-1,1]){let k=Math.sin(age*5.2+s*1.3),u=b['thigh'+s].rotation,c=b['calf'+s].rotation,f=b['foot'+s].rotation,a=b['arm'+s].rotation,e=b['fore'+s].rotation
     u.x=mix(u.x,-.20+.17*k,h);u.z=mix(u.z,s*.07,h);c.x=mix(c.x,.46+.20*Math.sin(age*5.2+s*1.3-.9),h);f.x=mix(f.x,.50,h);a.x=mix(a.x,-.34+.12*k,h);a.z=mix(a.z,s*(.52+.07*Math.sin(age*4.1+s)),h);e.x=mix(e.x,-.62-.10*k,h)}
    if(carry.at){nape(napeAt);root.position.add(carry.at).sub(napeAt);high=Math.max(0,root.position.y-floor)}}
-  shade.position.set(high?root.position.x:at.x,bed?.025:.023,high?root.position.z:at.z);shade.scale.set(.32*size,.216*size,1);shade.material.opacity=.28*Math.max(0,1-high/1.4);shade.visible=shown&&(q<.45||high>0);root.visible=shown
+  shade.position.set(high?root.position.x:at.x,bed?.025:.023,high?root.position.z:at.z);shade.scale.set(.40*size,.28*size,1);shade.material.opacity=.42*Math.max(0,1-high/1.4);shade.visible=shown&&(q<.45||high>0);root.visible=shown
+  if(state.ak>.01&&A.act?.P&&!high){let h=A.act.P.h,k=state.ak,low=k*Math.max(0,1-h[1]/(.5*size)),p=mvAt(A,[h[0],0,h[2]+.12*low]);shade.position.x=mix(shade.position.x,p.x,k);shade.position.z=mix(shade.position.z,p.z,k);shade.scale.multiplyScalar(1+.55*low)}
   if(me.entering){let k=me.entering.through();body.castShadow=k>.2;shade.visible=k>-.05;if(!renderer)root.visible=k>.02}else body.castShadow=true
  }
  // ---- contact. The height of everything under and around the body is drawn on a fine grid, the skin of each limb is
@@ -312,7 +315,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   q.setFromUnitVectors(tip(e).normalize(),t.normalize());f.rotation.set(-e,0,0);h.rotation.set(0,0,0)
   for(let k=0;k<72;k++){a.quaternion.setFromAxisAngle(t,k*pi/36).multiply(q);let low=gap(['arm'+s,'fore'+s],F,.4);if(low<-.015)continue
    let m=f.matrixWorld.elements,c=0;for(let i=0;i<S.length;i+=3)if(own(m[0]*S[i]+m[4]*S[i+1]+m[8]*S[i+2]+m[12],m[2]*S[i]+m[6]*S[i+1]+m[10]*S[i+2]+m[14])>m[1]*S[i]+m[5]*S[i+1]+m[9]*S[i+2]+m[13]+.015)c++
-   f.getWorldPosition(v);let z=Math.abs(v.y-L-.08)+c/S.length*3*2;if(!best||z<best[0])best=[z,k,c/S.length*3]}
+   f.getWorldPosition(v);let z=Math.abs(v.y-L-.08)+c/S.length*3*2+strain(armTwist(K,s,a.quaternion))*.5;if(!best||z<best[0])best=[z,k,c/S.length*3]}
   if(!best)return 9;turn.setFromAxisAngle(t,best[1]*pi/36);a.quaternion.copy(turn).multiply(q);return best[2]
  }
  const chain=(it,uid)=>{for(let n=0;it&&n<6;n++){if(it.uid===uid)return true;it=scene.userData.items.get(it.rec.on)}return false}
@@ -349,13 +352,15 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   return hi
  }
  // the free place on a seat: how high it is, where its front edge and its back are, seen in the direction the person will face
- function seatAt(item,F,cx,cz,yaw){
+ // clutter: how high the things of others stand on the place itself; the back and the arms of the seat are not in the way
+ function seatAt(item,F,cx,cz,yaw,bare){
   let r=item.rec,look=(x,z)=>{let [a,b]=spin(r,x,z);return F(a,b)},fx=Math.sin(yaw),fz=Math.cos(yaw),mid=[]
   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)mid.push(look(cx+i*.05*fz+j*.045*fx,cz-i*.05*fx+j*.045*fz))
   mid.sort((a,b)=>a-b);let level=mid[Math.floor(mid.length*.4)],front=0,back=-1
   for(let t=0;t<.9;t+=.015){let h=Math.max(...[-.09,0,.09].map(i=>look(cx+t*fx+i*fz,cz+t*fz-i*fx)));if(h<level-.09)break;front=t}
-  for(let t=0;t<.9;t+=.015){let h=Math.max(...[-.12,0,.12].map(i=>look(cx-t*fx+i*fz,cz-t*fz-i*fx)));if(h>level+.17||h<0){back=t;break}}
-  return {level,front,back:back<0?.9:back,clutter:mid.at(-3)-level}
+  for(let t=0;t<.9;t+=.015){let h=Math.max(...[-.15,-.12,-.09,-.06,-.03,0,.03,.06,.09,.12,.15].map(i=>look(cx-t*fx+i*fz,cz-t*fz-i*fx)));if(h>level+(t>.05?.06:.17)||h<0){back=t;break}}
+  return {level,front,back:back<0?.9:back,clutter:bare===F?0:bare?mid2(bare).at(-3):mid.at(-3)-level}
+  function mid2(B){let l=[];for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){let [a,b]=spin(r,cx+i*.05*fz+j*.045*fx,cz-i*.05*fx+j*.045*fz);l.push(F(a,b)-B(a,b))}return l.sort((a,b)=>a-b)}
  }
  const local=(item,[gx,gz])=>{let t=item.rec.deg*pi/180;return [gx*Math.cos(t)-gz*Math.sin(t),gx*Math.sin(t)+gz*Math.cos(t)]}
  // hips far enough back to lean, far enough forward for the lower legs to pass the edge
@@ -376,6 +381,9 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   lastF=F;pose()
   if(kind==='sit'){
    for(let s of [-1,1]){b['thigh'+s].rotation.x=-pi/2;b['calf'+s].rotation.x=pi/2}
+   // a rail or an arm low over the seat is not something to sit on: come forward until the hips are clear of it
+   {let gx=Math.sin(here.yaw),gz=Math.cos(here.yaw),x0=root.position.x,z0=root.position.z,put=n=>{root.position.x=x0+gx*.015*n;root.position.z=z0+gz*.015*n},see=()=>gap(['hip','thigh-1','thigh1'],F,.17,-1),best=[0,see()],first=best[1]
+    for(let n=1;n<20&&best[1]<-.028;n++){put(n);let g=see();if(g>best[1]+.004)best=[n,g]}put(best[1]>first+.02?best[0]:0)}
    b.hip.position.y+=(EPS-gap(['hip','thigh-1','thigh1'],F,.17,-1))/size
    // feet flat on the floor when they reach it, otherwise the lower legs hang
    let legs=()=>{
@@ -656,9 +664,9 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  const shares=['sit','edge','lie','nap']
  // [stand x, stand z, facing, seat x, seat z]
  function sitSpots(item){
-  let {w,d}=dims(item),p=products[item.rec.v.id],type=p.type,two=w>=1.12&&type!=='sofa'?[.25,-.25]:[0]
-  return type==='sofa'?(w<1.7?[.23,-.23]:w<1.86?[.277,-.277]:[.277,-.277,0]).map(k=>[k*w,d/2+.30,0,k*w,d/2-.29]):type==='chair'?[[0,d/2+.34,0,0,p.make?.back==='none'?0:Math.min(d/2-.34,-.04)]]:
-   type==='bench'?[1,-1].flatMap(s=>two.map(k=>[k*w,s*(d/2+.34),s>0?0:pi,k*w,0])):[[0,d/2+.34,0],[0,-d/2-.34,pi],[w/2+.34,0,pi/2],[-w/2-.34,0,-pi/2]].map(o=>[...o,0,0])
+  let {w,d}=dims(item),p=products[item.rec.v.id],type=p.type,two=w>=1.12&&type!=='sofa'?[.25,-.25]:[0],R=(p.bow||type==='bench'&&p.make?.bend||0)*(w*100/p.w),S=x=>R?R*(1-Math.cos(x/R)):0,E=S(w/2) // a seat bent round a centre: its ends come forward
+  return type==='sofa'?(w<1.7?[.23,-.23]:w<1.86?[.277,-.277]:[.277,-.277,0]).map(k=>[k*w,d/2+.30,R?-k*w/R:0,k*w,d/2-.29-E+S(k*w)]):type==='chair'?(b=>[[0,d/2+.34,0,0,b],[w/2+.27,.05,0,0,b],[-w/2-.27,.05,0,0,b],[w/2+.24,-.12,0,0,b],[-w/2-.24,-.12,0,0,b]])(p.make?.back==='none'?0:Math.min(d/2-.34,-.04)):
+   type==='bench'?[1,-1].flatMap(s=>two.map(k=>[k*w,s*(d/2+.34),(s>0?0:pi)-(R?k*w/R:0),k*w,S(k*w)-E/2])):[[0,d/2+.34,0],[0,-d/2-.34,pi],[w/2+.34,0,pi/2],[-w/2-.34,0,-pi/2]].map(o=>[...o,0,0])
  }
  // [stand x, stand z, facing, seat x, seat z, hips x, hips z, turn when flat]
  function bedSpots(item,action){
@@ -673,14 +681,16 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   let it=scene.userData.items?.get(n.uid);if(!it||!shares.includes(n.action)||it.root.children[0]?.userData.base)return !others(n.uid).length;if(!others(n.uid).length)return true
   return (n.action==='sit'?sitSpots(it):bedSpots(it,n.action)).some(o=>freePatch(n.uid,boxOf(n.action,o)))
  }
- const narrow={lie:'เตียงนี้ไม่กว้างพอให้นอนพร้อมกันอีกคน',edge:'ริมเตียงไม่มีที่ว่างแล้ว',sit:'ที่นั่งเต็มแล้ว',nap:'โซฟานี้มีคนใช้อยู่ ที่ไม่พอให้นอนอีกคน'}
+ const narrow={lie:sayings.bed,edge:sayings.edge,sit:sayings.seat,nap:sayings.sofa}
+ // no: a shake of the head and a few words
+ function refuse(why){no=1.3;me.say?.(why)}
  function* visit(next){
   let {action,uid}=next,item=scene.userData.items?.get(uid);job=next;update()
   // one at a time: nobody uses a piece, or sleeps, while the other one does
   let other=action!=='walk'&&crew.list.find(o=>o!==me&&o.shown&&crew.clash(next,o.doing,me))
-  if(other){if(!next.ask||next.soft){job=null;return}if(shares.includes(action)&&other.doing?.ask){if(typeof notify==='function')notify(narrow[action]);job=null;update();return}other.leave();let r=item?.rec,close=()=>{let p=other.spot();return r&&Math.hypot(p.x-r.x,p.z-r.z)<Math.max(r.v.w,r.v.d)/200+.75};for(let n=0;n<70&&other.shown&&(crew.clash(next,other.doing,me)||n<45&&close());n++){yield tween(.4,{look:.12});if(pending){job=null;return}}item=scene.userData.items?.get(uid)}
+  if(other){if(!next.ask||next.soft){job=null;return}if(shares.includes(action)&&other.doing?.ask){refuse(narrow[action]);job=null;update();return}other.leave();let r=item?.rec,close=()=>{let p=other.spot();return r&&Math.hypot(p.x-r.x,p.z-r.z)<Math.max(r.v.w,r.v.d)/200+.75};for(let n=0;n<70&&other.shown&&(crew.clash(next,other.doing,me)||n<45&&close());n++){yield tween(.4,{look:.12});if(pending){job=null;return}}item=scene.userData.items?.get(uid)}
   me.doing=next
-  const blocked=(why='ตัวละครเดินไปไม่ถึง ลองขยับของที่ขวางทางออกก่อน')=>{if(next.ask&&!next.soft&&typeof notify==='function')notify(why);job=null;update()}
+  const blocked=(why=sayings.way)=>{if(next.ask&&!next.soft)refuse(why);job=null;update()}
   if(action==='walk'){
    let all=home() // free to go into any room that is joined to this one
    if(all&&(beyond(state.x,state.z)||Math.random()<.5)){for(let i=0;i<12;i++){let [x,z]=all.somewhere(state.x,state.z);if(solid(x,z,.24))continue;let path=route(state.x,state.z,x,z);if(!path)continue;yield* travel(path);if(!pending)yield tween(1.4+Math.random()*2,{look:-.1},{hold:true});break}job=null;return}
@@ -719,8 +729,8 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
     let level=baked?.4*sy:levelIn(item.rec.v,own||(type==='sofa'?.46:type==='bench'?.48:.41))
     if(baked)options=[[-w/2-.3,0,-pi/2,-.06,0],[0,-d/2-.3,pi,0,-.06],[0,d/2+.3,0,0,.06]]
     else options=options.filter(o=>freePatch(uid,boxOf('sit',o)));if(!options.length)return blocked(narrow.sit)
-    let F=fieldOf(list().filter(t=>chain(t,uid)),item.rec.x,item.rec.z,Math.hypot(w,d)/2+.1,level+.5)
-    options=options.map(o=>{let q=seatAt(item,F,o[3],o[4],o[2]),[a,b]=hipSpot(q,o[3],o[4],o[2]);return [...o.slice(0,3),a,b,{...q,clutter:seatAt(item,F,a,b,o[2]).clutter}]}).sort((a,b)=>Math.round((a[5].clutter-b[5].clutter)*20));if(options[0][5].clutter>.13)return blocked('มีของวางอยู่บนที่นั่ง ย้ายออกก่อนแล้วลองอีกครั้ง')
+    let on=list().filter(t=>chain(t,uid)),R0=Math.hypot(w,d)/2+.1,F=fieldOf(on,item.rec.x,item.rec.z,R0,level+.5),F0=on.length>1?fieldOf([item],item.rec.x,item.rec.z,R0,level+.5):F
+    options=options.map(o=>{let q=seatAt(item,F,o[3],o[4],o[2]),[a,b]=hipSpot(q,o[3],o[4],o[2]);return [...o.slice(0,3),a,b,{...q,clutter:seatAt(item,F,a,b,o[2],F0).clutter}]}).sort((a,b)=>Math.round((a[5].clutter-b[5].clutter)*20));if(options[0][5].clutter>.13)return blocked(sayings.onSeat)
     let go=reachSpot(item,options.filter(o=>o[5].clutter<=.13));if(!go)return blocked()
     me.berth={uid,box:seatPatch(go.o[3],go.o[4],go.o[2])}
     yield* travel(go.path);if(pending)return;enter(item)
@@ -731,7 +741,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
     yield tween(1.2,{x,z,seat:0,look:0},{bow:.42});leave()
    }
   }
-  let toy=products[item.rec.v.id].kid;if(toy&&action!=='look'){if(gender!=='kid')return blocked('ของชิ้นนี้สำหรับเด็กเท่านั้น');if(action!=='kidlie')return yield* playWith(item,toy,next,blocked);action='lie'}
+  let toy=products[item.rec.v.id].kid;if(toy&&action!=='look'){if(gender!=='kid')return blocked(sayings.kids);if(action!=='kidlie')return yield* playWith(item,toy,next,blocked);action='lie'}
   if(action==='lie'||action==='edge'||action==='nap'){
    let sides,level,tall=headTop()
    if(baked){
@@ -753,8 +763,8 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
     if(stop<.03){o[5]-=ux*(.03-stop);o[6]-=uz*(.03-stop)}
     let bad=0;for(let t=-.75;t<tall-.32;t+=.06)for(let k of action==='nap'?[-.13,-.06,0,.06,.13]:[-.16,-.08,0,.08,.16])if(at(o[5]+ux*t+k*uz,o[6]+uz*t+k*ux)>level+.17)bad++
     o[8]=bad}
-   if(action!=='edge'){sides.sort((a,b)=>a[8]-b[8]);if(sides[0][8]>3)return blocked('มีของวางอยู่ตรงที่นอน ย้ายออกก่อนแล้วลองอีกครั้ง');sides=sides.filter(o=>o[8]<=3)}
-   let go=reachSpot(item,sides);if(!go)return blocked(others(uid).length?'อีกฝั่งเดินเข้าไปไม่ได้ ขยับเตียงให้ห่างผนังหรือของที่ขวางก่อน':undefined)
+   if(action!=='edge'){sides.sort((a,b)=>a[8]-b[8]);if(sides[0][8]>3)return blocked(sayings.onBed);sides=sides.filter(o=>o[8]<=3)}
+   let go=reachSpot(item,sides);if(!go)return blocked()
    if(!baked)me.berth={uid,box:boxOf(action,go.o)}
    yield* travel(go.path);if(pending)return;enter(item)
    let [x,z,yaw,ex,ez,lx,lz,flat]=go.o,q=seatAt(item,F,ex,ez,yaw);if(q.level<.15){leave();return blocked()}[ex,ez]=hipSpot(q,ex,ez,yaw);{let [gx,gz]=local(item,settle(item,{x:ex,z:ez,yaw,level:q.level,seat:1,recline:0},'sit').go);ex+=gx;ez+=gz}
@@ -774,14 +784,14 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
    yield tween(1.2,{x,z,seat:0,look:0},{bow:.42});leave()
   }
   if(action==='open'||action==='openup'){
-   let g=doorOf(item,action==='openup'?topDoor(item):undefined);if(!g)return blocked();if(g.y>(K.hip+K.shoulder+toes+.93*(K.upper+K.lower))*size)return blocked('มือจับสูงเกินไป '+K.label+'เขย่งแล้วยังเอื้อมไม่ถึง')
+   let g=doorOf(item,action==='openup'?topDoor(item):undefined);if(!g)return blocked();if(g.y>(K.hip+K.shoulder+toes+.93*(K.upper+K.lower))*size)return blocked(sayings.high)
    let x=g.x-g.grip-.208*size,z=g.z+.377,deep=Math.max(0,d/2-g.z),far=deep>.06?deep+.10:0,go=reachSpot(item,(far?[deep+.17,deep+.24,deep+.34,deep+.5]:[.497,.677,.797]).map(o=>[x,g.z+o]));if(!go)return blocked()
    yield* travel(go.path);if(pending)return;enter(item);H=g
    // as upright as the handle allows, with knees and head clear of the front
    let crouch=Math.max(0,Math.min(.42,(.84-g.y)*.78)),bend=crouch>.2?.42:.36
    {let l=[],arm=(K.upper+K.lower)*.97*size,turn=item.rec.deg*pi/180;for(let o of far?[far,far+.03,far+.06,far+.10,far+.14,far+.19,far+.24]:[.30,.34,.377,.42,.47,.52,.57,.62])for(let c of [0,.10,.20,.30,.42,-toes*.5,-toes])for(let e=.08;e<.95;e+=.04){let dz=o-.01-K.shoulder*Math.sin(e)*size,dy=(K.hip-c+K.shoulder*Math.cos(e))*size-g.y;if(Math.hypot(dz,dy)<arm&&dz>.10){l.push([Math.abs(e-(far?.1:.2))+(c<0?-c*(g.y>1.42*size?1.6:6):c*.6)+Math.abs(o-.4)*.3,o,c,e]);break}}
     l.sort((a,b)=>a[0]-b[0]);let best=null;for(let [,o,c,e] of l.slice(0,30)){let [X,Z]=spin(item.rec,x,g.z+o),n=wouldHit({x:X,z:Z,yaw:pi+turn,lean:e,crouch:c},/hip|spine|head|thigh|calf/);if(!best||n<best[0])best=[n,o,c,e];if(!n)break}
-    if(!l.length||far&&best[0]>6){leave();return blocked(K.label+(g.y>1.2*size?'เขย่งแล้วยังเอื้อมไม่ถึง':'เอื้อมไม่ถึง'))}
+    if(!l.length||far&&best[0]>6){leave();return blocked(g.y>1.2*size?sayings.high:sayings.far)}
     g.off=.377;if(best){z=g.z+best[1];g.off=best[1];crouch=best[2];bend=Math.max(.12,best[3])}}
    yield tween(.58,{x,z,yaw:pi,look:-.1,crouch:Math.max(0,crouch)});if(crouch<0)yield tween(.35,{crouch})
    yield tween(.68,{lean:bend,reach:1})
@@ -837,8 +847,8 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  }
  // what use.js needs of this body
  let satOn=null
- const A={route:(...a)=>route(...a),state,K,who:gender,root,bones,get fingers(){return fingers},scene,hands:{reach:{}},tween,travel,reachSpot,enter,leave,dims,solid,walled,spin,hits:bodyHits,wouldHit,stiffNear,inStiff,nearWall,size:()=>size,age:()=>age,pending:()=>pending,alive:it=>it.far?!!scene.userData.suite?.list.includes(it.far)&&it.far.scene.userData.items?.get(it.real.uid)===it.real:scene.userData.items?.get(it.uid)===it,inside:it=>it?frameOf===it:!!frameOf,
-  resume(){job=me.doing=A.job;update()},stopped(){if(pending?.action==='stop'){pending=null;A.quit=true}},say(s){if(job&&job.say!==s){job.say=s;update()}},
+ const A={route:(...a)=>route(...a),state,K,who:gender,root,bones,get fingers(){return fingers},scene,hands:{reach:{}},tween,travel,reachSpot,enter,leave,dims,solid,walled,spin,hits:bodyHits,wouldHit,stiffNear,inStiff,nearWall,size:()=>size,floor:()=>ground(),age:()=>age,pending:()=>pending,alive:it=>it.far?!!scene.userData.suite?.list.includes(it.far)&&it.far.scene.userData.items?.get(it.real.uid)===it.real:scene.userData.items?.get(it.uid)===it,inside:it=>it?frameOf===it:!!frameOf,
+  resume(){job=me.doing=A.job;update()},stopped(){if(pending?.action==='stop'){pending=null;A.quit=true}},say(s){if(job&&job.say!==s){job.say=s;update()}},tell(s,cannot){cannot?refuse(s):me.say(s)},
   // the best free seat, with whatever is in the hands; false when there is none
   *sitDown(say,cost){
    let mine=A.job=job,here=list().filter(t=>tasks(t).includes('sit')&&!crew.list.some(o=>o!==me&&o.shown&&crew.clash({action:'sit',uid:t.uid},o.doing,me))).map(t=>[t,cost(t.rec.x,t.rec.z,t.rec.deg*pi/180)]).filter(q=>q[1]<8).sort((a,b)=>a[1]-b[1])
@@ -886,7 +896,7 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  }
  let lookAgain=0
  function advance(dt){
-  age+=dt;if(lead){useTick(scene,dt,list());let w=scene.userData.farWash;if(w)useTick(scene,dt,[w]);crew.doors()}
+  age+=dt;if(no>0)no-=dt;if(lead){useTick(scene,dt,list());let w=scene.userData.farWash;if(w)useTick(scene,dt,[w]);crew.doors()}
   if(!placed&&scene.userData.items){placed=true;let o=crew.list.find(o=>o!==me).spot(),best=null;for(let i=0;i<40;i++)for(let j=0;j<40;j++){let x=(i/39-.5)*(RW-.8),z=(j/39-.5)*(RD-.8),far=Math.hypot(x-o.x,z-o.z);if(far<.8||solid(x,z,.24))continue;let c=Math.abs(far-1.15);if(!best||c<best[0])best=[c,x,z]}if(best){state.x=best[1];state.z=best[2];state.yaw=Math.atan2(o.x-best[1],o.z-best[2])}}
   rise+=(frameOf&&state.seat>.5?0:groundAt(...(({x,z})=>[x,z])(world()))-rise)*Math.min(1,dt*9)
   if((lookAgain-=dt)<0){lookAgain=.4
@@ -934,6 +944,9 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
  hud.innerHTML='<span role="status"></span><button>หยุด</button>'
  hud.querySelector('button').onclick=()=>api.stop()
  if(mini)$('intro').append(hud)
+ // what this one has to say (say.js); above the line that tells what it is doing
+ const headNow=()=>{if(!shown||scene.userData.capturing)return null;let at=world();return new T.Vector3(at.x,mix(1.86*size,state.level+1.02-.12*state.recline,state.seat)+rise*(1-state.seat),at.z)},voice=speaker(scene,headNow,()=>mini?$('intro'):$('hero'),()=>hud.hidden||!hud.isConnected||innerWidth<=760?0:hud.offsetHeight+16)
+ me.say=voice.say
  function float(){
   let cam=scene.userData.cam,c=$('space');if(hud.hidden||!cam||!c)return
   let at=world(),p=new T.Vector3(at.x,mix(2.02*size,state.level+1.12-.12*state.recline,state.seat),at.z).project(cam),host=$('intro')
@@ -975,13 +988,13 @@ function addPerson(scene,refresh,layout,mini,crew,gender){
   if(!dirty&&!run){last=now;return}
   if(!dirty&&now-last<(renderer?22:60))return
   if(run)advance(Math.min(.17,(now-last)/1000))
-  last=now;dirty=false;pose();float();refresh()
+  last=now;dirty=false;pose();float();voice.place();refresh()
  }
  // how high the hand has to go for the doors of a piece
  Object.assign(me,{roomFor(n){forAll=true;try{return fits(n)}finally{forAll=false}},handleAt:(it,a)=>a==='open'||a==='openup'?doorOf(it,a==='openup'?topDoor(it):undefined)?.y??0:0,saying:()=>job?verbs[job.action]?.[1]||'':'',fits,spot:()=>world(),leave(){pending={action:'walk'};update()},update,api,
   tall(n){height=n;size=height/174.835;dirty=true;if(!crew.shown)crew.show(true);update();try{localStorage.setItem('tfw.height.'+gender,n)}catch{}},
-  see(on){shown=on;dirty=true;update()},
-  end(){me.entering?.clear();cancelAnimationFrame(raf);document.removeEventListener('pointerdown',outside);ui.remove();hud.remove();rig.dispose();owned.forEach(g=>g.dispose())}})
+  see(on){shown=on;if(!on)voice.shut();dirty=true;update()},
+  end(){me.entering?.clear();cancelAnimationFrame(raf);document.removeEventListener('pointerdown',outside);ui.remove();hud.remove();voice.shut();rig.dispose();owned.forEach(g=>g.dispose())}})
  Object.assign(me,{carry,nape,facing,draw:pose,idle:()=>!frameOf&&state.walk<.05&&!state.crouch,
   // a free place near where this one was last, facing the viewer
   land(yaw){carry.on=true;placed=true;if(frameOf)leave();reset();sit=lie=null;let near=(x,z)=>crew.list.some(o=>{if(o===me||!o.shown)return false;let p=o.spot();return Math.hypot(p.x-x,p.z-z)<.78}),bad=(x,z,pad)=>Math.abs(x)>RW/2-.3||Math.abs(z)>RD/2-.3||near(x,z)||solid(x,z,pad)
@@ -1141,18 +1154,20 @@ function addResident(scene,refresh,layout,mini=true){
     if(same)return null;if(/^(sit|edge|lie|nap)$/.test(action)&&!(o?o.fits({action,uid:it.uid}):crew.list[0].roomFor({action,uid:it.uid})))return null
     return [k,people[k].label,!!o,o&&o.api.busy()?(verbs1(o)):'']}).filter(Boolean)
   },
+  // somebody who is there says that the other one is on the way; the one who was called says so on arrival
+  calling(who){let o=crew.list.find(o=>o.shown&&!o.carry.on);o?.say(sayings.call);let n=0,wait=()=>{let k=crew.list.find(o=>o.gender===who&&o.shown);if(k)return k.say(sayings.came);if(n++<60&&crew.list.length)setTimeout(wait,200)};setTimeout(wait,300)},
   // the one who is free goes; when both are, the nearer one. who: exactly this one, called into the room first when it is elsewhere
   go(uid,action,who){
    if(action.startsWith('pet:'))return crew.pets.go(uid,action.slice(4))
    if(action.startsWith('pets:'))return crew.pets.go(uid,who)
    if(who){
     let here=()=>crew.list.find(o=>o.gender===who&&o.shown&&!o.carry.on&&crew.wanted(who)),n=0,wait=()=>{let k=here();if(k)return k.api.go(uid,action);if(n++<80&&crew.list.length&&scene.userData.items.has(uid))setTimeout(wait,250)}
-    if(!crew.wanted(who)){if(typeof notify==='function')notify('กำลังเรียก'+people[who].label+'เข้ามา');crew.toggle(who).catch(()=>notify('โหลดตัวละครไม่สำเร็จ ลองอีกครั้ง'))}
+    if(!crew.wanted(who)){scene.userData.person.calling(who);crew.toggle(who).catch(()=>notify('โหลดตัวละครไม่สำเร็จ ลองอีกครั้ง'))}
     return wait()}
    // only the child plays with children's things; it is called in when it is not in the room
    if(action!=='look'&&products[scene.userData.items.get(uid)?.rec.v.id]?.kid){
     let kid=()=>crew.list.find(o=>o.gender==='kid'&&o.shown&&!o.carry.on&&crew.wanted('kid')),n=0,wait=()=>{let k=kid();if(k)return k.api.go(uid,action);if(n++<60&&crew.list.length&&scene.userData.items.has(uid))setTimeout(wait,250)}
-    if(!crew.wanted('kid')){if(typeof notify==='function')notify('กำลังเรียกตัวละครเด็กมาเล่น');crew.toggle('kid').catch(()=>notify('โหลดตัวละครเด็กไม่สำเร็จ ลองอีกครั้ง'))}
+    if(!crew.wanted('kid')){scene.userData.person.calling('kid');crew.toggle('kid').catch(()=>notify('โหลดตัวละครเด็กไม่สำเร็จ ลองอีกครั้ง'))}
     return wait()}
    let r=scene.userData.items.get(uid)?.rec,score=o=>(o.api.busy()?4:0)+(o.doing&&o.doing.uid!==uid?1:0)+(r?Math.hypot(o.spot().x-r.x,o.spot().z-r.z)*.2:0)-(o.doing?.uid===uid?/^(sit|edge|lie|nap|watch|dance|look)$/.test(action)&&crew.want.length>1?-6:9:0);let l=crew.list.filter(o=>crew.want.includes(o.gender)),grown=l.filter(o=>o.gender!=='kid');if(useVerbs[action]&&grown.length&&useGrown(scene.userData.items.get(uid)))l=grown;(l.length?l:[...crew.list]).sort((a,b)=>score(a)-score(b))[0].api.go(uid,action)},
  },Object.fromEntries(['skip','state','body','bones','stage','fieldOf','solid','field','skin'].map(k=>[k,{get:()=>crew.list[0].api[k]}])))

@@ -179,6 +179,25 @@ function outside(){
  return viewMat
 }
 // origin: centre of the bottom edge, wall side at z=-d/2, room side +z
+// the bars in front of a pane: an arched head, a lattice, a border, rays, a cross. x0..x1 and y0..y1 the pane, z0..z1 the bars
+function paneBars(m,x0,x1,y0,y1,z0,z1,how,grid){
+ let w=x1-x0,h=y1-y0,c=(x0+x1)/2,b=.009,put=o=>{if(o)m.plate('',o,z0,z1)},line=(p,q,e=b)=>{let l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=[-(q[1]-p[1])/l*e,(q[0]-p[0])/l*e];put(clip2([[p[0]-n[0],p[1]-n[1]],[q[0]-n[0],q[1]-n[1]],[q[0]+n[0],q[1]+n[1]],[p[0]+n[0],p[1]+n[1]]],x0,x1,y0,y1))}
+ if(how==='grid'){let [a,q]=grid||[2,2];for(let i=1;i<a;i++)line([x0+w*i/a,y0],[x0+w*i/a,y1]);for(let i=1;i<q;i++)line([x0,y0+h*i/q],[x1,y0+h*i/q])}
+ if(how==='arch'){let R=w/2,ry=Math.min(R,h*.45),f=u=>y1-ry+ry*Math.sqrt(Math.max(0,1-((u-c)/R)**2));m.curved('',x0,x1,f,()=>y1,z0,z1,36);let [a,q]=grid||[1,1];for(let i=1;i<a;i++)line([x0+w*i/a,y0],[x0+w*i/a,f(x0+w*i/a)]);for(let i=1;i<q;i++)line([x0,y0+(h-ry)*i/(q-1||1)],[x1,y0+(h-ry)*i/(q-1||1)])}
+ if(how==='diamond'){let e=Math.max(.13,Math.min(.24,w/2.2));for(let k=-Math.ceil(h/e)-1;k<=Math.ceil(w/e)+1;k++){line([x0+k*e,y0],[x0+k*e+h,y1],b*.7);line([x0+k*e,y1],[x0+k*e+h,y0],b*.7)}}
+ if(how==='border'){let e=Math.min(w,h)*.17;for(let x of [x0+e,x1-e])line([x,y0],[x,y1]);for(let y of [y0+e,y1-e])line([x0,y],[x1,y])}
+ if(how==='sun'){let n=7,R=w+h,r=Math.min(w*.16,h*.22);for(let i=1;i<n;i++){let a=Math.PI*i/n;line([c+Math.cos(a)*r,y0+Math.sin(a)*r],[c+Math.cos(a)*R,y0+Math.sin(a)*R],b*.8)}m.curved('',c-r,c+r,()=>y0,u=>y0+r*Math.sqrt(Math.max(0,1-((u-c)/r)**2)),z0,z1,20)}
+ if(how==='crossed'){line([x0,y0],[x1,y1]);line([x0,y1],[x1,y0],b*.96)}
+ let arc=(a,b,r,t0,t1,n=18,e=b_)=>{for(let i=0;i<n;i++){let p=t0+(t1-t0)*i/n,q=t0+(t1-t0)*(i+1)/n,o=clip2([[a+Math.cos(p)*(r-e),b+Math.sin(p)*(r-e)],[a+Math.cos(p)*(r+e),b+Math.sin(p)*(r+e)],[a+Math.cos(q)*(r+e),b+Math.sin(q)*(r+e)],[a+Math.cos(q)*(r-e),b+Math.sin(q)*(r-e)]],x0,x1,y0,y1);if(o&&o.length>2)put(ccw(o))}},b_=b*.75
+ if(how==='scale'){let n=Math.max(1,Math.round(w/.22)),e=w/n,k=Math.ceil(h/(e*.6));for(let j=0;j<=k;j++)for(let i=0;i<=n;i++)arc(x0+e*(i+(j%2?.5:0)),y1-e*.6*j,e*.56,Math.PI,TAU2)}
+ if(how==='rings'){let n=Math.max(1,Math.round(w/.26)),e=w/n,k=Math.max(1,Math.round(h/e)),g=h/k;for(let j=0;j<k;j++)for(let i=0;i<n;i++){let a=x0+e*(i+.5),q=y0+g*(j+.5),r=Math.min(e,g)*.47;arc(a,q,r,0,TAU2,28)}}
+ if(how==='kite'){let n=Math.max(1,Math.round(w/.30)),e=w/n,k=Math.max(1,Math.round(h/(e*1.5))),g=h/k;for(let j=0;j<k;j++)for(let i=0;i<n;i++){let a=x0+e*i,q=y0+g*j;line([a+e/2,q],[a+e,q+g*.66]);line([a+e,q+g*.66],[a+e/2,q+g]);line([a+e/2,q+g],[a,q+g*.66]);line([a,q+g*.66],[a+e/2,q])}}
+ if(how==='bamboo'){let n=Math.max(2,Math.round(w/.085)),r=Math.max(2,Math.round(h/.40));for(let i=1;i<n;i++)line([x0+w*i/n,y0],[x0+w*i/n,y1],b*.55);for(let i=1;i<r;i++){let y=y0+h*i/r;line([x0,y-.012],[x1,y-.012],b*.55);line([x0,y+.012],[x1,y+.012],b*.55)}}
+ if(how==='blocks'){let k=Math.max(3,Math.round(h/.20)),g=h/k;for(let j=1;j<k;j++)line([x0,y0+g*j],[x1,y0+g*j],b*.8);for(let j=0;j<k;j++){let n=j%2?[.5]:[.28,.72];for(let u of n)line([x0+w*u,y0+g*j],[x0+w*u,y0+g*(j+1)],b*.8)}}
+ if(how==='wave'){let n=2,k=26;for(let j=1;j<=n;j++)for(let i=0;i<k;i++){let f=u=>y0+h*(j/(n+1))+Math.sin(u*Math.PI*2+j)*h*.06;line([x0+w*i/k,f(i/k)],[x0+w*(i+1)/k+.001,f((i+1)/k)],b*.85)}line([c,y0],[c,y1],b*.7)}
+ if(how==='rise'){let n=5;for(let i=1;i<=n;i++)arc(x0,y0,Math.hypot(w,h)*i/(n+.6),0,Math.PI/2,26)}
+ if(how==='web'){let k=Math.max(2,Math.round(h/w*2));for(let j=0;j<k;j++){let a=y0+h*j/k,q=y0+h*(j+1)/k,r=(a+q)/2;line([x0,r],[c,q]);line([c,q],[x1,r]);line([x1,r],[c,a]);line([c,a],[x0,r])}}
+}
 function windowUnit(v){
  if(isDoor(v))return doorUnit(v)
  let base=products[v.id],W=v.w/100,H=v.h/100,D=v.d/100,F=Math.min(.065,W*.12,H*.12),group=new T.Group(),moves=[]
@@ -190,17 +209,29 @@ function windowUnit(v){
   let g=plank(w,h,d),mesh=new T.Mesh(m.panel?ppMesh(g):g,m);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;mesh.userData.look=part;mesh.userData.product=v.id;parent.add(mesh);return mesh
  }
  function hub(x,y,z){let g=new T.Group();g.position.set(x,y,z);group.add(g);return g}
- let st=styleBits(v),iw=W-2*F,full=H-2*F,kind=styleOf(v),front=D/2,t=Math.min(.032,D*.3),topH=st.top?full*st.top:0,ih=full-topH,mid=F+ih/2
+ let nth=0,st=styleBits(v),iw=W-2*F,full=H-2*F,kind=styleOf(v),front=D/2,t=Math.min(.032,D*.3),topH=st.top?full*st.top:0,ih=full-topH,mid=F+ih/2
  // view, frame, sill
  let view=new T.Mesh(viewPlane,outside());view.scale.set(iw+.02,full+.02,1);view.position.set(0,H/2,-D/2+.006);view.userData.view=view.userData.scenery=true;view.userData.product=v.id;group.add(view)
  for(let s of [-1,1])put(group,F,H,D,s*(W-F)/2,H/2,0)
  put(group,iw,F,D,0,H-F/2,0);put(group,iw,F,D,0,F/2,0);put(group,W+.09,.03,D+.07,0,-.012,.035,edge)
  let glassIn=(p,x,y,w,h)=>{let q=new T.Mesh(viewPlane,pane());q.scale.set(w,h,1);q.position.set(x,y,0);q.userData.view=true;q.userData.product=v.id;q.renderOrder=3;p.add(q)}
  // a fixed light above the leaves
- if(topH){let y=H-F-topH/2,n=Math.max(1,Math.round(iw/.5));put(group,iw,.045,D*.8,0,H-F-topH+.0225,0);for(let i=1;i<n;i++)put(group,.022,topH-.045,.03,-iw/2+iw*i/n,y+.0225,0);glassIn(group,0,y+.0225,iw,topH-.045)}
+ if(topH){let y=H-F-topH/2,n=st.topS?1:Math.max(1,Math.round(iw/.5));put(group,iw,.045,D*.8,0,H-F-topH+.0225,0);if(st.topS)made(group,m=>paneBars(m,-iw/2,iw/2,H-F-topH+.045,H-F,-.012,.012,st.topS));for(let i=1;i<n;i++)put(group,.022,topH-.045,.03,-iw/2+iw*i/n,y+.0225,0);glassIn(group,0,y+.0225,iw,topH-.045)}
+ // boards round the opening on the wall, a head over it, a box for flowers under it
+ if(st.casing)made(group,m=>{let c=.075,z=D/2,t=.016;m.box('',-W/2-c,-W/2+.004,-.02,H,z,z+t,.003);m.box('',W/2-.004,W/2+c,-.02,H,z,z+t,.003);if(st.casing===1)m.box('',-W/2-c,W/2+c,H-.002,H+c,z,z+t,.003);if(st.casing===2){m.box('',-W/2-c,W/2+c,H-.002,H+c,z,z+t,.003);m.box('',-W/2-c-.025,W/2+c+.025,H+c,H+c+.026,z,z+.050,.005);m.box('',-W/2-c-.012,W/2+c+.012,H+c-.018,H+c,z,z+.032,.004)}if(st.casing===3)m.curved('',-W/2-c,W/2+c,()=>H-.002,u=>H+c*.6+Math.min(.16,W*.12)*Math.sqrt(Math.max(0,1-(u/(W/2+c))**2)),z,z+t,40);if(st.casing===4)m.curved('',-W/2-c,W/2+c,()=>H-.002,u=>H+c+Math.min(.13,W*.10)*(1-Math.abs(u)/(W/2+c)),z,z+t+.004,40)})
+ if(st.box)made(group,m=>{let w=W*.96,a=D/2+.004;craftFace(m,'',-w/2,w/2,-.21,-.027,a+.150,st.box===1?'flat':st.box,.016);m.box('',-w/2,-w/2+.016,-.21,-.027,a,a+.134,.002);m.box('',w/2-.016,w/2,-.21,-.027,a,a+.134,.002);m.box('',-w/2+.016,w/2-.016,-.21,-.194,a,a+.134,.002);m.box('soil',-w/2+.016,w/2-.016,-.075,-.055,a,a+.134,0,'plain','#4a3a2c')})
+ function made(p,f,look){let L=parts[look||(p===group?'frame':'door')];for(let q of madeOnce(v.id+'|'+[v.w,v.d,v.h]+'|'+nth++,f)){let own=q.tex==='wood'&&q.part!=='soil',s=own?L.base:partMat(q.col,q.tex==='wood'?'plain':q.tex,0),e=new T.Mesh(s.panel?ppMesh(q.g):q.g,s);if(own)e.userData.look=look||(p===group?'frame':'door');e.castShadow=e.receiveShadow=true;e.userData.product=v.id;p.add(e)}}
  // one framed leaf with raised panels, hinged at x=0 and reaching to +w
  function leaf(p,w,h,s,style){
   let r=Math.min(.055,w*.2);style=st.leaf||style
+  let x0=s>0?0:-w,x1=s>0?w:0
+  if(st.face){made(p,m=>{craftFace(m,'',x0,x1,-h/2,h/2,t/2,st.face,t*.55);m.spun(Math.PI,x0+x1,0,()=>craftFace(m,'',x0,x1,-h/2,h/2,t/2,st.face,t*.55))},'door');put(p,.014,.11,.032,s*(w-.03),-.03,t/2+.009,dark);return}
+  if(/^(arch|diamond|border|sun|crossed|half|web|scale|rings|kite|bamboo|blocks|wave|rise)$/.test(style)){
+   let low=style==='half'?h*.40:0;for(let e of [r/2,w-r/2])put(p,r,h,t,s*e,0,0);for(let y of [-h/2+r/2,h/2-r/2])put(p,w-2*r,r,t,s*w/2,y,0)
+   if(low){put(p,w-2*r,r,t,s*w/2,-h/2+low,0);put(p,w-2*r,low-r*1.5+.004,t*.4,s*w/2,-h/2+r+(low-r*1.5)/2,0,edge);put(p,w-2*r-.05,low-r*1.5-.05,t*.8,s*w/2,-h/2+r+(low-r*1.5)/2,0)}
+   let a=-h/2+(low?low+r/2:r),b=h/2-r;made(p,m=>paneBars(m,x0+r,x1-r,a,b,-t*.35,t*.35,style==='half'?st.in||'grid':style,st.grid),'door');glassIn(p,s*w/2,(a+b)/2,w-2*r,b-a)
+   put(p,.014,.11,.032,s*(w-.03),-.03,t/2+.009,dark);return
+  }
   if(style==='glass'){
    let [c,q]=st.grid||[1,1];for(let e of [r/2,w-r/2])put(p,r,h,t,s*e,0,0);for(let y of [-h/2+r/2,h/2-r/2])put(p,w-2*r,r,t,s*w/2,y,0)
    for(let i=1;i<c;i++)put(p,.018,h-2*r,t*.7,s*(r+(w-2*r)*i/c),0,0);for(let i=1;i<q;i++)put(p,w-2*r,.018,t*.7,s*w/2,-h/2+r+(h-2*r)*i/q,0);glassIn(p,s*w/2,0,w-2*r,h-2*r)
@@ -220,7 +251,7 @@ function windowUnit(v){
    let mid=h>1.4?-h*.12:0
    for(let [a,b] of [[-h/2+r,mid-r/2],[mid+r/2,h/2-r]])put(p,w-2*r-.05,b-a-.05,t*.8,s*w/2,(a+b)/2,0)
   }
-  put(p,.014,.11,.022,s*(w-.03),-.03,t/2+.014,dark)
+  put(p,.014,.11,.032,s*(w-.03),-.03,t/2+.009,dark)
  }
  // leaves that open by themselves: ats is how far each one stands open, in the order of leafHubs()
  let at=1,ats=[],hubsOwn=[],moveBy=(p,f)=>{let i=hubsOwn.indexOf(p);if(i<0)i=hubsOwn.push(p)-1;f.leaf=i;moves.push(f)},pose=()=>{for(let f of moves)f(ats[f.leaf]??at)}
@@ -228,8 +259,8 @@ function windowUnit(v){
  if((kind==='Mado'||kind==='Kura')&&st.one){let p=hub(-iw/2,mid,front-t*.4);leaf(p,iw-.005,ih-.006,1,kind==='Kura'?'plank':'panel');swing(p,-2.2)}
  else if(kind==='Mado'||kind==='Kura')for(let s of [-1,1]){let p=hub(s*iw/2,mid,front-t*.4);leaf(p,iw/2-.003,ih-.006,-s,kind==='Kura'?'plank':'panel');swing(p,s*2.55)}
  if(kind==='Naya'){
-  put(group,W*2,.035,.02,0,H+.055,front+.022,dark)
-  for(let s of [-1,1]){let p=hub(0,H/2,front+t/2+.012);leaf(p,W/2-.0005,H+.03,s,'plank');for(let q of [.2,.8])put(p,.03,.13,.012,s*(W/2)*q,H/2+.03,t/2+.012,dark);moveBy(p,o=>p.position.x=s*o*W/2)}
+  put(group,W*2,.035,.02,0,H+.055,front+.022,dark);for(let k of [-.92,-.46,0,.46,.92])put(group,.026,.026,.016,k*W,H+.055,front+.006,dark) // the rail is fixed to the wall
+  for(let s of [-1,1]){let p=hub(0,H/2,front+t/2+.012);leaf(p,W/2-.0005,H+.03,s,'plank');for(let q of [.2,.8]){put(p,.03,.13,.012,s*(W/2)*q,H/2+.03,t/2+.012,dark);put(p,.036,.036,t-.008,s*(W/2)*q,H/2+.055,.013,dark)}moveBy(p,o=>p.position.x=s*o*W/2)}
  }
  if(kind==='Engawa'){
   // two pairs of folding leaves; the inner leaf rides on the edge of the outer one
@@ -237,18 +268,18 @@ function windowUnit(v){
   for(let s of [-1,1]){let a=hub(s*iw/2,mid,front-t*.4),b=new T.Group();leaf(a,w,ih-.006,-s);b.position.set(-s*w,0,0);a.add(b);leaf(b,w,ih-.006,-s);moveBy(a,o=>{a.rotation.y=s*2.25*o;b.rotation.y=-s*2.86*o})}
  }
  if(kind==='Kage'){
-  let r=Math.min(.055,iw*.1);let nb=st.bays||(iw>1?2:1),bays=Array.from({length:nb},(_,i)=>{let e=(iw-r)/nb;return [-iw/2+r+e*i,-iw/2+e*(i+1)]});for(let i=0;i<=nb;i++)put(group,r,ih,t,-iw/2+r/2+(iw-r)*i/nb,H/2,front-t)
+  let r=Math.min(.055,iw*.1);let nb=st.bays||(iw>1?2:1),bays=Array.from({length:nb},(_,i)=>{let e=(iw-r)/nb;return [-iw/2+r+e*i,-iw/2+e*(i+1)]});for(let i=0;i<=nb;i++)put(group,r,ih,t,-iw/2+r/2+(iw-r)*i/nb,mid,front-t)
   let n=Math.max(4,Math.round(ih/(st.blade||.085))),step=ih/n
   for(let [a,b] of bays)for(let i=0;i<n;i++){let p=hub((a+b)/2,F+step*(i+.5),front-t);put(p,b-a-.004,step*1.12,.011,0,0,0);moveBy(group,o=>p.rotation.x=.12+(Math.PI/2+.42)*o)}
-  put(group,.012,ih*.7,.012,iw/2-r-.03,H*.45,front+.012,dark)
+  put(group,.012,ih*.7,.012,iw/2-r-.03,F+ih*.48,front+.012,dark)
  }
  if(kind==='Sudare'){
-  put(group,iw,.07,.06,0,H-F-.035,front-.02,edge)
-  for(let s of iw>1?[0]:[])put(group,.035,ih,.03,s,H/2,-D/2+.03,dark)
-  let sl=st.slat||.045,n=Math.max(8,Math.round(ih/sl)),top=H-F-.08,span=ih-.09,cords=[]
+  put(group,iw,.07,.06,0,F+ih-.035,front-.02,edge)
+  for(let s of iw>1?[0]:[])put(group,.035,ih,.03,s,mid,-D/2+.03,dark)
+  let sl=st.slat||.045,n=Math.max(8,Math.round(ih/sl)),top=F+ih-.08,span=ih-.09,cords=[]
   for(let i=0;i<n;i++){let p=hub(0,top,front-.02),bar=put(p,iw-.02,sl*.96,.007,0,0,0,i===n-1?edge:undefined);moveBy(group,o=>{let drop=Math.max(.04+i*.0085,(i+1)/n*span*(1-o));p.position.y=top-drop;p.rotation.x=.22+o*.9*(drop>.05+i*.0085?1:0)})}
   for(let x of [-.38,.38]){let c=put(group,.022,1,.003,x*iw,0,front-.012,edge);cords.push(c)}
-  moveBy(group,o=>{for(let c of cords){let l=Math.max(.05,span*(1-o)+.02);c.scale.y=l;c.position.y=top-l/2}})
+  moveBy(group,o=>{for(let c of cords){let l=Math.max(.05,span*(1-o)+.02)+.014;c.scale.y=l;c.position.y=top+.014-l/2}})
  }
  group.userData.setOpen=o=>{at=o;ats=hubsOwn.map(()=>o);pose()};group.userData.setLeaves=l=>{ats=[...l];at=l.reduce((a,b)=>a+b,0)/l.length;pose()};group.userData.leafHubs=()=>hubsOwn;group.userData.leafAt=()=>[...ats]
  // clear opening for the light at a given amount; blinds clear from the bottom up
